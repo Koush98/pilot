@@ -39,6 +39,7 @@ public sealed class CommerceDbContext : DbContext
     public DbSet<LiquorStockDocument> LiquorStockDocuments => Set<LiquorStockDocument>();
     public DbSet<LiquorStockLine> LiquorStockLines => Set<LiquorStockLine>();
     public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<EmployeeAttendance> EmployeeAttendances => Set<EmployeeAttendance>();
     public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -67,6 +68,16 @@ public sealed class CommerceDbContext : DbContext
             e.HasIndex(x => new { x.TenantId, x.ClientGeneratedId }).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.DisplayName, x.Id });
             e.HasOne<Location>().WithMany().HasForeignKey(x => new { x.TenantId, x.LocationId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<EmployeeAttendance>(modelBuilder, "employee_attendances");
+        modelBuilder.Entity<EmployeeAttendance>(e =>
+        {
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(300).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.EmployeeId, x.BusinessDate }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.BusinessDate });
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => new { x.TenantId, x.EmployeeId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
 
         ConfigureTenantEntity<LiquorProduct>(modelBuilder, "liquor_products");

@@ -11,3 +11,16 @@ public sealed class Employee : TenantEntity
     public DateOnly JoinedOn { get; set; }
     public bool IsActive { get; set; } = true;
 }
+
+public enum AttendanceStatus { Present, Absent, HalfDay, Leave, Holiday }
+
+public sealed class EmployeeAttendance : TenantEntity
+{
+    public Guid EmployeeId { get; set; }
+    public DateOnly BusinessDate { get; set; }
+    public AttendanceStatus Status { get; set; }
+    public TimeOnly? CheckIn { get; set; }
+    public TimeOnly? CheckOut { get; set; }
+    public string Note { get; set; } = "";
+    public Guid MarkedByUserId { get; set; }
+}

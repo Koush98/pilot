@@ -1,0 +1,83 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Pos.Application.Common;
+using Pos.Application.Retail;
+using Pos.Infrastructure.Persistence;
+
+namespace Pos.Application.People;
+
+public sealed record AttendanceRow(Guid EmployeeId, string Code, string EmployeeName, string LocationName, DateOnly BusinessDate,
+    string? Status, TimeOnly? CheckIn, TimeOnly? CheckOut, string Note, long? Version);
+public sealed record SaveAttendanceRequest(Guid EmployeeId, DateOnly BusinessDate, AttendanceStatus Status,
+    TimeOnly? CheckIn, TimeOnly? CheckOut, string? Note);
+
+public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenant)
+{
+    public async Task<AttendanceRow[]> DayAsync(DateOnly date, CancellationToken ct)
+    {
+        ValidateDate(date);
+        var employees = await (from employee in db.Employees.AsNoTracking()
+                               join location in db.Locations.AsNoTracking() on new { employee.TenantId, employee.LocationId } equals new { location.TenantId, LocationId = location.Id }
+                               where employee.TenantId == tenant.TenantId && employee.IsActive
+                               orderby location.Name, employee.DisplayName, employee.Code
+                               select new { employee.Id, employee.Code, employee.DisplayName, Location = location.Name }).ToArrayAsync(ct);
+        var records = await db.EmployeeAttendances.AsNoTracking()
+            .Where(x => x.TenantId == tenant.TenantId && x.BusinessDate == date)
+            .ToDictionaryAsync(x => x.EmployeeId, ct);
+        return employees.Select(employee => records.TryGetValue(employee.Id, out var attendance)
+            ? new AttendanceRow(employee.Id, employee.Code, employee.DisplayName, employee.Location, date,
+                attendance.Status.ToString(), attendance.CheckIn, attendance.CheckOut, attendance.Note, attendance.Version)
+            : new AttendanceRow(employee.Id, employee.Code, employee.DisplayName, employee.Location, date, null, null, null, "", null))
+            .ToArray();
+    }
+
+    public async Task<AttendanceRow> SaveAsync(SaveAttendanceRequest request, CancellationToken ct)
+    {
+        ValidateDate(request.BusinessDate);
+        if (!Enum.IsDefined(request.Status)) throw RetailTransactions.Invalid("status", "Choose a valid attendance status.");
+        var note = request.Note?.Trim() ?? "";
+        if (note.Length > 300) throw RetailTransactions.Invalid("note", "Notes must be 300 characters or fewer.");
+        if (request.CheckIn is not null && request.CheckOut is not null && request.CheckOut <= request.CheckIn)
+            throw RetailTransactions.Invalid("checkOut", "Check-out must be later than check-in.");
+        var checkIn = request.Status is AttendanceStatus.Present or AttendanceStatus.HalfDay ? request.CheckIn : null;
+        var checkOut = request.Status is AttendanceStatus.Present or AttendanceStatus.HalfDay ? request.CheckOut : null;
+
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await TransactionLocks.LockAsync(db, $"attendance:{tenant.TenantId}:{request.EmployeeId}:{request.BusinessDate:yyyyMMdd}", ct);
+        var employee = await db.Employees.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == request.EmployeeId, ct)
+            ?? throw new NotFoundException("Employee not found.");
+        if (!employee.IsActive) throw new ConflictException("Attendance cannot be changed for an inactive employee.");
+
+        var record = await db.EmployeeAttendances.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.EmployeeId == request.EmployeeId && x.BusinessDate == request.BusinessDate, ct);
+        object? before = record is null ? null : new { Status = record.Status.ToString(), record.CheckIn, record.CheckOut, record.Note };
+        if (record is null)
+        {
+            record = new EmployeeAttendance { Id = Guid.NewGuid(), TenantId = tenant.TenantId, EmployeeId = employee.Id, BusinessDate = request.BusinessDate };
+            db.EmployeeAttendances.Add(record);
+        }
+        record.Status = request.Status;
+        record.CheckIn = checkIn;
+        record.CheckOut = checkOut;
+        record.Note = note;
+        record.MarkedByUserId = tenant.UserId;
+        db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId,
+            Action = before is null ? "AttendanceMarked" : "AttendanceUpdated", EntityName = "EmployeeAttendance", EntityId = record.Id,
+            OccurredAtUtc = DateTimeOffset.UtcNow,
+            BeforeJson = before is null ? null : System.Text.Json.JsonSerializer.Serialize(before),
+            AfterJson = System.Text.Json.JsonSerializer.Serialize(new { employee.Id, request.BusinessDate, Status = request.Status.ToString(), CheckIn = checkIn, CheckOut = checkOut, Note = note })
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new AttendanceRow(employee.Id, employee.Code, employee.DisplayName,
+            await db.Locations.Where(x => x.TenantId == tenant.TenantId && x.Id == employee.LocationId).Select(x => x.Name).SingleAsync(ct),
+            record.BusinessDate, record.Status.ToString(), record.CheckIn, record.CheckOut, record.Note, record.Version);
+    }
+
+    private static void ValidateDate(DateOnly date)
+    {
+        if (date.Year < 2000 || date > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
+            throw RetailTransactions.Invalid("businessDate", "Choose a date between 2000 and tomorrow.");
+    }
+}

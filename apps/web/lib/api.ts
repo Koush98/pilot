@@ -9,6 +9,7 @@ export type LoginResponse = {
 export type LiquorItem = { productId: string; productName: string; sku: string; brand: string; manufacturer: string; liquorClass: string; bottleMl: number; packSize: number; exciseCode: string; version: number };
 export type EmployeeFields = { code: string; displayName: string; locationId: string; jobTitle: string; joinedOn: string; isActive: boolean };
 export type Employee = EmployeeFields & { id: string; locationName: string; version: number };
+export type AttendanceRow = { employeeId: string; code: string; employeeName: string; locationName: string; businessDate: string; status: string | null; checkIn: string | null; checkOut: string | null; note: string; version: number | null };
 export type LiquorWarehouse = { id: string; locationId: string; organizationId: string; name: string };
 export type LiquorDocument = { id: string; number: string; kind: string; warehouseId: string; destinationWarehouseId: string | null; businessDate: string; financialYearStart: string; financialYearEnd: string; supplier: string; invoice: string; transportPass: string; reason: string; lines: { productId: string; productName: string; packSize: number; cases: number; loose: number; free: number; bottles: number }[]; idempotentReplay: boolean };
 export type StockBookRow = { productId: string; productName: string; brand: string; liquorClass: string; bottleMl: number; packSize: number; opening: number; receipts: number; sales: number; returns: number; transferIn: number; transferOut: number; breakage: number; other: number; closing: number };
@@ -83,6 +84,17 @@ export async function login(email?: string, password?: string): Promise<LoginRes
   return auth;
 }
 
+export async function register(body: { ownerName: string; email: string; password: string; shopName: string; stateCode: string }): Promise<LoginResponse> {
+  const auth = await request<LoginResponse>("/api/v1/auth/register", { method: "POST", body: JSON.stringify(body) });
+  sessionStorage.setItem("pilot-session", JSON.stringify(auth));
+  return auth;
+}
+
+export function logout(): void {
+  sessionStorage.removeItem("pilot-session");
+  window.location.assign("/login");
+}
+
 export async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
@@ -117,6 +129,8 @@ export function createClient(token: string) {
     workLocations: () => request<{ id: string; name: string }[]>("/api/v1/people/locations", {}, token),
     createEmployee: (body: unknown) => request<Employee>("/api/v1/people/employees", { method: "POST", body: JSON.stringify(body) }, token),
     updateEmployee: (id: string, body: unknown) => request<Employee>(`/api/v1/people/employees/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
+    attendanceDay: (date: string) => request<AttendanceRow[]>(`/api/v1/people/attendance/day?date=${encodeURIComponent(date)}`, {}, token),
+    saveAttendance: (body: unknown) => request<AttendanceRow>("/api/v1/people/attendance", { method: "PUT", body: JSON.stringify(body) }, token),
     liquorItems: () => request<LiquorItem[]>("/api/v1/liquor/items", {}, token),
     liquorWarehouses: () => request<LiquorWarehouse[]>("/api/v1/liquor/warehouses", {}, token),
     saveLiquorItem: (id: string, body: unknown) => request<LiquorItem>(`/api/v1/liquor/items/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),

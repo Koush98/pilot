@@ -41,6 +41,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("registration", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
 });
 builder.Services.AddOpenApi("v1");
 var webOrigin = builder.Configuration["PILOT_WEB_ORIGIN"];
@@ -78,6 +81,7 @@ builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PurchaseReceiptService>();
 builder.Services.AddScoped<LiquorService>();
 builder.Services.AddScoped<EmployeeService>();
+builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<CompleteSaleService>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<CashDrawerService>();
@@ -219,6 +223,11 @@ var api = app.MapGroup("/api/v1");
 
 api.MapPost("/auth/login", async (AuthService auth, LoginRequest request, CancellationToken cancellationToken) =>
     Results.Ok(await auth.LoginAsync(request, cancellationToken))).AllowAnonymous().RequireRateLimiting("login");
+if (app.Environment.IsDevelopment() || demoMode)
+{
+    api.MapPost("/auth/register", async (AuthService auth, RegisterRequest request, CancellationToken cancellationToken) =>
+        Results.Ok(await auth.RegisterAsync(request, cancellationToken))).AllowAnonymous().RequireRateLimiting("registration");
+}
 
 var protectedApi = api.MapGroup("").RequireAuthorization();
 protectedApi.MapGet("/auth/me", async (CommerceDbContext db, ICurrentUserAccessor accessor, CancellationToken ct) =>
@@ -321,6 +330,8 @@ people.MapGet("/locations", async (EmployeeService service, CancellationToken ct
 people.MapGet("/employees", async (EmployeeService service, string? q, bool? isActive, int? page, CancellationToken ct) => Results.Ok(await service.ListAsync(q, isActive, page ?? 1, ct)));
 people.MapPost("/employees", async (EmployeeService service, CreateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(request, ct)));
 people.MapPut("/employees/{id:guid}", async (EmployeeService service, Guid id, UpdateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.UpdateAsync(id, request, ct)));
+people.MapGet("/attendance/day", async (AttendanceService service, DateOnly date, CancellationToken ct) => Results.Ok(await service.DayAsync(date, ct)));
+people.MapPut("/attendance", async (AttendanceService service, SaveAttendanceRequest request, CancellationToken ct) => Results.Ok(await service.SaveAsync(request, ct)));
 
 app.Run();
 

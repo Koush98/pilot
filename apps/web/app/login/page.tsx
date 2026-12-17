@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { LogIn } from "lucide-react";
 import { login } from "../../lib/api";
 
@@ -19,5 +20,6 @@ export default function LoginPage() {
     <label>Password<input name="password" type="password" autoComplete="current-password" required/></label>
     {error && <p role="alert" className="sync-error">{error}</p>}
     <button className="primary-link" disabled={busy}><LogIn size={18}/>{busy ? "Signing in..." : "Sign in"}</button>
+    <p className="auth-switch">New to Pilot? <Link href="/register">Register your shop</Link></p>
   </form></main>;
 }

@@ -1,7 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using System.Data;
+using System.Net.Mail;
 using Pos.Application.Common;
 using Pos.Domain.Security;
 using Pos.Infrastructure.Persistence;
+using Permission = Pos.Domain.Identity.Permission;
+using BusinessType = Pos.Domain.Tenancy.BusinessType;
+using TenantStatus = Pos.Domain.Tenancy.TenantStatus;
+using TerminalStatus = Pos.Domain.Tenancy.TerminalStatus;
+using TaxBehavior = Pos.Domain.Catalog.TaxBehavior;
 
 namespace Pos.Application.Auth;
 
@@ -46,4 +53,64 @@ public sealed class AuthService
         var currentUser = new CurrentUser(user.Id, user.TenantId, user.Email, permissions.ToHashSet(), user.AuthVersion);
         return new LoginResponse(_tokenIssuer.Issue(currentUser), user.TenantId, user.Id, user.DisplayName, user.Email, permissions);
     }
+
+    public async Task<LoginResponse> RegisterAsync(RegisterRequest request, CancellationToken ct)
+    {
+        var ownerName = Clean(request.OwnerName, 160, "ownerName");
+        var shopName = Clean(request.ShopName, 160, "shopName");
+        var email = request.Email?.Trim().ToLowerInvariant() ?? "";
+        if (email.Length > 220 || !MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)
+            throw Invalid("email", "Enter a valid email address.");
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length is < 12 or > 128)
+            throw Invalid("password", "Use a password of 12-128 characters.");
+        var stateCode = request.StateCode?.Trim() ?? "";
+        if (stateCode.Length != 2 || stateCode.Any(c => !char.IsAsciiDigit(c)))
+            throw Invalid("stateCode", "Enter the two-digit GST state code for the shop.");
+
+        await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await TransactionLocks.LockAsync(_db, $"registration:{email}", ct);
+        if (await _db.Users.AnyAsync(u => u.Email.ToLower() == email, ct))
+            throw new ConflictException("An account with this email already exists. Sign in or use another email.");
+
+        var tenantId = Guid.NewGuid();
+        var organizationId = Guid.NewGuid();
+        var businessId = Guid.NewGuid();
+        var locationId = Guid.NewGuid();
+        var terminalId = Guid.NewGuid();
+        var warehouseId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        _db.Tenants.Add(new Tenant { Id = tenantId, Name = shopName, Status = TenantStatus.Active });
+        _db.Organizations.Add(new Organization { Id = organizationId, TenantId = tenantId, Name = shopName, LegalName = shopName });
+        _db.Businesses.Add(new Business { Id = businessId, TenantId = tenantId, OrganizationId = organizationId, Name = shopName, BusinessType = BusinessType.Retail });
+        _db.Locations.Add(new Location { Id = locationId, TenantId = tenantId, OrganizationId = organizationId, BusinessId = businessId, Name = "Main Store", Code = "MAIN", StateCode = stateCode, DefaultSalesWarehouseId = warehouseId });
+        _db.Warehouses.Add(new Warehouse { Id = warehouseId, TenantId = tenantId, LocationId = locationId, Name = "Main Warehouse", Code = "MAIN" });
+        _db.Terminals.Add(new Terminal { Id = terminalId, TenantId = tenantId, LocationId = locationId, Name = "Front Counter", DeviceCode = "COUNTER-1", Status = TerminalStatus.Active });
+        _db.Roles.Add(new Role { Id = roleId, TenantId = tenantId, Name = "Owner" });
+        foreach (var permission in Enum.GetValues<Permission>())
+            _db.RolePermissions.Add(new RolePermission { RoleId = roleId, Permission = permission });
+        var user = new User { Id = userId, TenantId = tenantId, DisplayName = ownerName, Email = email, PasswordHash = _passwordHasher.Hash(request.Password) };
+        _db.Users.Add(user);
+        _db.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId });
+        _db.Categories.Add(new Category { Id = Guid.NewGuid(), TenantId = tenantId, Name = "General" });
+        _db.TaxCategories.Add(new TaxCategory { Id = Guid.NewGuid(), TenantId = tenantId, Name = "GST 0%", CountryCode = "IN", Rate = 0m, TaxBehavior = TaxBehavior.Exclusive });
+        _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorUserId = userId, Action = "TenantRegistered", EntityName = "Tenant", EntityId = tenantId, OccurredAtUtc = DateTimeOffset.UtcNow,
+            AfterJson = System.Text.Json.JsonSerializer.Serialize(new { ShopName = shopName, OwnerName = ownerName, Email = email }) });
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var permissions = Enum.GetValues<Permission>().Order().ToArray();
+        var currentUser = new CurrentUser(user.Id, tenantId, user.Email, permissions.ToHashSet(), user.AuthVersion);
+        return new LoginResponse(_tokenIssuer.Issue(currentUser), tenantId, userId, ownerName, email, permissions);
+    }
+
+    private static string Clean(string? value, int maxLength, string field)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > maxLength)
+            throw Invalid(field, $"Enter a value of at most {maxLength} characters.");
+        return value.Trim();
+    }
+
+    private static AppValidationException Invalid(string field, string message) =>
+        new(new Dictionary<string, string[]> { [field] = [message] });
 }
