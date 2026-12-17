@@ -69,7 +69,11 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await page.getByLabel("Invoice search").fill(sale.invoiceNumber);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: `View receipt ${sale.invoiceNumber}`, exact: true }).click();
-  await corrections.getByRole("button", { name: "Retry pending command", exact: true }).click();
+  const [replayResponse] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(`/api/v1/sales/${sale.id}/returns`) && response.request().method() === "POST"),
+    corrections.getByRole("button", { name: "Retry pending command", exact: true }).click()
+  ]);
+  expect(replayResponse.ok()).toBeTruthy();
   await expect(page.getByRole("region", { name: "Correction receipt", exact: true })).toBeVisible();
   expect(replayId).toBe(originalId);
   const history = await (await request.get(`${api}/sales/${sale.id}/corrections`, { headers })).json();

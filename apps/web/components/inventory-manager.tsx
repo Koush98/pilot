@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { BootstrapResponse, ProductResponse, StockBalanceResponse, createClient } from "../lib/api";
+import { PurchaseManager } from "./purchase-manager";
 
 export function InventoryManager({ client, context }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null }) {
   const [balances, setBalances] = useState<StockBalanceResponse[]>([]);
@@ -37,5 +38,6 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
       <label>Quantity<input name="quantity" required type="number" min="0.001" step="0.001"/></label><label>Unit cost<input name="unitCost" type="number" min="0" step="0.01" defaultValue="0"/></label><label>Reason<input name="reason" maxLength={80} required/></label>
       <button className="primary-link" disabled={busy || !client || !products.length}><Plus size={18}/>{busy ? "Posting..." : "Post movement"}</button>
     </form>
+    <PurchaseManager client={client} context={context} products={products} onReceived={() => setRevision(r => r + 1)}/>
   </section>;
 }

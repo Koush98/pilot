@@ -29,6 +29,133 @@ public sealed class ApiFlowTests
     };
 
     [Fact]
+    public async Task Purchase_batch_reports_each_result_and_retry_does_not_duplicate_stock()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
+        var valid = new PurchaseReceiptRequest(Guid.NewGuid(), boot.LocationId, boot.WarehouseId, "Supplier", "BULK-1", new(2026, 1, 2), [new(milk.Id, 5, 40)]);
+        var invalid = valid with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 0, 40)] };
+        var duplicate = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, valid });
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+        var first = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, invalid });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var results = (await first.Content.ReadFromJsonAsync<Pos.Api.PurchaseBatchItemResult[]>())!;
+        Assert.Equal("created", results[0].Status); Assert.Equal("invalid", results[1].Status);
+        var second = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, invalid });
+        results = (await second.Content.ReadFromJsonAsync<Pos.Api.PurchaseBatchItemResult[]>())!;
+        Assert.Equal("replayed", results[0].Status); Assert.Equal("invalid", results[1].Status);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.Equal(1, await db.PurchaseReceipts.CountAsync());
+        Assert.Equal(1, await db.InventoryTransactions.CountAsync(x => x.SourceDocumentType == "PurchaseReceipt"));
+    }
+
+    [Fact]
+    public async Task Purchase_receipt_adds_stock_once_and_rejects_changed_retries()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
+        var request = new PurchaseReceiptRequest(Guid.NewGuid(), boot.LocationId, boot.WarehouseId, "Supplier", "INV-01", new DateOnly(2026, 1, 2), [new(milk.Id, 5, 40)]);
+        using var cashier = factory.CreateClient();
+        var cashierLogin = await cashier.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("cashier@example.test", "ChangeMe123!"));
+        cashier.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await cashierLogin.Content.ReadFromJsonAsync<TestLoginResponse>(JsonOptions))!.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync("/api/v1/purchases", request)).StatusCode);
+        var before = (await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances"))!.Single(x => x.ProductId == milk.Id).QuantityOnHand;
+        var invalid = await client.PostAsJsonAsync("/api/v1/purchases", request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 5, 40), new(Guid.NewGuid(), 1, 10)] });
+        Assert.Equal(HttpStatusCode.NotFound, invalid.StatusCode);
+        var created = await client.PostAsJsonAsync("/api/v1/purchases", request);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var receipt = (await created.Content.ReadFromJsonAsync<PurchaseReceiptResponse>())!;
+        Assert.False(receipt.IdempotentReplay);
+        var again = await client.PostAsJsonAsync("/api/v1/purchases", request);
+        Assert.True((await again.Content.ReadFromJsonAsync<PurchaseReceiptResponse>())!.IdempotentReplay);
+        var changed = await client.PostAsJsonAsync("/api/v1/purchases", request with { InvoiceNumber = "DIFFERENT" });
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        var after = (await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances"))!.Single(x => x.ProductId == milk.Id).QuantityOnHand;
+        Assert.Equal(before + 5, after);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.Equal(1, await db.InventoryTransactions.CountAsync(x => x.SourceDocumentType == "PurchaseReceipt" && x.SourceDocumentId == receipt.Id));
+        Assert.True(await db.AuditLogs.AnyAsync(x => x.EntityId == receipt.Id && x.Action == "PurchaseReceived"));
+    }
+
+    [Fact]
+    public async Task Bulk_products_are_authorized_and_invalid_batches_do_not_partially_create_items()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        var unauthenticated = await client.PostAsJsonAsync("/api/v1/products/bulk", Array.Empty<CreateProductRequest>());
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        var products = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!;
+        var milk = products.Items.Single(p => p.Sku == "MILK-1L");
+        CreateProductRequest Item(string sku) => new(milk.CategoryId, milk.TaxCategoryId, "Hardware item", sku, null, null, "pc", 25, "INR", true);
+        var invalid = await client.PostAsJsonAsync("/api/v1/products/bulk", new[] { Item("BULK-1"), Item("MILK-1L") });
+        Assert.Equal(HttpStatusCode.Conflict, invalid.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.False(await db.Products.AnyAsync(p => p.Sku == "BULK-1"));
+        var duplicate = await client.PostAsJsonAsync("/api/v1/products/bulk", new[] { Item("BULK-1"), Item("BULK-1") });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        var tooLong = await client.PostAsJsonAsync("/api/v1/products/bulk", new[] { Item("BULK-1"), Item(new string('X', 81)) });
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.False(await db.Products.AnyAsync(p => p.Sku == "BULK-1"));
+        var valid = await client.PostAsJsonAsync("/api/v1/products/bulk", new[] { Item("BULK-1"), Item("BULK-2") });
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        Assert.Equal(2, await db.Products.CountAsync(p => p.Sku == "BULK-1" || p.Sku == "BULK-2"));
+        Assert.Equal(2, await db.AuditLogs.CountAsync(a => a.Action == "ProductCreated"));
+    }
+
+    [Fact]
+    public async Task Credit_sales_are_rejected_without_recording_a_payment_or_sale()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var products = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!;
+        var milk = products.Items.Single(p => p.Sku == "MILK-1L");
+        var command = new CompleteSaleRequest(boot.LocationId, boot.TerminalId, null, Guid.NewGuid(),
+            [new CompleteSaleLineRequest(milk.Id, 1, 0)], [new CompleteSalePaymentRequest(PaymentMethod.Credit, 68, 68, null)]);
+        var response = await client.PostAsJsonAsync("/api/v1/sales/complete", command);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var heldResponse = await client.PostAsJsonAsync("/api/v1/sales/hold", new HoldSaleRequest(boot.LocationId, boot.TerminalId, null, Guid.NewGuid(), command.Lines));
+        heldResponse.EnsureSuccessStatusCode();
+        var held = (await heldResponse.Content.ReadFromJsonAsync<SaleResponse>(JsonOptions))!;
+        var heldCompletion = await client.PostAsJsonAsync($"/api/v1/sales/{held.Id}/complete-held", new CompleteHeldSaleRequest(command.Payments));
+        Assert.Equal(HttpStatusCode.BadRequest, heldCompletion.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.False(await db.Sales.AnyAsync(s => s.Status == SaleStatus.Completed));
+        Assert.Equal(SaleStatus.Held, (await db.Sales.SingleAsync(s => s.Id == held.Id)).Status);
+        Assert.False(await db.Payments.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Hosted_cors_accepts_only_the_configured_origin()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        async Task<HttpResponseMessage> Preflight(string origin)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Options, "/api/v1/auth/login");
+            request.Headers.Add("Origin", origin);
+            request.Headers.Add("Access-Control-Request-Method", "POST");
+            return await client.SendAsync(request);
+        }
+        using var allowed = await Preflight("https://shop.pages.dev");
+        Assert.Equal("https://shop.pages.dev", Assert.Single(allowed.Headers.GetValues("Access-Control-Allow-Origin")));
+        using var denied = await Preflight("https://other.pages.dev");
+        Assert.False(denied.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    [Fact]
     public async Task AuthenticatedRetailFlowPersistsAuditOutboxInventoryAndIdempotency()
     {
         await using var factory = new TestAppFactory();
@@ -164,7 +291,8 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["AUTH_SIGNING_KEY"] = "testing-signing-key"
+                ["AUTH_SIGNING_KEY"] = "testing-signing-key",
+                ["PILOT_WEB_ORIGIN"] = "https://shop.pages.dev"
             });
         });
         builder.ConfigureServices(services =>

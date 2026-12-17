@@ -1,0 +1,9 @@
+.git
+**/bin
+**/obj
+**/node_modules
+**/.next
+.local
+.env
+**/test-results
+**/playwright-report

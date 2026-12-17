@@ -6,6 +6,12 @@ export type LoginResponse = {
   email: string;
   permissions: string[];
 };
+export type LiquorItem = { productId: string; productName: string; sku: string; brand: string; manufacturer: string; liquorClass: string; bottleMl: number; packSize: number; exciseCode: string; version: number };
+export type EmployeeFields = { code: string; displayName: string; locationId: string; jobTitle: string; joinedOn: string; isActive: boolean };
+export type Employee = EmployeeFields & { id: string; locationName: string; version: number };
+export type LiquorWarehouse = { id: string; locationId: string; organizationId: string; name: string };
+export type LiquorDocument = { id: string; number: string; kind: string; warehouseId: string; destinationWarehouseId: string | null; businessDate: string; financialYearStart: string; financialYearEnd: string; supplier: string; invoice: string; transportPass: string; reason: string; lines: { productId: string; productName: string; packSize: number; cases: number; loose: number; free: number; bottles: number }[]; idempotentReplay: boolean };
+export type StockBookRow = { productId: string; productName: string; brand: string; liquorClass: string; bottleMl: number; packSize: number; opening: number; receipts: number; sales: number; returns: number; transferIn: number; transferOut: number; breakage: number; other: number; closing: number };
 
 export type BootstrapResponse = {
   tenantId: string;
@@ -47,6 +53,8 @@ export type CategoryResponse = { id: string; name: string; parentCategoryId: str
 export type TaxCategoryResponse = { id: string; name: string; countryCode: string; rate: number; taxBehavior: "Inclusive" | "Exclusive" };
 export type CustomerResponse = { id: string; displayName: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean };
 export type StockBalanceResponse = { warehouseId: string; productId: string; productName: string; sku: string; quantityOnHand: number };
+export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string };
+export type PurchaseCommand = { clientGeneratedId: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; lines: { productId: string; quantity: number; unitCost: number }[] };
 export type PaymentResponse = { id: string; method: string; amount: number; amountDue: number; amountTendered: number; changeDue: number; currency: string; status: string; reference: string | null };
 export type ReceiptHeader = { businessName: string; legalName: string; locationName: string; address: string | null; gstin: string | null; terminalName: string; cashierName: string; customerName: string };
 export type SaleLineResponse = { id: string; productId: string; productName: string; sku: string; barcode: string | null; quantity: number; unitPrice: number; discountAmount: number; taxableAmount: number; taxRate: number; taxAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; lineTotal: number; hsnSac: string | null };
@@ -105,6 +113,16 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
 
 export function createClient(token: string) {
   return {
+    employees: (query: string) => request<PagedResponse<Employee>>(`/api/v1/people/employees?${query}`, {}, token),
+    workLocations: () => request<{ id: string; name: string }[]>("/api/v1/people/locations", {}, token),
+    createEmployee: (body: unknown) => request<Employee>("/api/v1/people/employees", { method: "POST", body: JSON.stringify(body) }, token),
+    updateEmployee: (id: string, body: unknown) => request<Employee>(`/api/v1/people/employees/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
+    liquorItems: () => request<LiquorItem[]>("/api/v1/liquor/items", {}, token),
+    liquorWarehouses: () => request<LiquorWarehouse[]>("/api/v1/liquor/warehouses", {}, token),
+    saveLiquorItem: (id: string, body: unknown) => request<LiquorItem>(`/api/v1/liquor/items/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
+    liquorDocuments: () => request<LiquorDocument[]>("/api/v1/liquor/documents", {}, token),
+    recordLiquorDocument: (body: unknown) => request<LiquorDocument>("/api/v1/liquor/documents", { method: "POST", body: JSON.stringify(body) }, token),
+    liquorStockBook: (warehouseId: string, from: string, to: string) => request<StockBookRow[]>(`/api/v1/liquor/stock-book?${new URLSearchParams({ warehouseId, from, to })}`, {}, token),
     corrections: (saleId: string) => request<CorrectionHistory>(`/api/v1/sales/${saleId}/corrections`, {}, token),
     correctionQuote: (saleId: string, operation: string, body: unknown) => request<CorrectionQuote>(`/api/v1/sales/${saleId}/${operation}/quote`, { method: "POST", body: JSON.stringify(body) }, token),
     recordCorrection: (saleId: string, operation: string, body: unknown) => request<Correction>(`/api/v1/sales/${saleId}/${operation}`, { method: "POST", body: JSON.stringify(body) }, token),
@@ -130,8 +148,11 @@ export function createClient(token: string) {
     taxCategories: () => request<TaxCategoryResponse[]>("/api/v1/tax-categories", {}, token),
     customers: (q = "") => request<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, {}, token),
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
+    purchases: () => request<PurchaseSummary[]>("/api/v1/purchases", {}, token),
+    receivePurchase: (body: PurchaseCommand) => request<{ id: string; idempotentReplay: boolean }>("/api/v1/purchases", { method: "POST", body: JSON.stringify(body) }, token),
     report: () => request<TodayReportResponse>("/api/v1/reports/today", {}, token),
     createProduct: (body: unknown) => request<ProductResponse>("/api/v1/products", { method: "POST", body: JSON.stringify(body) }, token),
+    createProducts: (body: unknown) => request<ProductResponse[]>("/api/v1/products/bulk", { method: "POST", body: JSON.stringify(body) }, token),
     updateProduct: (id: string, body: unknown) => request<ProductResponse>(`/api/v1/products/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
     activateProduct: (id: string) => request<ProductResponse>(`/api/v1/products/${id}/activate`, { method: "POST" }, token),
     deactivateProduct: (id: string) => request<ProductResponse>(`/api/v1/products/${id}/deactivate`, { method: "POST" }, token),

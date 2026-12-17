@@ -90,6 +90,53 @@ public sealed class ProductService
         return ToResponse(product);
     }
 
+    public async Task<IReadOnlyList<ProductResponse>> CreateBulkAsync(CreateProductRequest[]? requests, CancellationToken cancellationToken)
+    {
+        if (requests is null || requests.Length is < 1 or > 100)
+            throw new AppValidationException(new Dictionary<string, string[]> { ["items"] = ["Supply between 1 and 100 products."] });
+
+        var skus = new HashSet<string>(StringComparer.Ordinal);
+        var barcodes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var request in requests)
+        {
+            if (request is null) throw new AppValidationException(new Dictionary<string, string[]> { ["items"] = ["Products cannot be null."] });
+            Validate(request);
+            if (!skus.Add(request.Sku.Trim())) throw new ConflictException("Duplicate SKU in this batch.");
+            if (!string.IsNullOrWhiteSpace(request.Barcode) && !barcodes.Add(request.Barcode.Trim()))
+                throw new ConflictException("Duplicate barcode in this batch.");
+        }
+
+        if (await _db.Products.AnyAsync(p => p.TenantId == _tenant.TenantId && skus.Contains(p.Sku), cancellationToken))
+            throw new ConflictException("A SKU already exists for this tenant.");
+        if (barcodes.Count > 0 && await _db.Products.AnyAsync(p => p.TenantId == _tenant.TenantId && p.Barcode != null && barcodes.Contains(p.Barcode), cancellationToken))
+            throw new ConflictException("A barcode already exists for this tenant.");
+
+        var categoryIds = requests.Select(r => r.CategoryId).Distinct().ToArray();
+        var taxIds = requests.Select(r => r.TaxCategoryId).Distinct().ToArray();
+        if (await _db.Categories.CountAsync(c => c.TenantId == _tenant.TenantId && categoryIds.Contains(c.Id), cancellationToken) != categoryIds.Length)
+            throw new NotFoundException("A category was not found for this tenant.");
+        if (await _db.TaxCategories.CountAsync(t => t.TenantId == _tenant.TenantId && taxIds.Contains(t.Id), cancellationToken) != taxIds.Length)
+            throw new NotFoundException("A tax category was not found for this tenant.");
+
+        var products = requests.Select(request => new Product
+        {
+            Id = Guid.NewGuid(), TenantId = _tenant.TenantId, CategoryId = request.CategoryId,
+            TaxCategoryId = request.TaxCategoryId, Name = request.Name.Trim(), Sku = request.Sku.Trim(),
+            Barcode = string.IsNullOrWhiteSpace(request.Barcode) ? null : request.Barcode.Trim(),
+            HsnSac = string.IsNullOrWhiteSpace(request.HsnSac) ? null : request.HsnSac.Trim(),
+            UnitOfMeasure = request.UnitOfMeasure.Trim(), PriceAmount = Money.Round(request.Price),
+            Currency = request.Currency.Trim().ToUpperInvariant(), IsStockTracked = request.IsStockTracked, IsActive = true
+        }).ToArray();
+        foreach (var product in products)
+        {
+            _db.Products.Add(product);
+            _db.AuditLogs.Add(Audit("ProductCreated", "Product", product.Id, null, product));
+            _db.OutboxEvents.Add(Outbox("ProductCreated", product));
+        }
+        await _db.SaveChangesAsync(cancellationToken);
+        return products.Select(ToResponse).ToArray();
+    }
+
     public async Task<ProductResponse> UpdateAsync(Guid id, UpdateProductRequest request, CancellationToken cancellationToken)
     {
         Validate(request);
@@ -153,6 +200,7 @@ public sealed class ProductService
         if (string.IsNullOrWhiteSpace(request.Sku)) errors["sku"] = ["SKU is required."];
         if (string.IsNullOrWhiteSpace(request.UnitOfMeasure)) errors["unitOfMeasure"] = ["Unit of measure is required."];
         if (request.Price < 0) errors["price"] = ["Price cannot be negative."];
+        ValidateStorageLimits(request.Name, request.Sku, request.Barcode, request.HsnSac, request.UnitOfMeasure, request.Price, errors);
         if (!string.Equals(request.Currency, "INR", StringComparison.OrdinalIgnoreCase)) errors["currency"] = ["Only INR is supported in Phase 1."];
         if (errors.Count > 0) throw new AppValidationException(errors);
     }
@@ -164,8 +212,19 @@ public sealed class ProductService
         if (string.IsNullOrWhiteSpace(request.Sku)) errors["sku"] = ["SKU is required."];
         if (string.IsNullOrWhiteSpace(request.UnitOfMeasure)) errors["unitOfMeasure"] = ["Unit of measure is required."];
         if (request.Price < 0) errors["price"] = ["Price cannot be negative."];
+        ValidateStorageLimits(request.Name, request.Sku, request.Barcode, request.HsnSac, request.UnitOfMeasure, request.Price, errors);
         if (!string.Equals(request.Currency, "INR", StringComparison.OrdinalIgnoreCase)) errors["currency"] = ["Only INR is supported in Phase 2."];
         if (errors.Count > 0) throw new AppValidationException(errors);
+    }
+
+    private static void ValidateStorageLimits(string? name, string? sku, string? barcode, string? hsn, string? unit, decimal price, Dictionary<string, string[]> errors)
+    {
+        if (name?.Trim().Length > 240) errors["name"] = ["Name must be at most 240 characters."];
+        if (sku?.Trim().Length > 80) errors["sku"] = ["SKU must be at most 80 characters."];
+        if (barcode?.Trim().Length > 80) errors["barcode"] = ["Barcode must be at most 80 characters."];
+        if (hsn?.Trim().Length > 16) errors["hsnSac"] = ["HSN/SAC must be at most 16 characters."];
+        if (unit?.Trim().Length > 24) errors["unitOfMeasure"] = ["Unit must be at most 24 characters."];
+        if (price > 9999999999999999.99m) errors["price"] = ["Price is too large."];
     }
 
     private AuditLog Audit(string action, string entityName, Guid entityId, object? before, object after) => new()

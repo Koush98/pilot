@@ -1,0 +1,52 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Pos.Application.Auth;
+using Pos.Application.Catalog;
+using Pos.Application.Common;
+using Pos.Application.Inventory;
+using Pos.Application.Tenancy;
+using Pos.Infrastructure.Persistence;
+using Xunit;
+
+namespace Pos.Postgres.Tests;
+
+[Collection(PostgresCollection.Name)]
+public sealed class PurchaseReceiptTests
+{
+    [Fact]
+    public async Task Concurrent_retries_record_one_receipt_and_one_stock_movement()
+    {
+        await using var f = await PostgresTestAppFactory.CreateAsync();
+        using var client = f.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("admin@example.test", "ChangeMe123!"));
+        login.EnsureSuccessStatusCode();
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<LoginResponse>(json))!.AccessToken);
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
+        var request = new PurchaseReceiptRequest(Guid.NewGuid(), boot.LocationId, boot.WarehouseId, "Supplier", "INV-01", new(2026, 1, 2), [new(milk.Id, 5, 40)]);
+        var responses = await Task.WhenAll(client.PostAsJsonAsync("/api/v1/purchases", request), client.PostAsJsonAsync("/api/v1/purchases", request));
+        foreach (var response in responses) Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var receipts = await Task.WhenAll(responses.Select(async r => (await r.Content.ReadFromJsonAsync<PurchaseReceiptResponse>())!));
+        Assert.Equal(receipts[0].Id, receipts[1].Id);
+        Assert.Single(receipts, r => r.IdempotentReplay);
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.Equal(1, await db.PurchaseReceipts.CountAsync());
+        Assert.Equal(1, await db.InventoryTransactions.CountAsync(x => x.SourceDocumentType == "PurchaseReceipt" && x.SourceDocumentId == receipts[0].Id));
+        var valid = request with { ClientGeneratedId = Guid.NewGuid(), InvoiceNumber = "INV-02" };
+        var invalid = request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 0, 40)] };
+        var batch = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, invalid });
+        Assert.True(batch.IsSuccessStatusCode, await batch.Content.ReadAsStringAsync());
+        var results = (await batch.Content.ReadFromJsonAsync<Pos.Api.PurchaseBatchItemResult[]>())!;
+        Assert.Equal("created", results[0].Status); Assert.Equal("invalid", results[1].Status);
+        var retry = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, invalid });
+        results = (await retry.Content.ReadFromJsonAsync<Pos.Api.PurchaseBatchItemResult[]>())!;
+        Assert.Equal("replayed", results[0].Status); Assert.Equal("invalid", results[1].Status);
+    }
+}

@@ -1,5 +1,7 @@
 Product concept: “Universal Commerce OS”
 
+Current direction (2026-10-23): retail and liquor are the first commercial targets, starting liquor policy work with West Bengal. HRMS is a shared platform module; hotels and other verticals follow later. Madhushala is a business reference, not a cloning or full-parity requirement. See `docs/PRODUCT_DIRECTION.md`, which overrides conflicting historical release sequencing below. Target scope is not a statement that these modules are already complete.
+
 One platform, but during onboarding the customer chooses their business type:
 
 Retail Shop

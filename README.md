@@ -2,6 +2,8 @@
 
 One POS for every business.
 
+Current product direction: **retail and liquor first, West Bengal as the first liquor jurisdiction, shared HRMS, hotels and other verticals later**. Madhushala is operational reference material, not the product to clone. See [product direction and release gates](docs/PRODUCT_DIRECTION.md). This is target scope, not a claim of complete liquor compliance or production readiness.
+
 Retail core, offline preparation and operational hardening for a modular, India-ready commerce platform. Fully offline checkout remains deferred.
 
 ## Backend
@@ -102,3 +104,19 @@ Open `/cash-drawer` with ManageCashDrawer to open a terminal session, record pai
 The migration grants the three new permissions once to existing ManageSettings roles, not cashiers. Rejected requests leave no financial/stock changes; uncertain browser requests retain their UUID and payload in session storage for retry, including after a reload in the same tab. Do not clear session storage or close the tab with an unresolved command. Today's dashboard distinguishes gross sales, corrections recorded today and net revenue, including returns of earlier invoices.
 
 See [Milestone 5 scope](docs/MILESTONE_5.md) and [verification report](docs/MILESTONE_5_REPORT.md).
+
+## Madhushala Liquor Workflow Reconciliation
+
+This section records an initial reference-led stock implementation. It is not a requirement to recreate every legacy form; new work follows PRODUCT_DIRECTION.md and a modern task-oriented UX.
+
+Open `/liquor` for FL/CS bottle profiles, case/loose/free-bottle purchase stock receipts, stock transfers, breakage and an operational bottle stock book. ManageCatalog edits profiles, ManageInventory posts documents, and ViewReports runs stock books. Whole-bottle quantities are enforced for explicitly profiled items; ordinary retail fractional quantities remain valid. Stock documents preserve packing snapshots, references, selected year bounds and permanent command UUIDs. Transfers/breakage currently require today's UTC date; all stock-book dates are UTC.
+
+This is the first source-led tranche, not a complete Madhushala replacement. Receipt documents do not calculate purchase tax/cost or supplier accounting. No batch allocation, named rate plans, year/day close, statutory excise report, portal submission or legacy data migration is claimed. The user confirmed legacy database backups and exported reports are unavailable, so tests compare visible source expressions and stock invariants, not independently captured legacy outputs.
+
+The [workflow/gap register](docs/liquor/workflow-map.md) maps existing, added, missing, changed and blocked workflows. The [hashed legacy inventory](docs/liquor/legacy-inventory.json) records 84 frm-prefixed source files and 165 Crystal reports. Legacy source is read-only; regenerate the inventory with `powershell -File scripts/inventory-madhushala.ps1`. See the [verification report](docs/liquor/verification.md) for actual results and remaining work.
+
+## People / HRMS Foundation
+
+Open `/people` to create/search employees, assign a work location and job title, record joining dates, and change employment status. ManageEmployees protects all directory/location endpoints. The migration copies this permission once from existing ManageUsers roles; cashiers do not receive it. Employee codes are tenant-unique, normalized uppercase, and retained when inactive. Stale edits require refresh; create commands replay by UUID/payload. There is no employee hard-delete API.
+
+Employee records are separate from login users. They do not grant roles, create credentials, restrict API location access or invalidate sessions when marked inactive. Administration controls login access separately. This is the directory foundation, not complete HRMS: no attendance, shift roster, leave, compensation, payroll, biometric data or statutory deduction engine is implemented. These are explicitly sequenced in PRODUCT_DIRECTION.md. [People verification](docs/PEOPLE_FOUNDATION.md).

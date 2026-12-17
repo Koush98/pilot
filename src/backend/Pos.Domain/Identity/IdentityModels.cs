@@ -14,7 +14,8 @@ public enum Permission
     ViewAudit,
     ProcessReturns,
     VoidSales,
-    ManageCashDrawer
+    ManageCashDrawer,
+    ManageEmployees
 }
 
 public sealed record Role : TenantEntity

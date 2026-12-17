@@ -10,7 +10,7 @@ namespace Pos.Application.Retail;
 internal static class RetailTransactions
 {
     public static string Hash(object value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
-    public static async Task<T> RunAsync<T>(CommerceDbContext db, Func<CancellationToken, Task<T>> work, CancellationToken ct)
+    public static async Task<T> RunAsync<T>(CommerceDbContext db, Func<CancellationToken, Task<T>> work, CancellationToken ct, Func<Exception, bool>? retryConflict = null)
     {
         for (var attempt = 1; attempt <= 5; attempt++)
         {
@@ -22,7 +22,7 @@ internal static class RetailTransactions
                 await transaction.CommitAsync(ct);
                 return result;
             }
-            catch (Exception ex) when (DatabaseConcurrency.IsSerializationFailure(ex))
+            catch (Exception ex) when (DatabaseConcurrency.IsSerializationFailure(ex) || retryConflict?.Invoke(ex) == true)
             {
                 if (attempt == 5) throw new ConflictException("Concurrent retail operation. Retry the original command.");
                 db.ChangeTracker.Clear();

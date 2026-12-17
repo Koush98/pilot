@@ -84,6 +84,7 @@ jobs:
           cp -a apps/web/.next/standalone/. artifacts/web/
           cp -a apps/web/.next/static artifacts/web/.next/static
           cp docs/DEPLOYMENT.md artifacts/DEPLOYMENT.md
+          cp -a deploy/linux artifacts/linux
           printf '{"commit":"%s","runId":"%s","platform":"linux-x64"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > artifacts/manifest.json
           tar -czf pilot-linux-x64.tar.gz -C artifacts .
           sha256sum pilot-linux-x64.tar.gz > pilot-linux-x64.tar.gz.sha256
@@ -121,6 +122,40 @@ jobs:
             pilot-linux-x64.tar.gz.sha256
           retention-days: 14
           if-no-files-found: error
+
+      - name: Verify Render static export build
+        working-directory: apps/web
+        env:
+          PILOT_STATIC_EXPORT: "true"
+          NEXT_PUBLIC_API_BASE_URL: https://pilot-cloud-demo-api.onrender.com
+        run: npm run build
+
+      - name: Verify Render demo database bootstrap
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres pilot_render_demo
+          export POSTGRES_CONNECTION_STRING='postgresql://postgres:ci-password@localhost:5432/pilot_render_demo'
+          export ASPNETCORE_ENVIRONMENT=Production
+          export PILOT_DEMO_MODE=true
+          export DEMO_ADMIN_PASSWORD='CI-Demo-Only-Password-42!'
+          export AUTH_SIGNING_KEY="$(openssl rand -base64 48)"
+          dotnet artifacts/api/Pos.Api.dll --urls http://127.0.0.1:5100 > /tmp/pilot-render-demo.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:5100/health/ready; then ready=true; break; fi
+            sleep 1
+          done
+          [[ "$ready" == true ]]
+          [[ "$(docker exec "$POSTGRES_CONTAINER" psql -U postgres -d pilot_render_demo -Atc 'SELECT count(*) FROM tenants')" == 1 ]]
+          curl --fail --silent --show-error http://127.0.0.1:5100/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            --data '{"email":"admin@example.test","password":"CI-Demo-Only-Password-42!"}' \
+            | jq -e '.accessToken | (type == "string" and length > 20)'
 
       - name: Upload test evidence
         if: always()

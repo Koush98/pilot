@@ -50,6 +50,8 @@ Committed app settings do not contain database credentials or token signing secr
 
 ## Core Modules
 
+Current release sequencing follows `PRODUCT_DIRECTION.md`: retail + liquor (West Bengal first), shared People/HRMS, and later hotel/other extensions. Madhushala is evidence for domain understanding, not a mandatory one-to-one workflow reproduction.
+
 Identity owns users, roles, permissions, PBKDF2 password hashes, cashier/admin identities, token issuance, and authorization claims.
 
 Tenancy owns tenants, organizations, businesses, locations, terminals, and warehouses.
@@ -113,6 +115,22 @@ The background worker publishes bounded outbox batches into `sync_changes`, atom
 SQLite stores the binding, catalog, inbox, checkpoint and immutable sale-command queue. Cache changes and cursor commit together before acknowledgement. Uploads lease a command for two minutes and retain its UUID/payload across retries and restarts. The original complete-sale service remains authoritative, including idempotency, permissions, pricing, GST, stock and invoice allocation. Permanent validation/stock/permission failures are retained as conflicts; there is no automatic financial merge.
 
 Browser integration, offline invoices, encrypted local storage, device credentials, replacement/revocation, feed retention, and conflict-resolution UI remain later work. Customer profiles are not cached; non-catalog events retain only inbox metadata locally. Completed sales are immutable; corrections should be represented as returns, voids, or adjustment operations.
+
+## Liquor Workflows
+
+West Bengal is the confirmed first jurisdiction, but the actual licence category remains unconfirmed. Existing FL/CS fields and stock movements are generic operational features, not state tax validation or an excise submission adapter. State/licence/effective-date policies must be verified independently of the common GST engine; current official discovery sources and release gates are in PRODUCT_DIRECTION.md.
+
+The source-led Madhushala reconciliation adds a separate LiquorService and `/liquor` UI, not state-specific excise logic in common Sales/Inventory. LiquorProduct profiles identify whole-bottle SKUs (FL/CS, ml/pack, brand/manufacturer and reference code); immutable LiquorStockDocument/Line records retain quantity and reference snapshots. PurchaseReceipt, Transfer and Breakage append existing typed stock ledger entries, atomically with audit/outbox and permanent command/payload replay. All stock-decreasing paths use Serializable isolation and shared stock locks. Generic sale/held/return/opening/adjustment boundaries reject fractional profiled-bottle quantities. Opening stock now also uses the shared Serializable retry boundary so profile assignment cannot race fractional-history validation.
+
+The operational stock book reads one repeatable snapshot and groups typed movements by warehouse and UTC range. It is not a government report or a replacement for purchase/accounting ledgers. Source formulas, deliberately changed behavior and unimplemented/blocked workflows are tracked in `docs/liquor/workflow-map.md`. No tax algorithm is inferred from product class or excise-code text.
+
+## People Boundary
+
+EmployeeService provides a tenant-scoped employee directory behind ManageEmployees at `/api/v1/people` and `/people`. Employee data is separate from authentication User; no implicit credential creation, role grant, session invalidation or location-security assignment. The initial fields deliberately exclude pay, statutory identifiers, medical data and document uploads.
+
+Create commands use permanent tenant/UUID/payload replay; updates require the expected optimistic Version. Serializable transactions and a tenant employee lock serialize code uniqueness and audit persistence. Employee codes normalize to uppercase; composite tenant/location FKs prevent foreign assignments. Audit/outbox metadata includes employee UUID/code/location/status, not names, joining dates or job titles. Work-location metadata does not constrain existing tenant-wide commerce permissions. Reads are paged; no hard-delete endpoint exists.
+
+Attendance, shift scheduling, leave, payroll, advance/commission calculations, statutory integrations and employee self-service are future HRMS modules, not inferred from identity administration or cash drawer sessions.
 
 ## Tax Strategy
 

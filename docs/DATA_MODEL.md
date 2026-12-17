@@ -192,3 +192,18 @@ OutboxEvent:
 - All five entities carry standard tenant timestamps/version. Composite tenant foreign keys cover original sale, terminal, correction, line, warehouse and drawer-session references. Actor IDs remain historical identifiers.
 - Permission enum appends ProcessReturns, VoidSales and ManageCashDrawer without renumbering existing entries. Migration grants them once from existing ManageSettings permissions. Startup does not restore later revocations.
 - Migration: `20261022052659_RetailCorrectionsAndDrawers`. Original invoices, captures, stock entries and edge queue formats are unchanged. Financial corrections require online authoritative transactions.
+
+## Madhushala Liquor Tranche 1
+
+- LiquorProduct: unique tenant/ProductId extension, Brand, Manufacturer, LiquorClass (FL/CS), BottleMl, PackSize, ExciseCode and optimistic Version. Pack/ml/class are frozen after stock history. Existing product price/GST are not silently reinterpreted as excise pricing/tax.
+- LiquorStockDocument: terminal, permanent ClientGeneratedId unique per tenant, RequestHash, internal UUID Number, Kind, source/receiving WarehouseId, optional DestinationWarehouseId, BusinessDate, FinancialYearStart/End, supplier/invoice/transport-pass text references, reason and actor. Year bounds are operator-selected document metadata, not a financial-year master/period lock.
+- LiquorStockLine: document/product composite tenant references; historical product name, brand, class, code, bottle ml, packing, entered cases/loose/free and total bottles. One line per product per document. Free bottles are receipt-only. Line quantity uses decimal(18,3), but accepted inputs are whole bottles.
+- Composite tenant foreign keys cover profile product, document terminal/warehouses and line document/product; audit/outbox commit with ledger writes. Transfers create equal and opposite linked movements, breakage uses Damage and receipts use PurchaseReceipt. No supplier ledger, costs, tax detail, batch or statutory report tables are created.
+- Migration: `20261022201821_LiquorStockWorkflows`. No historical financial rows are rewritten and no new permissions are granted implicitly.
+
+## People Directory
+
+- Employee: tenant-owned code (uppercase ASCII identifier, unique tenant/code), DisplayName, LocationId, JobTitle, JoinedOn, IsActive, ClientGeneratedId, RequestHash and standard timestamps/Version. Composite tenant/location FK prevents cross-tenant assignments. Unique tenant/command supports retry-safe creation. Updates require Version; the stored original create hash remains unchanged after edits.
+- No User relationship, credentials, role grants or payroll data. Employment status and authentication status are intentionally independent. Inactive employee codes remain reserved.
+- Permission enum appends ManageEmployees. Migration `20261022204114_PeopleDirectory` copies this grant once from existing ManageUsers roles. Startup must not restore later revoked grants.
+- Directory fields are personal data and need access restrictions, backup protection and a retention policy. Audit/outbox emits only UUID/code/location/status, not name/job/joining data. No delete API or retention automation is introduced.

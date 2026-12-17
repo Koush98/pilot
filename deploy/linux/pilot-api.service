@@ -1,0 +1,23 @@
+[Unit]
+Description=Pilot POS API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pilot
+Group=pilot
+WorkingDirectory=/opt/pilot/current/api
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=TrustLoopbackProxy=true
+EnvironmentFile=/etc/pilot/api.env
+ExecStart=/usr/bin/dotnet /opt/pilot/current/api/Pos.Api.dll --urls http://127.0.0.1:5088
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

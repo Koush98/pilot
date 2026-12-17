@@ -1,0 +1,1672 @@
+﻿{
+    "source":  "E:\\Madhusala POS\\Madhushala Ultimate",
+    "evidence":  "Read-only decompiled source inventory; names/hashes are not parity proof",
+    "formCount":  84,
+    "reportCount":  165,
+    "forms":  [
+                  {
+                      "name":  "frm_AboutBox1",
+                      "file":  "frm_AboutBox1.cs",
+                      "sha256":  "ED001244620B11956A00B456E643E8E3C5DF5F3B91F01543BEE2E5029AAC7769",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_accessbar",
+                      "file":  "frm_accessbar.cs",
+                      "sha256":  "152AF0EAD639726C1C9AC7309AA9DDEA6A4F6A3BD2C811134011202EC9EE65A0",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_AccountTransfer",
+                      "file":  "frm_AccountTransfer.cs",
+                      "sha256":  "9E68A0FF0A17BB65BD3615F6E766FA8C6718C390DC5232C22C0D22BBA7C3C59F",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_ask4help",
+                      "file":  "frm_ask4help.cs",
+                      "sha256":  "68021F6DBACDC29FBEFEA41228411F66743102E25F14A789F5E99B69030C7BBC",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_bedit",
+                      "file":  "frm_bedit.cs",
+                      "sha256":  "0572C31450FAE0D03B21659C8550C897656A50AACB7922885C15EC76C90D4D14",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_breakageentry",
+                      "file":  "frm_breakageentry.cs",
+                      "sha256":  "E0D3B2676C1023BDE633FB54A65DF2AA090AF8ECC3082D29A63648ED3DE4CE61",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/liquor Breakage; no accounting/excise",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_cheque",
+                      "file":  "frm_cheque.cs",
+                      "sha256":  "EB01479BB0D90042E50F927FB759A424192305FA19878D98F8C4D9274D01B862",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Accounting",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_companyinfo",
+                      "file":  "frm_companyinfo.cs",
+                      "sha256":  "065928D29D5816C856BA6BBD3C905B475F8C1FF081A792876B55E865D12C1011",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Company/license maintenance",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_companyparameter",
+                      "file":  "frm_companyparameter.cs",
+                      "sha256":  "6D729C33AAB79ADBFA9E6508C4FF0A0168FD7C872C610C2876F525A9DF1311E9",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Operational policy",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_companyparameter1",
+                      "file":  "frm_companyparameter1.cs",
+                      "sha256":  "5D6FDA8D331F706CEFB959832A0057CE8D306320C2733027AB9C40409F4A343F",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Operational policy",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_conpayrec_vch",
+                      "file":  "frm_conpayrec_vch.cs",
+                      "sha256":  "F57C2FBD4D9BA015582DE488F0256318C5AB12F6DDDC809935E4D75AED9AECBC",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_contra_entry",
+                      "file":  "frm_contra_entry.cs",
+                      "sha256":  "C185ECAD9BFC3F5ADFE8CFE440AD9CCA18F149751DC896D096B9041D81E1DAD5",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Accounting",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_countersales",
+                      "file":  "frm_countersales.cs",
+                      "sha256":  "863F5EABB1CA41CC6B19DC5439971A41262AAC374144720B3902FC00B9DADAF4",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/pos",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_countersales_batch",
+                      "file":  "frm_countersales_batch.cs",
+                      "sha256":  "CFE7E494CBBA6175A6F3B47C6BA10FE2BA5BD1EDEEE9671578403D503715FC42",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Batch billing",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_Create_rate_name",
+                      "file":  "frm_Create_rate_name.cs",
+                      "sha256":  "0028B639B8D644278B3249944F773855F576AF24631665CB0BE24366D88AD628",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Rate plans",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_customer",
+                      "file":  "frm_customer.cs",
+                      "sha256":  "68DB320338847271737BD94BFFB91D60549AD0FBFAC8BB3CA22B3C1580ACB66F",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_data_fetch",
+                      "file":  "frm_data_fetch.cs",
+                      "sha256":  "3D245A9DEF527171ACDC32D77EB4A5B6DCD94D12E18A65AAC521EF96D0042871",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Legacy import/migration",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_dayclose",
+                      "file":  "frm_dayclose.cs",
+                      "sha256":  "EE0DA77CEEF9121D62F24E30B59325F6DAA7EDF1367F7733B0AC95948533248F",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Business day lock/reopen",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_exciseform",
+                      "file":  "frm_exciseform.cs",
+                      "sha256":  "8E2433E2CAD7A7B8DAD966E95DE648CB358E6C4CA2C496943AB4D51D1449E048",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_ExcizeAudit",
+                      "file":  "frm_ExcizeAudit.cs",
+                      "sha256":  "11DB096687867A140CCE8EBFA37BF3C2F1665075B35DDDB698E124CF2C3D80C1",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_ExpenceForm",
+                      "file":  "frm_ExpenceForm.cs",
+                      "sha256":  "4D94151D1E1CDFFED5032BF005D0FB5C29AA602B189D53D2ABDB7C227AC6B2E6",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "Frm_FailedExciseRecords",
+                      "file":  "Frm_FailedExciseRecords.cs",
+                      "sha256":  "EA16CD15497DD630690FC83091CE14A7937A2E3A2F6244AEF2EDB57705BDB306",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_fine",
+                      "file":  "frm_fine.cs",
+                      "sha256":  "2551D90C89F040664E048BA9D1A4D0AE9ACA32C2ECEE77CC39CCDF89DC4944FC",
+                      "pilotStatus":  "Blocked",
+                      "pilotMapping":  "Detailed source audit needed",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_Form1",
+                      "file":  "frm_Form1.cs",
+                      "sha256":  "8A6C616EE042EC3FB3F6706411B29DEF453E805A28E4CAEFB233C14DF05C4061",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_gridsearch",
+                      "file":  "frm_gridsearch.cs",
+                      "sha256":  "8A304DB5D851AF1CBF2B652F5CE3677784CDA63711856C030D2D39AECE5E7DF9",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_itemmstadd",
+                      "file":  "frm_itemmstadd.cs",
+                      "sha256":  "F0E0B032E13747AA798205CF6B9ED934302A0CD9FE680CD20F600E134CA49D5D",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "Catalog; /liquor Items",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_journal_vch",
+                      "file":  "frm_journal_vch.cs",
+                      "sha256":  "65B4388BA51623951C5DF2DD05B573C04F0252E6B7F3C2CAC14A1A29CF56FAAA",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Accounting",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_KotBilltPrinting",
+                      "file":  "frm_KotBilltPrinting.cs",
+                      "sha256":  "5744A984EAF5C5AB3CAB77D68C55D8C2C5BF04729A29885C7EAD0675AF340552",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "KOT",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_latestFeatures",
+                      "file":  "frm_latestFeatures.cs",
+                      "sha256":  "3E759D537411820EDF0FDF716012E5F6ED2C2B48CCF2E2BCFD6E1ADC6945413A",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_ledger",
+                      "file":  "frm_ledger.cs",
+                      "sha256":  "10C3B02ADCAC3A210F49E451DA91142BDF08637C6030FBCB519E324861E0A086",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_login",
+                      "file":  "frm_login.cs",
+                      "sha256":  "70E4447F0556587D2BB8903AF3A781FD1B1C164156522FCCAA3507A0C087F5E3",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/login",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_main",
+                      "file":  "frm_main.cs",
+                      "sha256":  "C5D79FFEECB7E457362F3954764B6F81CE675B67446CD222B3435F6CEE6E239F",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "Frm_ManufacturerMaster",
+                      "file":  "Frm_ManufacturerMaster.cs",
+                      "sha256":  "EA53987F50F2CD378940F9F702BC36374EB3AC3A8924A9212A987019D5E5A37C",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/liquor Items text reference",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_masters",
+                      "file":  "frm_masters.cs",
+                      "sha256":  "ED3ECADDEEC2EA247896EE1D8522B9907667FB5D45E5D81E3BA3F837AD2F0D77",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "Catalog; /liquor Items",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_message",
+                      "file":  "frm_message.cs",
+                      "sha256":  "A582534631BF923E6C9973EB4784EA73163D0D111D7196E273A3EE9AED7AA2FA",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_MsgBox",
+                      "file":  "frm_MsgBox.cs",
+                      "sha256":  "D55C0455FD7B94703F39CDEF804F6A5A2AE13185C6B41BB37AA89DDE048DDE4E",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_Multilogin",
+                      "file":  "frm_Multilogin.cs",
+                      "sha256":  "60B500DF22AE9D3F7DB57C8BA277DBEA1CC20DAE51811311190C62DF8B56D1AC",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Company/year context switching",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_notification",
+                      "file":  "frm_notification.cs",
+                      "sha256":  "FF4A13232C582D5F7EFA81D25004DB0D1ADBF9014708247BB6DC095187132357",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_OfferMaster",
+                      "file":  "frm_OfferMaster.cs",
+                      "sha256":  "EA27191B4F862A0FE7B2FC11CB6FCA082085D4303AAFD69799D5EC21991B1046",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Offers",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_OnAccountAdjustment",
+                      "file":  "frm_OnAccountAdjustment.cs",
+                      "sha256":  "8844FAB2E2BB870576AC4A4D343AAC87066C3447CBA6794A6AEFD2F09B0DBC69",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_Opening_balance",
+                      "file":  "frm_Opening_balance.cs",
+                      "sha256":  "EC95C72D3F8364946BA5957D3717057962FF65CD2D13ABE0B96B40FDEE093014",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_payment",
+                      "file":  "frm_payment.cs",
+                      "sha256":  "8E00BE611C26AB3887DAE3C5BC4DD346592DF6EA7FF8B4A9677D0294903301EF",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Accounting",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_payment_summary",
+                      "file":  "frm_payment_summary.cs",
+                      "sha256":  "1BF7EAB96E3E404978040548ED02EBABA43592FB1793FE0501D19D9669FACE88",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "Frm_PendingExciseStock",
+                      "file":  "Frm_PendingExciseStock.cs",
+                      "sha256":  "0BF228123ACF9EC892340B161D02803B07700603CD35FB75256E32495F686CBD",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_purchase",
+                      "file":  "frm_purchase.cs",
+                      "sha256":  "12E92CE5141998467255F144584ABF00732AF7897169237FB8E4A53F6CA90219",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/liquor quantity receipt only",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_QueryScreen",
+                      "file":  "frm_QueryScreen.cs",
+                      "sha256":  "2CA54D554CF3284EB5C31281DBD290C0BE609839B7CF644B6BB50A99E26D060D",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_receipt_voucher",
+                      "file":  "frm_receipt_voucher.cs",
+                      "sha256":  "9FFB9B4C0B27DF9BB945059ECAE08421CE1145A90FB296FF85FDE6293EABCF30",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Accounting",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_reconciliation",
+                      "file":  "frm_reconciliation.cs",
+                      "sha256":  "75EBC705C7A98BB8971B7B21B082C70FE7781E5053149DBEAD9028B1329C530F",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Accounting",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_ReportForm",
+                      "file":  "frm_ReportForm.cs",
+                      "sha256":  "A135AFB3213B5D918A245548BA8AA78A83D19137BD25E007E712556BB5B4F4FD",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "Existing reports + /liquor operational stock book only",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_ReportsPreview",
+                      "file":  "frm_ReportsPreview.cs",
+                      "sha256":  "E4CCC81623BB6EB92F7C1DC13CD6B8D7B54C53508AADB46DB5FDEF2E0CF466AF",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Crystal layout parity",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_restore",
+                      "file":  "frm_restore.cs",
+                      "sha256":  "27B1288E4C8E8FC1F608629049CA10B840422435EF41DE4D49E654EBA6E44C8A",
+                      "pilotStatus":  "Changed",
+                      "pilotMapping":  "Operator-managed PostgreSQL runbook",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_SalesQRCode",
+                      "file":  "frm_SalesQRCode.cs",
+                      "sha256":  "594B2023FFB867ABA7F13D26C696EE0A08AED38F414CB3DED645EEB89D6086BF",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "QR print",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_SalesRate",
+                      "file":  "frm_SalesRate.cs",
+                      "sha256":  "DA88A303EDF81942329A801AB5AAE0AD2E436ECF27DCA57D4DAB16757D78D60B",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Rate plans",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_scheme",
+                      "file":  "frm_scheme.cs",
+                      "sha256":  "1D898BCCFA118DBBAAC95DB9E045DA7C7A403AF87ED1B56CAFEE1C3625BD445F",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Scheme engine",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_sign_in",
+                      "file":  "frm_sign_in.cs",
+                      "sha256":  "6BC13FDF6B7D74319640D0BFECCF767924F9A00B0697788D5E56D6B37FE28970",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_sms_report",
+                      "file":  "frm_sms_report.cs",
+                      "sha256":  "31310348FB24D17BD952354E30FD552CAFB4CF7D99B3294497FFDB4DB36A333D",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_stocktransfer",
+                      "file":  "frm_stocktransfer.cs",
+                      "sha256":  "93067CC8D2ECD2781BAA19D103BD2804F63E142C55C18881F685DE9F11DBCB10",
+                      "pilotStatus":  "Added",
+                      "pilotMapping":  "/liquor Transfer",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_stocktransfer2",
+                      "file":  "frm_stocktransfer2.cs",
+                      "sha256":  "CE5873B029A95406443B7F4089E26935D6A081F5F594A1E141E8CE75CDB63F4C",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/liquor Transfer; variants unverified",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_storage",
+                      "file":  "frm_storage.cs",
+                      "sha256":  "69D4BB7978F88A474A90B9C5E959D8F33D915F35541B1FC3B3BA79B604365B1F",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "Existing warehouses; /liquor selectors",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_subreport",
+                      "file":  "frm_subreport.cs",
+                      "sha256":  "A113373F2F40B48B1E729C823474DB10D515907F2C4DE07AC77E03F8811456DA",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_SyncQR",
+                      "file":  "frm_SyncQR.cs",
+                      "sha256":  "137D960D862E8D943B92CC7E342B054CA8B5543FFFF214363B0FECA1EDABCCC8",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_sys_admin",
+                      "file":  "frm_sys_admin.cs",
+                      "sha256":  "1D145CC886F0BC0A1C44472927EF3ACB634B9D64D85408EF7F23693A0B488E47",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Service/company settings",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_tagging",
+                      "file":  "frm_tagging.cs",
+                      "sha256":  "C754D68A00FF010D1362D3D4CA86DA80D54209F301E3187BCC80BE39FF194F9B",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Report tags",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_tally_export",
+                      "file":  "frm_tally_export.cs",
+                      "sha256":  "D85825E88D24B9A355F09D6C94DB0E9711DADF094474702B0319221CFD29FB43",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Tally",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_Taxscm",
+                      "file":  "frm_Taxscm.cs",
+                      "sha256":  "E67A94C10F2FDECCA708FC7F9C8F5ED72A43DFE752CCE7050CC03860FD64BE18",
+                      "pilotStatus":  "Blocked",
+                      "pilotMapping":  "Legacy scheme parity unverified",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_unit",
+                      "file":  "frm_unit.cs",
+                      "sha256":  "BC08A7669398B195E39D492279A42C86D06B2A18355EA4787478BE69FEB47477",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "NAI units",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_userinfo",
+                      "file":  "frm_userinfo.cs",
+                      "sha256":  "27D2CC85E7782C6FF4B0D5D59C5EAC671BE79BAD6BA2496B0404793C3778581C",
+                      "pilotStatus":  "Existing",
+                      "pilotMapping":  "/administration",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_userrights",
+                      "file":  "frm_userrights.cs",
+                      "sha256":  "80CA912E3A9227009A942A497AE46E27F6A193A5B7F84DFEBC75EFA651FEB51D",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/administration",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frm_yearcreation",
+                      "file":  "frm_yearcreation.cs",
+                      "sha256":  "6C99114C48681D0DDA1922E94FD923D7839BD1A283D981777F8E579692E598AE",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Year master and carry-forward",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmAMC",
+                      "file":  "frmAMC.cs",
+                      "sha256":  "38D5883819253387ACD373D138C5F8612D0799BD71C1438F778A4E41519B7A32",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmDashBoard",
+                      "file":  "frmDashBoard.cs",
+                      "sha256":  "927DF44F3348812B98E49B59DE115755A61A194D149D028B87953F75C4E15741",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmDownloading",
+                      "file":  "frmDownloading.cs",
+                      "sha256":  "C68C232570EC7236AAE3A25049021DC15DB7F408D6F34E219A9522EFA473DDBA",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmExciseItemMaster",
+                      "file":  "frmExciseItemMaster.cs",
+                      "sha256":  "81B27B4810DD7640EF653E7FE045AC6B8056DF40C768DA97D49543952C6A786D",
+                      "pilotStatus":  "Partial",
+                      "pilotMapping":  "/liquor excise-code reference only",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmExciseTagMaster",
+                      "file":  "frmExciseTagMaster.cs",
+                      "sha256":  "3C7849309A33C4347AC64CAA5645C80AB07C7DD560D987DDEB14B694BF6FB9E5",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Validated excise mappings",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmImportfromPDF",
+                      "file":  "frmImportfromPDF.cs",
+                      "sha256":  "75DF9C5C6CE904C904D3654BC16721202006115D0E2CC7FB70988A641740A4C7",
+                      "pilotStatus":  "Missing",
+                      "pilotMapping":  "Import staging",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmItemMerging",
+                      "file":  "frmItemMerging.cs",
+                      "sha256":  "587AA7F3B384334F9678F0449F7C70FFAB91614A001904FCC7CE2235B09E3748",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "FrmJson",
+                      "file":  "FrmJson.cs",
+                      "sha256":  "BC0F544C7416E539A242DC1379E9FA909DA24D0DA4DACB27F479D8A07CD74A55",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmMdLoader",
+                      "file":  "frmMdLoader.cs",
+                      "sha256":  "2BA7074F4D689140254692964A0966A1D66999716047CF190237A70E1E106C97",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmOrderManage",
+                      "file":  "frmOrderManage.cs",
+                      "sha256":  "C3060B8730C9B18267EA0377B2C96D5A5D19794E3B46F026FDDF39D31F1CBA56",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmPML",
+                      "file":  "frmPML.cs",
+                      "sha256":  "3A537614CD551A5B0E30E367D6E908AFE31DA927FE6ABF051FEBDD6A1DA63A59",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmPML_CAL",
+                      "file":  "frmPML_CAL.cs",
+                      "sha256":  "A0322BE64B6284B170242AF8AD6AE6D255366142602E55D9C9AFBFA9CEA98484",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmRegistration",
+                      "file":  "frmRegistration.cs",
+                      "sha256":  "FAFF326EDDE110C137E7E500924F82AE884E889ED550F8024ADFE179431F1386",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmSalesDashBoardNew",
+                      "file":  "frmSalesDashBoardNew.cs",
+                      "sha256":  "A30C2B796441722A1CAFD014E8C1943BB50D2D1485DF6C898F99253AB10469B7",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  },
+                  {
+                      "name":  "frmWS",
+                      "file":  "frmWS.cs",
+                      "sha256":  "5EB3FFAD3E0205CE31F6E02EC029BE51D18A3AC09D1074D54B58946E48618336",
+                      "pilotStatus":  "Unknown",
+                      "pilotMapping":  "Not yet individually mapped",
+                      "parity":  "Not independently verified; see workflow-map.md"
+                  }
+              ],
+    "reports":  [
+                    {
+                        "name":  "BLSheetHor",
+                        "file":  "BLSheetHor.rpt",
+                        "sha256":  "81A47C5BEAB0604F576FD1D2292E29E6EE2228A096F055B2641FD8E338A7DCE8",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Credit forBLSheet",
+                        "file":  "Credit forBLSheet.rpt",
+                        "sha256":  "9FD7E4BE1F56133A3B2C6443497CC028B8B69FFFB92255F6A1D4E74336651D7B",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "crpt_imflbeerliftingconsumption",
+                        "file":  "crpt_imflbeerliftingconsumption.rpt",
+                        "sha256":  "1F67C4D28617E357413AA620DA1871D93950B3A4756B4352FB3C291EF0AC9D97",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_CATEGORY_WITH_MLW",
+                        "file":  "Cry_CATEGORY_WITH_MLW.rpt",
+                        "sha256":  "EE86F5FF1C05676CA45524504F6123CF65F51260B6F9607647BA9F4175FBFEED",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_DAILY_STOCK_RPT",
+                        "file":  "Cry_DAILY_STOCK_RPT.rpt",
+                        "sha256":  "095C511797D4DF341B4D905B9A8DDEDB6A7D75C6CCB6A85844D8E03AF20E3E19",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_DAILY_STOCK_RPT_3dec19",
+                        "file":  "Cry_DAILY_STOCK_RPT_3dec19.rpt",
+                        "sha256":  "6436C31D3CEFACB49AC61119166006E7C7EF30E1A1144AAE0D15AEA3F67B070D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_DAILY_STOCK_RPT2",
+                        "file":  "Cry_DAILY_STOCK_RPT2.rpt",
+                        "sha256":  "7178FF823F1B60B17B31BD75D8D45EF46E54A7FD7617274993EBF859EEA4A549",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_DAILY_STOCK_RPT2_3dec19",
+                        "file":  "Cry_DAILY_STOCK_RPT2_3dec19.rpt",
+                        "sha256":  "D12A434C2538EFCC1AD55B69916B9A4F1E1DA51CAC926731D962CF450359DB81",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_DAILY_STOCK_RPTNew2",
+                        "file":  "Cry_DAILY_STOCK_RPTNew2.rpt",
+                        "sha256":  "6901FA9347B219550957087D420F97FCE0B828FA9FD33E4ECCC5E61F62323552",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_DAILY_STOCK_RPTNew3",
+                        "file":  "Cry_DAILY_STOCK_RPTNew3.rpt",
+                        "sha256":  "A0BB992E0B4CE699EE1302FEFFE629BBAF7311E3255A3AA7ACF1C5C6A9BB0E15",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_GroupClosing_Rpt",
+                        "file":  "Cry_GroupClosing_Rpt.rpt",
+                        "sha256":  "BD5C5C5DE373B26CBC27CA108933EE531137ECFA4EA53C59BED8D8448E420425",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_GROUPWISE_RPT",
+                        "file":  "Cry_GROUPWISE_RPT.rpt",
+                        "sha256":  "6E404C1B57ED58A5BB25C7418D21CC7DDA4986B2F9F4A44F305B08753260442A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_KotaReport",
+                        "file":  "Cry_KotaReport.rpt",
+                        "sha256":  "ED406C9A2AE9AB99C7613F8678867FFEA136393920213F9234488DA9982E8780",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "Cry_SubGroupClosing_Rpt",
+                        "file":  "Cry_SubGroupClosing_Rpt.rpt",
+                        "sha256":  "E0340197384AD97BB12F5A32257CAEF03F388E2C45F996EA9B981C644CA8103F",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "DebitForBLSheet",
+                        "file":  "DebitForBLSheet.rpt",
+                        "sha256":  "0FFF86A6ED812122A6902AFE64B1AA84784386CCBB56DDDF0406FE773E0702A5",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "GroupClosingWithDetails2",
+                        "file":  "GroupClosingWithDetails2.rpt",
+                        "sha256":  "43363340373DD04B03484CF9661BF68C0447848458348F426FD1866893FF1A6B",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "GroupWiseTrialBalance",
+                        "file":  "GroupWiseTrialBalance.rpt",
+                        "sha256":  "BC832BFC09DEB7858B3263509112025FB8A023682D425500DB57202539A49A2D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "PLAccHor",
+                        "file":  "PLAccHor.rpt",
+                        "sha256":  "43752D026B91F5E1B00AB7F265B5AC7F17D52233D2B46B67280547039A6DD788",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "PLAccVet",
+                        "file":  "PLAccVet.rpt",
+                        "sha256":  "14EE71823BFCF350B7EC6AA9C5039775714AD4D1DE087BCFF2222A0D0A3758C3",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "PurchaseSupplierBrandWise",
+                        "file":  "PurchaseSupplierBrandWise.rpt",
+                        "sha256":  "17EC09D52D58DFBD1A9AD27996877E754CF072B66EBA57D2B36CB86DDFDF0F83",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_acc_balance_sheet1",
+                        "file":  "rep_acc_balance_sheet1.rpt",
+                        "sha256":  "433BB0841CC4F050AD796657BE7777892240C691D2B8CE42DE6C2EB1A74D641A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Accounts",
+                        "file":  "rep_Accounts.rpt",
+                        "sha256":  "7BECB1CED6E1D4AF10CD2E996DE635D9BEB72AC6F9AB74BAF3AB3F64F5918558",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_accounts_subgroup",
+                        "file":  "rep_accounts_subgroup.rpt",
+                        "sha256":  "BC07E5B1DB1E3A49BFB98065494CB1509586F3CE470168C36B9805E3B64A4485",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_accpl",
+                        "file":  "rep_accpl.rpt",
+                        "sha256":  "37386E9EF37221B3BC607A0883E127F3034DE2D953BDC13A2048F48FB208D4BD",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_BalanceSheetHor",
+                        "file":  "rep_BalanceSheetHor.rpt",
+                        "sha256":  "CF00EFF2ABCF6D26B921593ADA0F234A8CB4B11B895BA1AA8FC72F3685402FAF",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_bank_clearance",
+                        "file":  "rep_bank_clearance.rpt",
+                        "sha256":  "4A56D042E337433C415E78CCAB48BDF06EEDD69CE1C6431D074E6DE9BE9E5330",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_BankReconcilation",
+                        "file":  "rep_BankReconcilation.rpt",
+                        "sha256":  "72229F9A99AC2CF210C7513F4B391CD3873EF834EBBB06843143B6991F72724B",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_bill_wise_payment",
+                        "file":  "rep_bill_wise_payment.rpt",
+                        "sha256":  "B2818FB6DAD031C90E221C0C225D6A121FF020182B953DADCFF713E3D6F207E6",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_breakage",
+                        "file":  "rep_breakage.rpt",
+                        "sha256":  "305E9176CA2DA7A90FF1DCEF207560D5A119296458AA17793E224EDDB62E5A4F",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_bulk_liter",
+                        "file":  "rep_bulk_liter.rpt",
+                        "sha256":  "869174338A94C5649609A7EE373B8A3DBF4BBC46F261320087A9C7985D36949A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_categoryWiseSaleAmount",
+                        "file":  "rep_categoryWiseSaleAmount.rpt",
+                        "sha256":  "EBAF755779B845696F859E6B730BE52484FE1E9EFF4D743BCE1CE977D66C6739",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_cheque",
+                        "file":  "rep_cheque.rpt",
+                        "sha256":  "FA811CFF7C73BAAC6930245739AC6F0EC2B226A8DF3CD807C2F6E4DA3004601D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_daily_summary",
+                        "file":  "rep_daily_summary.rpt",
+                        "sha256":  "BF3FD5FFE804DE34780A22E566269F278D15CE6623FADC882C6A98C91001C86A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_DailyStockBook",
+                        "file":  "rep_DailyStockBook.rpt",
+                        "sha256":  "71AA8B00FBAFDB628FA20900934FF9DEB67E13B710375D856BC71EB64B113E4F",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_DailyStockBook_Category",
+                        "file":  "rep_DailyStockBook_Category.rpt",
+                        "sha256":  "DDD097168286BEC2A5FD58061B2A6AF25ADEFB26FB1B29B7ACDD43669D1AE1E6",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_dailyStockBookBrand",
+                        "file":  "rep_dailyStockBookBrand.rpt",
+                        "sha256":  "0F04081CE40CA3DAC789293763B978F89F249FF7C2CCA18F3832864D38CDAEB8",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_dailysummary",
+                        "file":  "rep_dailysummary.rpt",
+                        "sha256":  "48439F51B712AD213E36822B57711EA1F8FE02BCE1B653364094BDCA1F9A5505",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_DateCategoryWiseSaleAmount",
+                        "file":  "rep_DateCategoryWiseSaleAmount.rpt",
+                        "sha256":  "26F36641B0C060BB289B7E34A1A2BE4E9BBDF8E4756690FD59419C6C556C4E41",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_DatewiseBillsummary",
+                        "file":  "rep_DatewiseBillsummary.rpt",
+                        "sha256":  "9FC093D8FC1BAA4B24157077CF7B9470917DE3408A8BDC304089538500CAF87A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_daybook",
+                        "file":  "rep_daybook.rpt",
+                        "sha256":  "C6DED8DC6B8E482426AAC96979FD73EA1851325E86B38B6E435FFDAFCCC80591",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_daily",
+                        "file":  "rep_excise_daily.rpt",
+                        "sha256":  "1EFBFBE26D42607DAF804D2415822CFB8E8B20CBF3F90B8B790B41E68E43B876",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_daily_online",
+                        "file":  "rep_excise_daily_online.rpt",
+                        "sha256":  "D86703F10A628D49FC5D776C61A9207CF448817E602C1970A7912592A9599587",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_daily_online_IML",
+                        "file":  "rep_excise_daily_online_IML.rpt",
+                        "sha256":  "A298A92C766A76D4DB5D22032CC99E4528B58CE3ABF155EB6543648C3C5EFAF2",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_fine",
+                        "file":  "rep_excise_fine.rpt",
+                        "sha256":  "081482F418847BD8B28897878612E1D7A037A62C28AEDE6C6618CBBA4255635E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly",
+                        "file":  "rep_excise_monthly.rpt",
+                        "sha256":  "DFA19F53C35CD62D8E5533EBBF85A3070AACA55ECE3D6ADF02103FE2889C6F92",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_offline",
+                        "file":  "rep_excise_monthly_offline.rpt",
+                        "sha256":  "8B0C20F80525C8C4AC7404C67ACE9C59161F157E4884B1A07BC9C2C8E7784E98",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_offLine_New",
+                        "file":  "rep_excise_monthly_offLine_New.rpt",
+                        "sha256":  "567A446A87A759F2CF50E1F915F4B2E9FC657D63C4D43AECDCD22F87ECE3BD1D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_offLine_New_subReport",
+                        "file":  "rep_excise_monthly_offLine_New_subReport.rpt",
+                        "sha256":  "42AB096CB4FCBD8BC3D4C3787EB1451522602E39C95EA544CCA6BFD0B8E380E6",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_online",
+                        "file":  "rep_excise_monthly_online.rpt",
+                        "sha256":  "56F09928172BDF36148132B3045D5CE7AF7A7BC33F8ECF47B1C374ECEF340959",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_online_new",
+                        "file":  "rep_excise_monthly_online_new.rpt",
+                        "sha256":  "F398106692BA306F3900255FCDC5912FD132E911FF966886C6B3E113A88D2A4D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_online_new2",
+                        "file":  "rep_excise_monthly_online_new2.rpt",
+                        "sha256":  "897BB52A533893152D614B68096DB2F1AEAB7BC351E5AABFA357177911C6BE9A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_register",
+                        "file":  "rep_excise_monthly_register.rpt",
+                        "sha256":  "F297B783042ADF19EF939B604505B565516C14FAE981D7B6A4BCB1D3FC28D6FD",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_register_a3",
+                        "file":  "rep_excise_monthly_register_a3.rpt",
+                        "sha256":  "C5757A146D2B3989AAD79D2D82D39526B5A488238976D414AF5339718F8281AC",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_monthly_register_new",
+                        "file":  "rep_excise_monthly_register_new.rpt",
+                        "sha256":  "D37674745AC2E4894CD27767F51552FC370A7D191ABF6B4FE7CFFF8E0A69D613",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_offline_newFormatCS",
+                        "file":  "rep_excise_offline_newFormatCS.rpt",
+                        "sha256":  "2F71A05AF994D53BF18B177DA56A88C35D0F42EE96326BD6E44D1EBD2DDE612E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_offline_newFormatFL",
+                        "file":  "rep_excise_offline_newFormatFL.rpt",
+                        "sha256":  "47667669D0F9D1F58BE051E8EE6634C7301D6A641BCEA88E692F853FD346194B",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_excise_online",
+                        "file":  "rep_excise_online.rpt",
+                        "sha256":  "C2C254133F6FD9B482B44B36A17D1EA4F4A8FAD42E51E11252F072F91F37B960",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_ExciseReport_DailyOnline",
+                        "file":  "rep_ExciseReport_DailyOnline.rpt",
+                        "sha256":  "0C15733A1CC6F9B41A65471AB3E08DF19DC56ED91287C1675798EEDFB7A6DC33",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_ExciseWeekly",
+                        "file":  "rep_ExciseWeekly.rpt",
+                        "sha256":  "2DF20F22BDCE9058FB32A9B63D5A02C9B02B6DD64C6245E2B26E831AA27B9517",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_GroupClosingWithDetails",
+                        "file":  "rep_GroupClosingWithDetails.rpt",
+                        "sha256":  "BCBE4C4E862F3DCE1310219349E5E0BBA2BB57D07E197427B91029AF512624F4",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_GroupWisetrialBalance",
+                        "file":  "rep_GroupWisetrialBalance.rpt",
+                        "sha256":  "3FAF3164740BD4273114173B5E1780E051106C702CC495526D058AC3A282928A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_imflbeerlifting",
+                        "file":  "rep_imflbeerlifting.rpt",
+                        "sha256":  "714FF7482CC2CEDB0620B1F552E1915BAD837F1A9186C4B66E82987E246FBFC3",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Itemcomparison_Amount",
+                        "file":  "rep_Itemcomparison_Amount.rpt",
+                        "sha256":  "815E5C0CF63085E50082AC23627165AC918421818844762395D17201F9E674F0",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Itemcomparison_Qnty",
+                        "file":  "rep_Itemcomparison_Qnty.rpt",
+                        "sha256":  "83C6A5F4A6DDF94249059D180A2724EFE9C723EA6875B4C78E009945FD52722C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_ItemWise_sales_type_wise _profit_loss",
+                        "file":  "rep_ItemWise_sales_type_wise _profit_loss.rpt",
+                        "sha256":  "E00580881799276FA1BDACEBE1CCC29C6319CA850704393F14BB4EDBCA9AE1F9",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_ledgerSummaryReport",
+                        "file":  "rep_ledgerSummaryReport.rpt",
+                        "sha256":  "7266FCD306B639A90544BF4BA3E6942E65FF54ED23103763188D6406D9848CD8",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_ManufacturerWiseReport",
+                        "file":  "rep_ManufacturerWiseReport.rpt",
+                        "sha256":  "A54D3C47261162766BFD118A08E03790455F52950D4601CE583BB130E60B0A15",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_ManufacturerWiseReportforSummary",
+                        "file":  "rep_ManufacturerWiseReportforSummary.rpt",
+                        "sha256":  "93F73E044EE8CA4499FDF4855A81D9845C207BB319CF4799553C80620F7AEDBF",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_minqnty",
+                        "file":  "rep_minqnty.rpt",
+                        "sha256":  "BAE2D79BEE7B81F43E5445050CF2CEECBB4150BEFA6F519ED1387C4AC068C0DC",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_New_sales_summary_a4",
+                        "file":  "rep_New_sales_summary_a4.rpt",
+                        "sha256":  "F3458A7823AE8A775726E3C02E3915C28070BFFB86909C3BF2286DFDFA0BF08C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_NewVoucher_print",
+                        "file":  "rep_NewVoucher_print.rpt",
+                        "sha256":  "4B2688ABBB7DD81AB2E3F0A2BCBB591C53AC4CA90CFF984366F74032A10CD24C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_OrderDelivery",
+                        "file":  "rep_OrderDelivery.rpt",
+                        "sha256":  "78403FC178CF6211BCBF62CDAD5D6BB7E95F1D1C7669DD094249C3D4ACA829C3",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_OrderReportNew",
+                        "file":  "rep_OrderReportNew.rpt",
+                        "sha256":  "2E37603DC6723FACA51CCDA52FF33AFF13C30500931695D357E8F47DFF7C38C5",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_outstandingAmount",
+                        "file":  "rep_outstandingAmount.rpt",
+                        "sha256":  "A5CEF069C8786A46F1FC183705BA294708AE40A7F0EFE2B2D9AC826CA9F60638",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_party_wise_sale_new_format_landscape",
+                        "file":  "rep_party_wise_sale_new_format_landscape.rpt",
+                        "sha256":  "5B8A5729745415EBC9774092C03CA55B0BA07AF12F8C95A3E35DEF389BAAD0CB",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_PartyWiseWeeklySalesAmt",
+                        "file":  "rep_PartyWiseWeeklySalesAmt.rpt",
+                        "sha256":  "369D8A4F1E9BC277F1DA2AB1151DF4160D9FEB5A539A1C2C7157E833ABD00AAE",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_PartyWiseWeeklySalesAnalysis",
+                        "file":  "rep_PartyWiseWeeklySalesAnalysis.rpt",
+                        "sha256":  "2A9976C5C90E4A66CA708BA5CF6B450779174069E5F9226605B132AC671988BB",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_PLaccHor",
+                        "file":  "rep_PLaccHor.rpt",
+                        "sha256":  "CFCF521DA531089A751E96FAF1EA5D992917313B18A02194BB7F3DBFE39FD3B8",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_PLAccVer",
+                        "file":  "rep_PLAccVer.rpt",
+                        "sha256":  "61B3DE4A3415AE4632F220AA7F88312921057A3C6CDC715F578DB3BE5D6039C7",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_printrecptPartyWise",
+                        "file":  "rep_printrecptPartyWise.rpt",
+                        "sha256":  "4042B2AD56B05EAE3AC1AC8E82EDFE91856747B9CD48DDA0CE778A75219C91CE",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purcahse_register",
+                        "file":  "rep_purcahse_register.rpt",
+                        "sha256":  "531B05532261301AA88B1B0C0F63522D091830AC4BB9BB2907C13A166546462C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchase",
+                        "file":  "rep_purchase.rpt",
+                        "sha256":  "00AD6C9C04F7AA0573A5AD64B854065B3C44F4BFA6AFB989FD0247BC8ACD29E7",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchase_category_brand",
+                        "file":  "rep_purchase_category_brand.rpt",
+                        "sha256":  "3A1ACE8F9439B6D5B41AEC755D206FEA37A43AB83F7892E45E80D9B557E393C9",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchase_itemwise",
+                        "file":  "rep_purchase_itemwise.rpt",
+                        "sha256":  "949F7FC62550FB040A1CC8B59E5FA7D7670098A4B7D1868701D2651D501B86F2",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchase_summary",
+                        "file":  "rep_purchase_summary.rpt",
+                        "sha256":  "670D37089A20969B74F66AEB214F0F910CCAE87019F0CABFB80E4B5E4CDA3A88",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchase_summary2",
+                        "file":  "rep_purchase_summary2.rpt",
+                        "sha256":  "8F7178A3F53C58282FC1AED8C8429A0EAA67CB7F61254C76D790B14D2736D3DD",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchaseBill",
+                        "file":  "rep_purchaseBill.rpt",
+                        "sha256":  "C64D6DB85A29BB744EF2A784F51E9D854234590310BA0F8750CD2C12FA8584D7",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchaseBillWiseTax",
+                        "file":  "rep_purchaseBillWiseTax.rpt",
+                        "sha256":  "CF133E8EDF7DB5B597917A905605D71F5DD3FA9951708E0E812CBFB68A39ED96",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchaseBillWiseTax2",
+                        "file":  "rep_purchaseBillWiseTax2.rpt",
+                        "sha256":  "B828A3B2EFE4195A1A77D2ACF40BE3FF7A7A34007B92955415F13707521AA2A5",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchaseBillWiseTax22",
+                        "file":  "rep_purchaseBillWiseTax22.rpt",
+                        "sha256":  "2F70667CD2A3DCAA6764861A0DF2670430CED8635A79EDA8F9E51E2B08AD28C0",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_purchaseNew",
+                        "file":  "rep_purchaseNew.rpt",
+                        "sha256":  "B38A0C33C4A3C3E99C29F6129ADDC458A1FF8B668F66A15D0BCA8BAF1CBB5512",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Purchaseprofitloss",
+                        "file":  "rep_Purchaseprofitloss.rpt",
+                        "sha256":  "E9500CA64ED7E9A95ACDD71D909C993C5C9AB08C40A438CA36DE17281AAF457C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_return",
+                        "file":  "rep_return.rpt",
+                        "sha256":  "7C904B73EF79F1E0A81D0B26B9390E81C4FE0754C1E73889EA96897B43E12A21",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales",
+                        "file":  "rep_sales.rpt",
+                        "sha256":  "D86FDF434D9C3A3E9B92731E6DFEA5B5F07276B61BC94423E76C56B290C7D698",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_amount_wise",
+                        "file":  "rep_sales_amount_wise.rpt",
+                        "sha256":  "7C5D0326F292DF3F9F1D6AE483BE6842BC2C84133C4D6879261DB761835340B1",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_Batch",
+                        "file":  "rep_sales_Batch.rpt",
+                        "sha256":  "B818EB347C563BBBD772A299974F85673F2E45005E6678CC3D69EA0CE22F3D9A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill",
+                        "file":  "rep_Sales_Bill.rpt",
+                        "sha256":  "C118CBAA3FA672515838A8EA1FB1223A2BE2E1C84DB6647B960B7FC37485AEF5",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill_4Inch",
+                        "file":  "rep_Sales_Bill_4Inch.rpt",
+                        "sha256":  "BF4AD040343DEDB037C01B2B57F7F38CD37EA28935E5AF0F6C4949B9DFB0DDA0",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill_6inch",
+                        "file":  "rep_Sales_Bill_6inch.rpt",
+                        "sha256":  "09ABDFDC6C619E7665A35916BF165FBE1116CFF6E158D365DCA4D53EE12E6220",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill_A4",
+                        "file":  "rep_Sales_Bill_A4.rpt",
+                        "sha256":  "CCD4D49033CC84F79220F0630DA2CE482C1DF487887A3F9E36670D5749E07C79",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill_A4Multi",
+                        "file":  "rep_Sales_Bill_A4Multi.rpt",
+                        "sha256":  "7FBE3D7EA01103C3987E3860281E70BC1FEA78DE46C6F33DCB62EA3D39562EBA",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill_A4Multi_19feb20",
+                        "file":  "rep_Sales_Bill_A4Multi_19feb20.rpt",
+                        "sha256":  "C5A6701BE039A0B53B3146C1689863A25B908AAA322F0924BF13B678C0AF4882",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill_Discount",
+                        "file":  "rep_Sales_Bill_Discount.rpt",
+                        "sha256":  "A23BCF58E55C247CA476AFD9D12BE5CF77C945B4D4131F6630C780F0D95339D7",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_Bill_kot",
+                        "file":  "rep_Sales_Bill_kot.rpt",
+                        "sha256":  "2A139BA1D5A566D8E05779229424A525FAC41FB45A45EDE26A86A2FBF5DAC6D8",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_bill_on",
+                        "file":  "rep_sales_bill_on.rpt",
+                        "sha256":  "4C7596A7905C946540350A6878ADA5F9E50BD14917B16ECBDB822AFFD0DD658F",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_bill_wise",
+                        "file":  "rep_sales_bill_wise.rpt",
+                        "sha256":  "41119E7DE495326E9E848789F62EF751337B6A3CA008C6D2127AD807FC110E7E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_BillDotMatrix",
+                        "file":  "rep_Sales_BillDotMatrix.rpt",
+                        "sha256":  "A7448A828C4F77962BC70CBDCD3AB7982F2F69EF36D233B68371320F71AF6E1E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sales_billWiseNew",
+                        "file":  "rep_Sales_billWiseNew.rpt",
+                        "sha256":  "18FFD9F10F61B4CAB5ABA496B93C9D2AB95407CEA5C75BFB760993D7BB50323D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_category_brand",
+                        "file":  "rep_sales_category_brand.rpt",
+                        "sha256":  "0061E00F3C542935C9AA563B729C45CC7F943967232E8B9171F97F0282FBAE21",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_category_brand_thin",
+                        "file":  "rep_sales_category_brand_thin.rpt",
+                        "sha256":  "1CC3289A8D930474371A302CF876D927835C356965FFBC2AEF47C05CE73FD9FC",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_category_ml",
+                        "file":  "rep_sales_category_ml.rpt",
+                        "sha256":  "641D9B9D13687E0045632E2A11E00345087678FB31ED2567696D08261B9048E2",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_ml_wise",
+                        "file":  "rep_sales_ml_wise.rpt",
+                        "sha256":  "83EE6BBB0ACE2EB2AF84A41951AE4421C9C8DF8AAB5AEC7E25D2CE56497E5BA6",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_party_discount",
+                        "file":  "rep_sales_party_discount.rpt",
+                        "sha256":  "38661C87E121569AEA80D9C8986A4E895C001B8B0CA389C60D97E0DB9C79CB8E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_party_wise",
+                        "file":  "rep_sales_party_wise.rpt",
+                        "sha256":  "77A6FA6859D9D57E3150914AEAB10E514B94A018E9E8B64F15701C31DA080EAA",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_party_wise_a4",
+                        "file":  "rep_sales_party_wise_a4.rpt",
+                        "sha256":  "C60B5582E41624D08F7D62D3EDDF50E224CE486361A8C40E6199DFACB230138B",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_party_wise_a4_LandScape",
+                        "file":  "rep_sales_party_wise_a4_LandScape.rpt",
+                        "sha256":  "7A0200390CA4327EA2E3E41B01DDA55F0D53CA0E4142924264796D1091DE8DB9",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_register",
+                        "file":  "rep_sales_register.rpt",
+                        "sha256":  "B822C53886FDC04B49DA5602F1FE2BCAE11AEE8DCE02B45FC7590ECD8C8433FC",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_statement",
+                        "file":  "rep_sales_statement.rpt",
+                        "sha256":  "065692ABAAACE7CDC37C2A245A4FEA5888BF0DC473B3BDB762CD649F6D5572FB",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_statement_a4",
+                        "file":  "rep_sales_statement_a4.rpt",
+                        "sha256":  "7DCD7DCF53F1880A12398B7E8296CE349F20D46A103966DC11B3B41361766CE8",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_summary",
+                        "file":  "rep_sales_summary.rpt",
+                        "sha256":  "18D0C3392B1E0B511ECE5BFA4347B6E15CBE0187BC4611EDFD2A937164DA04D9",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_summary_a4",
+                        "file":  "rep_sales_summary_a4.rpt",
+                        "sha256":  "F4C5B07E43363D7359A2B7706F7A1F3B22C02895D97E6762BCAFCA400A21779D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_sales_type_wise _profit_loss",
+                        "file":  "rep_sales_type_wise _profit_loss.rpt",
+                        "sha256":  "D34FAB6EEA68BC7022A14EFD96D95BD029FC3D8A9808B1825643BDA5294B9C08",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_SalesBill_4inch_DotMatrix",
+                        "file":  "rep_SalesBill_4inch_DotMatrix.rpt",
+                        "sha256":  "55CE3E7905143E14BDE2F8CD3D51AD6CD370CBA578E7673919D4E1F41E6B901B",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_SalesDateWiseStatement",
+                        "file":  "rep_SalesDateWiseStatement.rpt",
+                        "sha256":  "688BD574117B360C91659C246FB1B1B0FF7356B4C60A3FFDA38E31E79B526DBC",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_SaleSttmnt_New2",
+                        "file":  "rep_SaleSttmnt_New2.rpt",
+                        "sha256":  "2829147FEA8DD11654F8C54D1AB362F6B835CAF5AB63E93689FA24F036E8A25C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_SchemeReport",
+                        "file":  "rep_SchemeReport.rpt",
+                        "sha256":  "17E57E246A70983CC6AC556888C77DBF1C96BEEB80987F42C0317CF9F6F1E7E0",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock",
+                        "file":  "rep_stock.rpt",
+                        "sha256":  "8DFBC4EA52BD5DC9DF917CF9F81CCD0670D0FDF514E91FC488394F68E13A7D20",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_a4",
+                        "file":  "rep_stock_a4.rpt",
+                        "sha256":  "5A43DC4A546C61352D7F4E9C732CD7F2B7CDB91B32A32C374003656D7042FE6C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_a44",
+                        "file":  "rep_stock_a44.rpt",
+                        "sha256":  "0439ED66BBF3B4B24EC5C48185F3C7A1150985DFC0418104151E1EF99A82A73E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_BL_LPL_det",
+                        "file":  "rep_stock_BL_LPL_det.rpt",
+                        "sha256":  "A090E10907BAFC518FF10111B11449C957E8E07D5D3CD22DBE10D070208CFA19",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_itemwise",
+                        "file":  "rep_stock_itemwise.rpt",
+                        "sha256":  "7A21E89A2C12FBA0054C4704AF013FFCA8983B0241614C831A4467FA97949576",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_itemwise_Batchwise",
+                        "file":  "rep_stock_itemwise_Batchwise.rpt",
+                        "sha256":  "C881AC3DD29672E59CE47354337A2DF358D1FF3445DE925E24F9C417A1E31A73",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_itemwiseGroupmst",
+                        "file":  "rep_stock_itemwiseGroupmst.rpt",
+                        "sha256":  "D84950E5D8FB1C02A0471F67690C9E20FF6F7F3B7BEA8C216F6CD542B6216C09",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_litre_det",
+                        "file":  "rep_stock_litre_det.rpt",
+                        "sha256":  "6CF6077EBA57CA5E0421767C0088474D723DA063E1DC878B2C288016B196FDCA",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Stock_NaiItemWise",
+                        "file":  "rep_Stock_NaiItemWise.rpt",
+                        "sha256":  "89E0A0888C855BD5619EBF77EC983AF26F17683605D26359FACD1D0EC0B791EC",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_transfer",
+                        "file":  "rep_stock_transfer.rpt",
+                        "sha256":  "9E9774E066EB01BBD699F649BA62B1D3081C29A32079D5827C2DFB4FB85063D1",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_transfer_outside",
+                        "file":  "rep_stock_transfer_outside.rpt",
+                        "sha256":  "354026885AA973751F3A7BE323F93028AAD278ACF930F42EFF324F7C8921260C",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_transfer_outside2",
+                        "file":  "rep_stock_transfer_outside2.rpt",
+                        "sha256":  "36DE93D008020A53F4AC7018FD98A7050C7269B27227E6EF2F3D6653B66F333D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_val_closing",
+                        "file":  "rep_stock_val_closing.rpt",
+                        "sha256":  "5717281CAFAE0E7704826D59A1E7564FE5F4910BFBE0A88BFEBA8907BA121AFA",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_val_closing_all",
+                        "file":  "rep_stock_val_closing_all.rpt",
+                        "sha256":  "2E2CAA12467E47682689E441253FFE1027BCECE5CA7C98CC7FB5B88288AA451D",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_val_closing_all2",
+                        "file":  "rep_stock_val_closing_all2.rpt",
+                        "sha256":  "C2272BA67F59AE9AE3C0CF63667D76DCA3DF629209CF71148776A2B1B524E8C3",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_val_closing2",
+                        "file":  "rep_stock_val_closing2.rpt",
+                        "sha256":  "B564CCD7E58DF44147119FA0E7A2330251EF00EE324770DF7BD59E17E3646F18",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock_val_det",
+                        "file":  "rep_stock_val_det.rpt",
+                        "sha256":  "7C68C8F596081EF27F03F8048213888943116A44E9199CFC03B75BC6AF7EA2F9",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stock1",
+                        "file":  "rep_stock1.rpt",
+                        "sha256":  "A3EA5086B21F9F5F28B40178EE1B018863C597F767DEECEB06DD932935F7FAA0",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stockCaseBtlWise",
+                        "file":  "rep_stockCaseBtlWise.rpt",
+                        "sha256":  "AD09C83AD1B555442656456964F8271CE9AC9B48816FC9FBA9CB059A223225CE",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stockNai_a4",
+                        "file":  "rep_stockNai_a4.rpt",
+                        "sha256":  "A82DE774F1CF48B457EF74EF283D5835A4D364061E0BC2CA46D04F7DFB58D238",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_stockNaiGroupBasicUnit_a4",
+                        "file":  "rep_stockNaiGroupBasicUnit_a4.rpt",
+                        "sha256":  "F8F0DEE33603E202FA335BC5FE44363EE93FE9B5B36AD27883B861EF53571D9E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_Sub_Salesttmntnew22",
+                        "file":  "rep_Sub_Salesttmntnew22.rpt",
+                        "sha256":  "8C7839ED371C7A78B5A3939FCDDFE694B1254011E821F123D2A0333D40B473A0",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_SubReportCashStatment",
+                        "file":  "rep_SubReportCashStatment.rpt",
+                        "sha256":  "AD63BE2B9C79858B8A15D2E66EA75B500ABEAE364DDF9BB9E301BC7A36997128",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_tax_scheme",
+                        "file":  "rep_tax_scheme.rpt",
+                        "sha256":  "239A282A5A2311BDD74D3D01612AD35892C5535B12CB92E3330FBB5A22A1DB79",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_trialBalnceSummryGW",
+                        "file":  "rep_trialBalnceSummryGW.rpt",
+                        "sha256":  "5DEE99ABE9B0B29F3170A6E093868AD8256F77CEF57CA822DAC751A06A2BBC39",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rep_voucher_print",
+                        "file":  "rep_voucher_print.rpt",
+                        "sha256":  "5B27262C392BF0E32C6254282F61DE01790EFC489199542C429356A37AD40C49",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "repCrdtPLAcc",
+                        "file":  "repCrdtPLAcc.rpt",
+                        "sha256":  "5478482009D349EA9B7AD71873852108627270180388FFD78A46BF0D1F526DF6",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "repDbtPLAcc",
+                        "file":  "repDbtPLAcc.rpt",
+                        "sha256":  "7E5D97FA793B53C097882D26D60B4C45C5DE7EE7DB90FDBF2D6DE414A514A8E5",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "repExciseReportDaily",
+                        "file":  "repExciseReportDaily.rpt",
+                        "sha256":  "913ABBD4550C1E9B1D43FC740DCBF22E675D74B9979BC787E50CD61EDE6E1B09",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "repExciseReportDailySales",
+                        "file":  "repExciseReportDailySales.rpt",
+                        "sha256":  "B8E020FB092FE7179644C724B5ADB348ED9CC5B47DFABBF144FF01D187988BBC",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "repSalesArea",
+                        "file":  "repSalesArea.rpt",
+                        "sha256":  "D32D0CAA9E319D16E3AEE6FC9469C59B2B72045F8D5644A8DB2DA183CDE7E55A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rpt_excise_Assam",
+                        "file":  "rpt_excise_Assam.rpt",
+                        "sha256":  "5AA31C7FF2D43F4AFE1AD594CE3E67033F8BB4F37211B6773078220F2F299DC1",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rpt_excise_AssamforSprit600ml300ml",
+                        "file":  "rpt_excise_AssamforSprit600ml300ml.rpt",
+                        "sha256":  "A0A56A05BDB0743D625D241C5290D668E964D8FFEE8B80267C9BED9BEA1794E3",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rpt_expiryreport",
+                        "file":  "rpt_expiryreport.rpt",
+                        "sha256":  "49CB002AA38970E39AB397A829CD8849923248C288D64098E67754896B32BF28",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rpt_expiryreportDetails",
+                        "file":  "rpt_expiryreportDetails.rpt",
+                        "sha256":  "B493DBF6FDF86C495E136DC46E30D7F90BEF7DA63E1EB5253B896A83F61FBC2B",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rpt_paysummary",
+                        "file":  "rpt_paysummary.rpt",
+                        "sha256":  "A2D58B271059A4657AF7A19F2E35F5B283F9938C095D4D6F6D8A6C5842B2C941",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rptCategoryWiseBrandWiseStockStatus",
+                        "file":  "rptCategoryWiseBrandWiseStockStatus.rpt",
+                        "sha256":  "B5C5349F85EA2E0337D24E759E5CA574D0E886266ABF548BBF323F6140641E24",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rptExciseRepoprtBLonMRPT",
+                        "file":  "rptExciseRepoprtBLonMRPT.rpt",
+                        "sha256":  "E78DEA3E80ED5F4E1BE38BFE4476C5F43F1D8AE59217EA1070959D1F728F4E8E",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    },
+                    {
+                        "name":  "rptItemWiseProfitandLoss",
+                        "file":  "rptItemWiseProfitandLoss.rpt",
+                        "sha256":  "B740F9E2CBA53D5535DF39EA21F5B5436B621D97CC9A8C160BAD59FFD8965D6A",
+                        "parity":  "Blocked: no exported output / Crystal formula validation"
+                    }
+                ]
+}

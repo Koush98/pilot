@@ -35,10 +35,69 @@ public sealed class CommerceDbContext : DbContext
     public DbSet<SaleRefund> SaleRefunds => Set<SaleRefund>();
     public DbSet<CashDrawerSession> CashDrawerSessions => Set<CashDrawerSession>();
     public DbSet<CashDrawerMovement> CashDrawerMovements => Set<CashDrawerMovement>();
+    public DbSet<LiquorProduct> LiquorProducts => Set<LiquorProduct>();
+    public DbSet<LiquorStockDocument> LiquorStockDocuments => Set<LiquorStockDocument>();
+    public DbSet<LiquorStockLine> LiquorStockLines => Set<LiquorStockLine>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasPostgresExtension("uuid-ossp");
+
+        ConfigureTenantEntity<PurchaseReceipt>(modelBuilder, "purchase_receipts");
+        modelBuilder.Entity<PurchaseReceipt>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ClientGeneratedId }).IsUnique();
+            e.Property(x => x.RequestHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.SupplierName).HasMaxLength(160).IsRequired();
+            e.Property(x => x.InvoiceNumber).HasMaxLength(100).IsRequired();
+            e.HasOne<Location>().WithMany().HasForeignKey(x => new { x.TenantId, x.LocationId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<Employee>(modelBuilder, "employees");
+        modelBuilder.Entity<Employee>(e =>
+        {
+            e.Property(x => x.Code).HasMaxLength(32);
+            e.Property(x => x.DisplayName).HasMaxLength(160);
+            e.Property(x => x.JobTitle).HasMaxLength(100);
+            e.Property(x => x.RequestHash).HasMaxLength(64);
+            e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.ClientGeneratedId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.DisplayName, x.Id });
+            e.HasOne<Location>().WithMany().HasForeignKey(x => new { x.TenantId, x.LocationId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<LiquorProduct>(modelBuilder, "liquor_products");
+        ConfigureTenantEntity<LiquorStockDocument>(modelBuilder, "liquor_stock_documents");
+        ConfigureTenantEntity<LiquorStockLine>(modelBuilder, "liquor_stock_lines");
+        modelBuilder.Entity<LiquorProduct>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ProductId }).IsUnique();
+            e.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Brand).HasMaxLength(160); e.Property(x => x.Manufacturer).HasMaxLength(160);
+            e.Property(x => x.LiquorClass).HasMaxLength(8); e.Property(x => x.ExciseCode).HasMaxLength(100);
+        });
+        modelBuilder.Entity<LiquorStockDocument>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ClientGeneratedId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.BusinessDate });
+            e.Property(x => x.Kind).HasMaxLength(32); e.Property(x => x.Number).HasMaxLength(40);
+            e.Property(x => x.RequestHash).HasMaxLength(64); e.Property(x => x.Reason).HasMaxLength(300);
+            e.Property(x => x.Supplier).HasMaxLength(160); e.Property(x => x.Invoice).HasMaxLength(100); e.Property(x => x.TransportPass).HasMaxLength(100);
+            e.HasOne<Terminal>().WithMany().HasForeignKey(x => new { x.TenantId, x.TerminalId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.DestinationWarehouseId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LiquorStockLine>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.DocumentId, x.ProductId }).IsUnique();
+            e.Property(x => x.ProductName).HasMaxLength(300); e.Property(x => x.Brand).HasMaxLength(160);
+            e.Property(x => x.LiquorClass).HasMaxLength(8); e.Property(x => x.ExciseCode).HasMaxLength(100); e.Property(x => x.Bottles).HasPrecision(18, 3);
+            e.HasOne<LiquorStockDocument>().WithMany().HasForeignKey(x => new { x.TenantId, x.DocumentId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
 
         ConfigureTenantEntity<Organization>(modelBuilder, "organizations");
         ConfigureTenantEntity<Business>(modelBuilder, "businesses");

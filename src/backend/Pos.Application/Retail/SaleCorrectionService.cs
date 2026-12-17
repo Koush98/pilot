@@ -105,6 +105,8 @@ public sealed class SaleCorrectionService(CommerceDbContext db, ITenantContext t
         foreach (var input in inputs)
         {
             var original = originals.SingleOrDefault(l => l.Id == input.SaleLineId) ?? throw new NotFoundException("Original invoice line not found.");
+            if (input.Quantity != decimal.Truncate(input.Quantity) && await db.LiquorProducts.AnyAsync(p => p.TenantId == tenant.TenantId && p.ProductId == original.ProductId, ct))
+                throw RetailTransactions.Invalid("quantity", "Liquor bottle quantities must be whole numbers.");
             var already = old.Where(l => l.SaleLineId == original.Id).Sum(l => l.Quantity);
             if (already + input.Quantity > original.Quantity) throw new ConflictException("Return quantity exceeds the remaining invoice quantity.");
             if (original.LineTotal != original.TaxableAmount + original.CgstAmount + original.SgstAmount + original.IgstAmount ||

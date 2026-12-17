@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Save, ToggleLeft, ToggleRight, X } from "lucide-react";
 import { CategoryResponse, PagedResponse, ProductResponse, TaxCategoryResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
+import { ProductImport } from "./product-import";
 
 export function ProductManager({ client, categories, taxes }: { client: ReturnType<typeof createClient> | null; categories: CategoryResponse[]; taxes: TaxCategoryResponse[] }) {
   const [result, setResult] = useState<PagedResponse<ProductResponse> | null>(null);
@@ -38,6 +39,7 @@ export function ProductManager({ client, categories, taxes }: { client: ReturnTy
     catch (e) { setError(e instanceof Error ? e.message : "Status change failed"); }
   }
   return <section id="products" className="history-section"><div className="panel-title"><h2>Product Catalog</h2><button className="primary-link" disabled={!client} onClick={() => { setEditing(null); setOpen(true); }}><Plus size={18}/>Product</button></div>
+    <ProductImport client={client} categories={categories} taxes={taxes} onImported={() => setRevision(r => r + 1)}/>
     <input aria-label="Search catalog" placeholder="Name, SKU or barcode" value={query} onChange={e => { setPage(1); setQuery(e.target.value); }}/>
     {error && <p role="alert" className="sync-error">{error}</p>}
     <div className="table-scroll"><table><thead><tr><th>Product</th><th>SKU</th><th>Price</th><th>Status</th><th>Edit</th></tr></thead><tbody>{result?.items.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.sku}</td><td>{formatMoney(p.price)}</td><td><button className="table-action" title={p.isActive ? "Deactivate" : "Activate"} onClick={() => toggle(p)}>{p.isActive ? <ToggleRight size={18}/> : <ToggleLeft size={18}/>} {p.isActive ? "Active" : "Inactive"}</button></td><td><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit product" onClick={() => { setEditing(p); setOpen(true); }}><Pencil size={18}/></button></td></tr>)}</tbody></table></div>

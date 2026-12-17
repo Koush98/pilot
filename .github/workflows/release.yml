@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       ci_run_id:
-        description: Successful CI push run for the current master commit
+        description: Successful CI push run for the current main commit
         required: true
         type: string
 
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Verify source run provenance
@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           [[ "$CI_RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$REPOSITORY/actions/runs/$CI_RUN_ID" > run.json
-          jq -e --arg sha "$EXPECTED_SHA" '.conclusion == "success" and .event == "push" and .head_branch == "master" and .head_sha == $sha and .path == ".github/workflows/ci.yml"' run.json
+          jq -e --arg sha "$EXPECTED_SHA" '.conclusion == "success" and .event == "push" and .head_branch == "main" and .head_sha == $sha and .path == ".github/workflows/ci.yml"' run.json
 
   approve:
     needs: verify

@@ -11,6 +11,11 @@ namespace Pos.Application.Inventory;
 public sealed class InventoryService
 {
     private readonly CommerceDbContext _db;
+    private async Task ValidateBottleQuantityAsync(Guid productId, decimal quantity, CancellationToken ct)
+    {
+        if (quantity != decimal.Truncate(quantity) && await _db.LiquorProducts.AnyAsync(p => p.TenantId == _tenant.TenantId && p.ProductId == productId, ct))
+            throw new AppValidationException(new Dictionary<string, string[]> { ["quantity"] = ["Liquor bottle quantities must be whole numbers."] });
+    }
     private readonly ITenantContext _tenant;
     private readonly ILogger<InventoryService> _logger;
 
@@ -42,9 +47,13 @@ public sealed class InventoryService
             .ToArrayAsync(cancellationToken);
     }
 
-    public async Task<InventoryTransactionResponse> AddOpeningStockAsync(OpeningStockRequest request, CancellationToken cancellationToken)
+    public Task<InventoryTransactionResponse> AddOpeningStockAsync(OpeningStockRequest request, CancellationToken cancellationToken) =>
+        Pos.Application.Retail.RetailTransactions.RunAsync(_db, ct => AddOpeningStockOnceAsync(request, ct), cancellationToken);
+
+    private async Task<InventoryTransactionResponse> AddOpeningStockOnceAsync(OpeningStockRequest request, CancellationToken cancellationToken)
     {
         Validate(request);
+        await ValidateBottleQuantityAsync(request.ProductId, request.Quantity, cancellationToken);
         var location = await _db.Locations.SingleOrDefaultAsync(l => l.TenantId == _tenant.TenantId && l.Id == request.LocationId, cancellationToken)
             ?? throw new NotFoundException("Location was not found for this tenant.");
         var warehouse = await _db.Warehouses.SingleOrDefaultAsync(w => w.TenantId == _tenant.TenantId && w.Id == request.WarehouseId, cancellationToken)
@@ -99,6 +108,7 @@ public sealed class InventoryService
         Validate(request);
         // All stock-decreasing writers must participate in PostgreSQL's serializable conflict detection.
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await ValidateBottleQuantityAsync(request.ProductId, request.Quantity, cancellationToken);
         await TransactionLocks.StockAsync(_db, _tenant.TenantId, request.WarehouseId, request.ProductId, cancellationToken);
         var location = await _db.Locations.SingleOrDefaultAsync(l => l.TenantId == _tenant.TenantId && l.Id == request.LocationId, cancellationToken)
             ?? throw new NotFoundException("Location was not found for this tenant.");

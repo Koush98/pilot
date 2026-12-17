@@ -1,0 +1,53 @@
+# Disposable evaluation environment: Render's free Postgres expires after 30 days.
+# Deploy only after the linked GitHub branch's checks pass.
+databases:
+  - name: pilot-cloud-demo-db
+    databaseName: pilot
+    user: pilot
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+services:
+  - type: web
+    name: pilot-cloud-demo-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./deploy/cloud/Dockerfile.api
+    dockerContext: .
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health/ready
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: POSTGRES_CONNECTION_STRING
+        fromDatabase:
+          name: pilot-cloud-demo-db
+          property: connectionString
+      - key: AUTH_SIGNING_KEY
+        generateValue: true
+      - key: PILOT_DEMO_MODE
+        value: "true"
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: PILOT_WEB_ORIGIN
+        sync: false
+
+  - type: web
+    name: pilot-cloud-demo-web
+    runtime: static
+    rootDir: apps/web
+    branch: main
+    buildCommand: npm ci && npm run build
+    staticPublishPath: out
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PILOT_STATIC_EXPORT
+        value: "true"
+      - key: NEXT_PUBLIC_API_BASE_URL
+        sync: false

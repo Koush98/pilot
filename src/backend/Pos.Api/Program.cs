@@ -5,14 +5,19 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Pos.Api.Security;
+using Pos.Api;
 using Pos.Application.Auth;
 using Pos.Application.Administration;
 using Pos.Application.Catalog;
 using Pos.Application.Common;
 using Pos.Application.Customers;
 using Pos.Application.Inventory;
+using Pos.Application.Liquor;
+using Pos.Application.People;
 using Pos.Application.Reporting;
 using Pos.Application.Retail;
 using Pos.Application.Sales;
@@ -38,12 +43,17 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 builder.Services.AddOpenApi("v1");
+var webOrigin = builder.Configuration["PILOT_WEB_ORIGIN"];
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("DevelopmentWeb", policy =>
         policy.WithOrigins("http://localhost:3000", "http://127.0.0.1:3000")
             .AllowAnyHeader()
             .AllowAnyMethod());
+    options.AddPolicy("HostedWeb", policy =>
+    {
+        if (!string.IsNullOrEmpty(webOrigin)) policy.WithOrigins(webOrigin).AllowAnyHeader().AllowAnyMethod();
+    });
 });
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -54,6 +64,7 @@ var connectionString = Environment.GetEnvironmentVariable("POSTGRES_CONNECTION_S
     ?? builder.Configuration.GetConnectionString("Postgres")
     ?? (builder.Environment.IsEnvironment("Testing") ? "Host=localhost;Database=testing" : null)
     ?? throw new InvalidOperationException("PostgreSQL connection string is required.");
+connectionString = PostgresConnectionString.Normalize(connectionString);
 
 builder.Services.AddDbContext<CommerceDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddHttpContextAccessor();
@@ -64,6 +75,9 @@ builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<PurchaseReceiptService>();
+builder.Services.AddScoped<LiquorService>();
+builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<CompleteSaleService>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<CashDrawerService>();
@@ -95,6 +109,16 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+var demoMode = app.Configuration.GetValue<bool>("PILOT_DEMO_MODE");
+if (!string.IsNullOrEmpty(webOrigin) && (!Uri.TryCreate(webOrigin, UriKind.Absolute, out var parsedOrigin)
+    || parsedOrigin.Scheme != Uri.UriSchemeHttps || parsedOrigin.UserInfo.Length != 0
+    || parsedOrigin.AbsolutePath != "/" || parsedOrigin.Query.Length != 0 || parsedOrigin.Fragment.Length != 0
+    || webOrigin.EndsWith('/')))
+    throw new InvalidOperationException("PILOT_WEB_ORIGIN must be an HTTPS origin without a trailing slash.");
+
+var demoAdminPassword = app.Configuration["DEMO_ADMIN_PASSWORD"];
+if (demoMode && (string.IsNullOrWhiteSpace(demoAdminPassword) || demoAdminPassword.Length < 12))
+    throw new InvalidOperationException("PILOT_DEMO_MODE requires a DEMO_ADMIN_PASSWORD of at least 12 characters.");
 
 if (!app.Environment.IsEnvironment("Testing"))
 {
@@ -142,7 +166,18 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-if (app.Environment.IsDevelopment())
+// Only the local reverse proxy is trusted to supply the client address.
+if (builder.Configuration.GetValue<bool>("TrustLoopbackProxy"))
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor, ForwardLimit = 1 };
+    forwarded.KnownProxies.Clear();
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Add(IPAddress.Loopback);
+    forwarded.KnownProxies.Add(IPAddress.IPv6Loopback);
+    app.UseForwardedHeaders(forwarded);
+}
+
+if (app.Environment.IsDevelopment() || demoMode)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
@@ -153,6 +188,10 @@ if (app.Environment.IsDevelopment())
 if (app.Environment.IsDevelopment())
 {
     app.UseCors("DevelopmentWeb");
+}
+else if (!string.IsNullOrEmpty(webOrigin))
+{
+    app.UseCors("HostedWeb");
 }
 
 app.UseAuthentication();
@@ -219,6 +258,8 @@ protectedApi.MapGet("/products", async (ProductService service, string? q, strin
     Results.Ok(await service.ListAsync(q, barcode, sku, page ?? 1, pageSize ?? 50, includeInactive ?? false, cancellationToken)));
 protectedApi.MapPost("/products", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, CreateProductRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/products", await service.CreateAsync(request, cancellationToken)));
+protectedApi.MapPost("/products/bulk", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, CreateProductRequest[] requests, CancellationToken cancellationToken) =>
+    Results.Ok(await service.CreateBulkAsync(requests, cancellationToken)));
 protectedApi.MapPut("/products/{id:guid}", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, Guid id, UpdateProductRequest request, CancellationToken cancellationToken) =>
     Results.Ok(await service.UpdateAsync(id, request, cancellationToken)));
 protectedApi.MapPost("/products/{id:guid}/activate", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, Guid id, CancellationToken cancellationToken) =>
@@ -231,6 +272,10 @@ protectedApi.MapPost("/customers", async (CustomerService service, CreateCustome
     Results.Created("/api/v1/customers", await service.CreateAsync(request, cancellationToken)));
 
 protectedApi.MapGet("/inventory/balances", async (InventoryService service, CancellationToken cancellationToken) => Results.Ok(await service.BalancesAsync(cancellationToken)));
+protectedApi.MapPost("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, PurchaseReceiptRequest request, CancellationToken ct) => Results.Ok(await service.RecordAsync(request, ct)));
+protectedApi.MapPost("/purchases/bulk", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptRequest[] requests, IServiceScopeFactory scopes, CancellationToken ct) => Results.Ok(await PurchaseBatch.ExecuteAsync(requests, scopes, ct)));
+protectedApi.MapGet("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, CancellationToken ct) => Results.Ok(await service.ListAsync(ct)));
+protectedApi.MapGet("/purchases/{id:guid}", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, Guid id, CancellationToken ct) => Results.Ok(await service.GetAsync(id, false, ct)));
 protectedApi.MapPost("/inventory/opening-stock", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, OpeningStockRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/inventory/transactions", await service.AddOpeningStockAsync(request, cancellationToken)));
 protectedApi.MapPost("/inventory/adjustments", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, StockAdjustmentRequest request, CancellationToken cancellationToken) =>
@@ -262,6 +307,20 @@ cashDrawers.MapGet("/terminals/{terminalId:guid}", async (CashDrawerService serv
 cashDrawers.MapPost("/terminals/{terminalId:guid}/open", async (CashDrawerService service, Guid terminalId, OpenDrawerRequest request, CancellationToken ct) => Results.Ok(await service.OpenAsync(terminalId, request, ct)));
 cashDrawers.MapPost("/{id:guid}/close", async (CashDrawerService service, Guid id, CloseDrawerRequest request, CancellationToken ct) => Results.Ok(await service.CloseAsync(id, request, ct)));
 cashDrawers.MapPost("/{id:guid}/movements", async (CashDrawerService service, Guid id, DrawerMovementRequest request, CancellationToken ct) => Results.Ok(await service.MoveAsync(id, request, ct)));
+
+var liquor = protectedApi.MapGroup("/liquor");
+liquor.MapGet("/items", async (LiquorService service, CancellationToken ct) => Results.Ok(await service.ItemsAsync(ct)));
+liquor.MapGet("/warehouses", async (LiquorService service, CancellationToken ct) => Results.Ok(await service.WarehousesAsync(ct)));
+liquor.MapPut("/items/{id:guid}", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (LiquorService service, Guid id, LiquorProfileRequest request, CancellationToken ct) => Results.Ok(await service.SaveProfileAsync(id, request, ct)));
+liquor.MapGet("/documents", [Authorize(Policy = nameof(Permission.ManageInventory))] async (LiquorService service, CancellationToken ct) => Results.Ok(await service.DocumentsAsync(ct)));
+liquor.MapPost("/documents", [Authorize(Policy = nameof(Permission.ManageInventory))] async (LiquorService service, StockDocumentRequest request, CancellationToken ct) => Results.Ok(await service.RecordAsync(request, ct)));
+liquor.MapGet("/stock-book", [Authorize(Policy = nameof(Permission.ViewReports))] async (LiquorService service, Guid warehouseId, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.StockBookAsync(warehouseId, from, to, ct)));
+
+var people = protectedApi.MapGroup("/people").RequireAuthorization(nameof(Permission.ManageEmployees));
+people.MapGet("/locations", async (EmployeeService service, CancellationToken ct) => Results.Ok(await service.LocationsAsync(ct)));
+people.MapGet("/employees", async (EmployeeService service, string? q, bool? isActive, int? page, CancellationToken ct) => Results.Ok(await service.ListAsync(q, isActive, page ?? 1, ct)));
+people.MapPost("/employees", async (EmployeeService service, CreateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(request, ct)));
+people.MapPut("/employees/{id:guid}", async (EmployeeService service, Guid id, UpdateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.UpdateAsync(id, request, ct)));
 
 app.Run();
 

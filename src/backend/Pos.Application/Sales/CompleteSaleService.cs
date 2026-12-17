@@ -65,6 +65,7 @@ public sealed class CompleteSaleService
         var existing = await FindExistingAsync(request.TerminalId, request.ClientGeneratedId, cancellationToken);
         if (existing is not null && existing.Status != SaleStatus.Completed) throw new ConflictException("Resume the existing open cart to complete this sale.");
         if (existing is not null) return existing with { IdempotentReplay = true };
+        RejectUnsupportedCredit(request.Payments);
 
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
@@ -371,6 +372,7 @@ public sealed class CompleteSaleService
             ?? throw new NotFoundException("Held sale was not found for this tenant.");
         if (sale.Status == SaleStatus.Completed) return await LoadSaleAsync(sale.Id, true, cancellationToken);
         if (sale.Status is not (SaleStatus.Held or SaleStatus.Draft)) throw new ConflictException("Only open carts can be completed through this endpoint.");
+        RejectUnsupportedCredit(request.Payments);
 
         var location = await _db.Locations.SingleOrDefaultAsync(l => l.TenantId == _tenant.TenantId && l.Id == sale.LocationId, cancellationToken)
             ?? throw new NotFoundException("Location was not found for this tenant.");
@@ -525,6 +527,11 @@ public sealed class CompleteSaleService
 
     private async Task ValidateStockAsync(Guid warehouseId, IReadOnlyList<CompleteSaleLineRequest> lines, IReadOnlyDictionary<Guid, Pos.Infrastructure.Persistence.Product> products, CancellationToken cancellationToken)
     {
+        var productIds = lines.Select(l => l.ProductId).ToArray();
+        var bottles = await _db.LiquorProducts.Where(p => p.TenantId == _tenant.TenantId && productIds.Contains(p.ProductId)).Select(p => p.ProductId).ToArrayAsync(cancellationToken);
+        if (lines.Any(l => bottles.Contains(l.ProductId) && l.Quantity != decimal.Truncate(l.Quantity)))
+            throw new AppValidationException(new Dictionary<string, string[]> { ["quantity"] = ["Liquor bottle quantities must be whole numbers."] });
+        if (bottles.Any(id => !products[id].IsStockTracked)) throw new ConflictException("Liquor bottle products must remain stock tracked.");
         var required = lines
             .Where(l => products[l.ProductId].IsStockTracked)
             .GroupBy(l => l.ProductId)
@@ -670,6 +677,12 @@ public sealed class CompleteSaleService
         if (payments.Any(p => p.Amount != Money.Round(p.Amount) || (p.AmountTendered is { } tendered && tendered != Money.Round(tendered)))) errors["payments"] = ["Payment amounts must have at most two decimal places."];
         if (payments.Any(p => p.Amount <= 0)) errors["payments"] = ["Payment amounts must be greater than zero."];
         if (payments.Any(p => p.AmountTendered < 0)) errors["amountTendered"] = ["Amount tendered cannot be negative."];
+    }
+
+    private static void RejectUnsupportedCredit(IReadOnlyList<CompleteSalePaymentRequest> payments)
+    {
+        if (payments.Any(p => p.Method == PaymentMethod.Credit))
+            throw new AppValidationException(new Dictionary<string, string[]> { ["payments"] = ["Credit sales are unavailable until customer balances and repayments are supported."] });
     }
 
     private (IReadOnlyList<Pos.Domain.Sales.SaleLine> Lines, SaleTotals Totals) CalculateLines(Guid saleId, IReadOnlyList<SaleLineInput> lines, bool intraState)

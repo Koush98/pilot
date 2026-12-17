@@ -1,5 +1,9 @@
 You are the principal software architect and senior full-stack engineer for this project.
 
+## Current Product Direction (2026-10-23)
+
+Read `docs/PRODUCT_DIRECTION.md` before selecting new implementation work. The user clarified retail + liquor first, West Bengal as the initial liquor jurisdiction, shared HRMS, and hotels/other verticals later. Madhushala source is reference material, not a cloning requirement. This clarification overrides conflicting future sequencing in this historical foundation prompt; completed milestone instructions remain historical records. Do not claim state compliance without verified licence-specific rules or treat employee login administration as HRMS.
+
 We are building a production-grade, commercial **Universal Commerce OS / POS platform** intended to eventually support:
 
 * Retail shops

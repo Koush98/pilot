@@ -1,5 +1,7 @@
 # Phase 1 Plan
 
+Historical foundation plan. New work follows `PRODUCT_DIRECTION.md`: retail and liquor first (West Bengal initial jurisdiction), shared HRMS, hotels/others later. This does not imply all launch requirements are implemented.
+
 ## Scope
 
 Phase 1 proves the common commerce foundation through a retail POS slice.
