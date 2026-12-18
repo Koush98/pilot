@@ -19,6 +19,9 @@ export default function PosPage() {
   const [customerId, setCustomerId] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [held, setHeld] = useState<SaleResponse[]>([]);
+  const [history, setHistory] = useState<SaleResponse[]>([]);
+  const [historySearch, setHistorySearch] = useState("");
+  const [selectedHistory, setSelectedHistory] = useState<SaleResponse | null>(null);
   const [voiding, setVoiding] = useState<SaleResponse | null>(null);
   const [canVoid, setCanVoid] = useState(false);
   const [activeHeld, setActiveHeld] = useState<SaleResponse | null>(null);
@@ -35,17 +38,23 @@ export default function PosPage() {
   const [payments, setPayments] = useState([{ method: "Cash", amount: "", tendered: "" }]);
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
   const total = totals.grandTotal;
+  const selectedTerminal = terminals.find(t => t.terminalId === context?.terminalId);
+  const visibleHistory = useMemo(() => {
+    const q = historySearch.trim().toLocaleLowerCase();
+    return history.filter(s => !q || s.invoiceNumber.toLocaleLowerCase().includes(q) || (s.receipt?.customerName ?? "").toLocaleLowerCase().includes(q)).slice(0, 40);
+  }, [history, historySearch]);
 
   useEffect(() => {
     let cancelled = false;
     login().then(async auth => {
       const api = createClient(auth.accessToken);
-      const [boot, items, taxList, people, holds, available] = await Promise.all([api.bootstrap(), api.products(), api.taxCategories(), api.customers(), api.sales("Held"), api.terminals()]);
+      const [boot, items, taxList, people, holds, available, pastSales] = await Promise.all([api.bootstrap(), api.products(), api.taxCategories(), api.customers(), api.sales("Held"), api.terminals(), api.saleHistory("page=1&pageSize=100")]);
       if (cancelled) return;
       const savedId = localStorage.getItem("pilot-terminal:" + auth.tenantId);
       const selected = available.find(t => t.terminalId === savedId) ?? available[0];
       setClient(api); setCanVoid(auth.permissions.includes("VoidSales")); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts(items); setTaxes(taxList); setHeld(holds);
       setCustomerId(people.find(c => c.isWalkIn)?.id ?? "");
+      setHistory(pastSales.items);
     }).catch(e => setError(e.message));
     return () => { cancelled = true; };
   }, []);
@@ -97,7 +106,10 @@ export default function PosPage() {
         ? await client.completeHeldSale(activeHeld.id, { payments: tender })
         : await client.completeSale({ ...body, payments: tender });
       clear();
-      if (!hold) setReceipt(result);
+      if (!hold) {
+        setReceipt(result); setSelectedHistory(result);
+        try { setHistory((await client.saleHistory("page=1&pageSize=100")).items); } catch { /* The completed sale remains visible even if history refresh is unavailable. */ }
+      }
       try { setHeld(await client.sales("Held")); } catch { setError("Sale saved. Refresh to update held carts."); }
     } catch (e) {
       if (e instanceof Error && "status" in e && Number(e.status) < 500) { pending.current = null; setRecovering(false); savedHeld.current = false; }
@@ -121,27 +133,37 @@ export default function PosPage() {
 
   return <main className="pos">
     <section className="pos-left">
-      <header className="pos-header"><div><p className="eyebrow">Pilot POS</p><h1>Retail Checkout</h1><span className="sync-status">{context ? context.tenantName : "Connecting..."}</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><a className="secondary-link" href="/">Back office</a></div></header>
-      <label>Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
-        const terminal = terminals.find(t => t.terminalId === e.target.value);
-        if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); }
-      }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>
+      <header className="pos-header"><div><p className="eyebrow">{context?.tenantName ?? "PILOT SHOP DESK"}</p><h1>Billing</h1><span className="sync-status">Scan or find items, build the bill, and take payment.</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><a className="secondary-link" href="/">Back office</a></div></header>
       {error && <p role="alert" className="sync-error">{error}</p>}
-      <form className="scan-box" onSubmit={scan}><Search size={20}/><input ref={scanner} autoFocus value={query} onChange={e => setQuery(e.target.value)} aria-label="Scan barcode or search product" placeholder="Scan barcode or search product" disabled={busy}/></form>
-      <div className="quick-grid">{products.map(p => <button className="product-tile" key={p.id} disabled={busy || recovering} onClick={() => add(p)}><span>{p.name}</span><small>{p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}</div>
-      {products.length === 0 && <p className="empty-state">No matching products</p>}
-      <section className="held-sales"><h2>Held Sales</h2>{held.length === 0 ? <span className="muted">No held carts</span> : held.map(s => <div className="mini-sale" key={s.id}><span>{s.invoiceNumber}</span><strong>{formatMoney(s.grandTotal)}</strong><button disabled={busy || recovering} onClick={() => resume(s)}>Resume</button>{canVoid && <button disabled={busy || recovering} onClick={() => setVoiding(s)}>Void</button>}</div>)}</section>
-      {voiding && client && <section><button className="secondary-link" onClick={() => setVoiding(null)}>Close reversal</button><RetailCorrections key={voiding.id} client={client} sale={voiding} onRecorded={() => { setHeld(list => list.filter(s => s.id !== voiding.id)); if (activeHeld?.id === voiding.id) clear(); }}/></section>}
+      <section className="current-bill-panel">
+        <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? "Connecting to shop…"}</span></div>
+        <div className="bill-entry-controls">
+          <label className="bill-item-search">Scan or search item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => setQuery(e.target.value)} aria-label="Scan barcode or search product" placeholder="Code, name, brand, type, or barcode" disabled={busy}/></form></label>
+          <CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>
+          <label>Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
+            const terminal = terminals.find(t => t.terminalId === e.target.value);
+            if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); }
+          }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>
+        </div>
+        <div className="quick-grid" aria-label="Matching items">{products.map(p => <button className="product-tile" key={p.id} disabled={busy || recovering} onClick={() => add(p)}><span>{p.name}</span><small>{p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}</div>
+        {products.length === 0 && <p className="empty-state">No matching products</p>}
+        <Cart lines={cart} disabled={busy || recovering} onChange={setCart}/>
+        <div className="bill-summary-footer">
+          <div className="bill-total"><small>BILL TOTAL</small><strong>{formatMoney(total)}</strong><span>GST: {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div>
+          <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering}/><div className="bill-actions"><button className="secondary-link" disabled={busy || recovering || cart.length === 0} onClick={() => submit(true)}><PauseCircle size={17}/>Hold</button><button className="secondary-link" disabled={busy || recovering} onClick={clear}>Clear</button><button className="complete-sale" disabled={busy || !client || cart.length === 0} onClick={() => submit(false)}><ReceiptText size={18}/>{busy ? "Saving bill…" : "Save bill"}</button></div></div>
+        </div>
+        {receipt && <ReceiptView sale={receipt}/>}
+      </section>
     </section>
-    <aside className="cart-panel">
-      <h2>{activeHeld ? "Resumed Sale" : "Current Cart"}</h2>
-      <CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>
-      <Cart lines={cart} disabled={busy || recovering} onChange={setCart}/>
-      <div className="summary"><div className="summary-row"><span>GST estimate</span><strong>{formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</strong></div><div className="summary-row total"><span>Total</span><strong>{formatMoney(total)}</strong></div></div>
-      <PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering}/>
-      <button className="complete-sale" disabled={busy || !client || cart.length === 0} onClick={() => submit(false)}><ReceiptText size={20}/>{busy ? "Processing..." : "Complete Sale"}</button>
-      <div className="cart-actions"><button disabled={busy || recovering || cart.length === 0} onClick={() => submit(true)}><PauseCircle size={18}/>Hold</button><button disabled={busy || recovering} onClick={clear}>Clear</button></div>
-      {receipt && <ReceiptView sale={receipt}/>}
+    <aside className="bill-history">
+      <section className="past-bills-panel"><h2>Find a past bill</h2><label className="history-search"><span>Bill number or customer</span><input value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search bills" aria-label="Search bills by number or customer"/></label>
+        <div className="past-bill-list">{visibleHistory.map(s => <button type="button" className={`past-bill-row ${selectedHistory?.id === s.id ? "selected" : ""}`} key={s.id} onClick={() => { setSelectedHistory(s); setReceipt(s); }}>
+          <span><strong>{s.invoiceNumber}</strong><small>{s.receipt?.customerName || "Walk-in"}</small></span><span><strong>{formatMoney(s.grandTotal)}</strong><small>Due {formatMoney(Math.max(0, s.grandTotal - s.payments.reduce((sum, p) => sum + p.amount, 0)))}</small></span>
+        </button>)}{visibleHistory.length === 0 && <p className="muted history-empty">{historySearch ? "No bills match this search." : "No bills found. New sales appear here."}</p>}</div>
+        {selectedHistory && <div className="selected-bill-summary"><strong>{selectedHistory.invoiceNumber}</strong><span>{selectedHistory.receipt?.customerName || "Walk-in"}</span><span>Total {formatMoney(selectedHistory.grandTotal)}</span><span>Due {formatMoney(Math.max(0, selectedHistory.grandTotal - selectedHistory.payments.reduce((sum, p) => sum + p.amount, 0)))}</span></div>}
+      </section>
+      <section className="held-sales"><h2>Held bills</h2>{held.length === 0 ? <span className="muted">No held bills</span> : held.map(s => <div className="mini-sale" key={s.id}><span>{s.invoiceNumber}</span><strong>{formatMoney(s.grandTotal)}</strong><button disabled={busy || recovering || cart.length > 0} onClick={() => resume(s)}>Resume</button>{canVoid && <button disabled={busy || recovering} onClick={() => setVoiding(s)}>Void</button>}</div>)}</section>
+      {voiding && client && <section><button className="secondary-link" onClick={() => setVoiding(null)}>Close reversal</button><RetailCorrections key={voiding.id} client={client} sale={voiding} onRecorded={() => { setHeld(list => list.filter(s => s.id !== voiding.id)); if (activeHeld?.id === voiding.id) clear(); }}/></section>}
     </aside>
   </main>;
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./styles.css";
+import { AppFrame } from "../components/app-frame";
 
 export const metadata: Metadata = {
   title: "Pilot POS",
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><AppFrame>{children}</AppFrame></body>
     </html>
   );
 }
