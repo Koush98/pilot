@@ -14,7 +14,10 @@ const nextConfig = staticExport
       output: "standalone",
       experimental: { cpus: 1 },
       async rewrites() {
-        return [{ source: "/api/v1/:path*", destination: "http://localhost:5088/api/v1/:path*" }];
+        return [
+          { source: "/api/v1/:path*", destination: "http://localhost:5088/api/v1/:path*" },
+          { source: "/health/:path*", destination: "http://localhost:5088/health/:path*" }
+        ];
       }
     };
 

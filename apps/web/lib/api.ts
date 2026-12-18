@@ -69,8 +69,31 @@ export type SaleResponse = { id: string; locationId: string; terminalId: string;
 export type TodayReportResponse = { revenue: number; grossRevenue: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+let apiWarmup: Promise<void> | null = null;
+export function warmApi(): Promise<void> {
+  if (apiWarmup) return apiWarmup;
+  apiWarmup = (async () => {
+    const startedAt = Date.now();
+    let delay = 1000;
+    while (Date.now() - startedAt < 75000) {
+      try {
+        const response = await fetch(`${baseUrl}/health/ready`, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+        if (response.ok) return;
+        if (![502, 503, 504].includes(response.status)) throw new Error(`Pilot health check failed (${response.status}).`);
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith("Pilot health check failed")) throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, delay));
+      delay = Math.min(Math.round(delay * 1.7), 6000);
+    }
+    throw new Error("Pilot is taking longer than usual to wake. Please try again.");
+  })().finally(() => { apiWarmup = null; });
+  return apiWarmup;
+}
+
 async function loginRequest(email: string, password: string): Promise<LoginResponse> {
-  const delays = [1500, 3000, 6000, 10000, 15000];
+  await warmApi();
+  const delays = [1000, 2000];
   for (let attempt = 0; ; attempt++) {
     try {
       return await request<LoginResponse>("/api/v1/auth/login", {

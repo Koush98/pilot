@@ -1,13 +1,19 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { LogIn } from "lucide-react";
-import { login } from "../../lib/api";
+import { login, warmApi } from "../../lib/api";
 
 export default function LoginPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [apiReady, setApiReady] = useState(false);
+  useEffect(() => {
+    let current = true;
+    warmApi().then(() => { if (current) setApiReady(true); }).catch(() => { if (current) setApiReady(false); });
+    return () => { current = false; };
+  }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -19,7 +25,8 @@ export default function LoginPage() {
     <label>Email<input name="email" type="email" autoComplete="username" required autoFocus/></label>
     <label>Password<input name="password" type="password" autoComplete="current-password" required/></label>
     {error && <p role="alert" className="sync-error">{error}</p>}
-    <button className="primary-link" disabled={busy}><LogIn size={18}/>{busy ? "Connecting and signing in..." : "Sign in"}</button>
+    {!apiReady && <p role="status" className="sync-status">Connecting to Pilot… you can enter your details while it wakes.</p>}
+    <button className="primary-link" disabled={busy}><LogIn size={18}/>{busy ? "Signing in…" : "Sign in"}</button>
     <p className="auth-switch">New to Pilot? <Link href="/register">Register your shop</Link></p>
   </form></main>;
 }
