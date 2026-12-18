@@ -126,6 +126,7 @@ export default function PosPage() {
     if (context && terminal) setContext({ ...context, ...terminal });
     setCart(sale.lines.map(l => ({
       id: l.productId, name: l.productName, sku: l.sku, barcode: l.barcode, price: l.unitPrice,
+      brand: "", size: "", type: "", description: "", buyingPrice: 0, unitMultiple: 1,
       categoryId: "", taxCategoryId: "", hsnSac: null, unitOfMeasure: "", currency: sale.currency, isStockTracked: true, isActive: true,
       quantity: l.quantity, discount: l.discountAmount, taxRate: l.taxRate, taxBehavior: l.lineTotal > l.unitPrice * l.quantity - l.discountAmount ? "Exclusive" : "Inclusive"
     })));

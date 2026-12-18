@@ -34,6 +34,12 @@ export type ProductResponse = {
   hsnSac: string | null;
   unitOfMeasure: string;
   price: number;
+  brand: string;
+  size: string;
+  type: string;
+  description: string;
+  buyingPrice: number;
+  unitMultiple: number;
   currency: string;
   isStockTracked: boolean;
   isActive: boolean;

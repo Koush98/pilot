@@ -7,7 +7,7 @@ import { Archive, BarChart3, Boxes, CircleDollarSign, ContactRound, Package, Rec
 
 const sections = [
   { label: "Billing", href: "/pos", icon: ReceiptText, active: (path: string) => path === "/pos" },
-  { label: "Items", href: "/#products", icon: Package, active: (path: string, hash: string) => path === "/" && hash === "#products" },
+  { label: "Items", href: "/items", icon: Package, active: (path: string) => path === "/items" },
   { label: "Stock & purchases", href: "/#inventory", icon: Boxes, active: (path: string, hash: string) => path === "/" && hash === "#inventory" },
   { label: "Customers & suppliers", href: "/#customers", icon: ContactRound, active: (path: string, hash: string) => path === "/" && hash === "#customers" },
   { label: "Supplier balances", href: "/#inventory", icon: Archive, active: () => false },

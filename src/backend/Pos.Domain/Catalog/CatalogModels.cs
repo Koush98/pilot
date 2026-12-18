@@ -28,6 +28,12 @@ public sealed record Product : TenantEntity
     public string? HsnSac { get; init; }
     public required string UnitOfMeasure { get; init; }
     public required Money Price { get; init; }
+    public string Brand { get; init; } = string.Empty;
+    public string Size { get; init; } = string.Empty;
+    public string ItemType { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public decimal BuyingPriceAmount { get; init; }
+    public decimal UnitMultiple { get; init; } = 1m;
     public bool IsStockTracked { get; init; } = true;
     public bool IsActive { get; init; } = true;
 }

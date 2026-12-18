@@ -115,6 +115,12 @@ public sealed class Product : TenantEntity
     public string? HsnSac { get; set; }
     public string UnitOfMeasure { get; set; } = "";
     public decimal PriceAmount { get; set; }
+    public string Brand { get; set; } = "";
+    public string Size { get; set; } = "";
+    public string ItemType { get; set; } = "";
+    public string Description { get; set; } = "";
+    public decimal BuyingPriceAmount { get; set; }
+    public decimal UnitMultiple { get; set; } = 1m;
     public string Currency { get; set; } = "INR";
     public bool IsStockTracked { get; set; } = true;
     public bool IsActive { get; set; } = true;

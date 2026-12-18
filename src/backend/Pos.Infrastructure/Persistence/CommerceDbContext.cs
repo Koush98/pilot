@@ -312,6 +312,12 @@ public sealed class CommerceDbContext : DbContext
             entity.Property(x => x.HsnSac).HasMaxLength(16);
             entity.Property(x => x.UnitOfMeasure).HasMaxLength(24).IsRequired();
             entity.Property(x => x.PriceAmount).HasPrecision(18, 2);
+            entity.Property(x => x.Brand).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Size).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.ItemType).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.BuyingPriceAmount).HasPrecision(18, 2);
+            entity.Property(x => x.UnitMultiple).HasPrecision(18, 3);
             entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Sku }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.Barcode }).IsUnique();

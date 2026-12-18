@@ -1,1 +1,1 @@
-export function parseProductCsv(text: string): { name: string; sku: string; price: number; unitOfMeasure: string; barcode: string | null; hsnSac: string | null }[];
+export function parseProductCsv(text: string): { name: string; brand: string; size: string; type: string; description: string; buyingPrice: number; price: number; gst: number; unitOfMeasure: string; unitMultiple: number }[];

@@ -93,7 +93,8 @@ public sealed class AuthService
         _db.Users.Add(user);
         _db.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId });
         _db.Categories.Add(new Category { Id = Guid.NewGuid(), TenantId = tenantId, Name = "General" });
-        _db.TaxCategories.Add(new TaxCategory { Id = Guid.NewGuid(), TenantId = tenantId, Name = "GST 0%", CountryCode = "IN", Rate = 0m, TaxBehavior = TaxBehavior.Exclusive });
+        foreach (var rate in new[] { 0m, 0.05m, 0.12m, 0.18m, 0.28m })
+            _db.TaxCategories.Add(new TaxCategory { Id = Guid.NewGuid(), TenantId = tenantId, Name = $"GST {rate * 100:0}%", CountryCode = "IN", Rate = rate, TaxBehavior = TaxBehavior.Exclusive });
         _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorUserId = userId, Action = "TenantRegistered", EntityName = "Tenant", EntityId = tenantId, OccurredAtUtc = DateTimeOffset.UtcNow,
             AfterJson = System.Text.Json.JsonSerializer.Serialize(new { ShopName = shopName, OwnerName = ownerName, Email = email }) });
         await _db.SaveChangesAsync(ct);

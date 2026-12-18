@@ -38,7 +38,7 @@ public sealed class ProductService
         if (!string.IsNullOrWhiteSpace(q))
         {
             var needle = q.Trim().ToLowerInvariant();
-            query = query.Where(p => p.Name.ToLower().Contains(needle) || p.Sku.ToLower().Contains(needle) || (p.Barcode != null && p.Barcode.Contains(needle)));
+            query = query.Where(p => p.Name.ToLower().Contains(needle) || p.Sku.ToLower().Contains(needle) || p.Brand.ToLower().Contains(needle) || p.Size.ToLower().Contains(needle) || p.ItemType.ToLower().Contains(needle) || (p.Barcode != null && p.Barcode.Contains(needle)));
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -78,6 +78,8 @@ public sealed class ProductService
             HsnSac = string.IsNullOrWhiteSpace(request.HsnSac) ? null : request.HsnSac.Trim(),
             UnitOfMeasure = request.UnitOfMeasure.Trim(),
             PriceAmount = Money.Round(request.Price),
+            Brand = Clean(request.Brand), Size = Clean(request.Size), ItemType = Clean(request.Type), Description = Clean(request.Description),
+            BuyingPriceAmount = Money.Round(request.BuyingPrice), UnitMultiple = request.UnitMultiple,
             Currency = request.Currency.Trim().ToUpperInvariant(),
             IsStockTracked = request.IsStockTracked,
             IsActive = true
@@ -125,7 +127,8 @@ public sealed class ProductService
             Barcode = string.IsNullOrWhiteSpace(request.Barcode) ? null : request.Barcode.Trim(),
             HsnSac = string.IsNullOrWhiteSpace(request.HsnSac) ? null : request.HsnSac.Trim(),
             UnitOfMeasure = request.UnitOfMeasure.Trim(), PriceAmount = Money.Round(request.Price),
-            Currency = request.Currency.Trim().ToUpperInvariant(), IsStockTracked = request.IsStockTracked, IsActive = true
+            Currency = request.Currency.Trim().ToUpperInvariant(), IsStockTracked = request.IsStockTracked, IsActive = true,
+            Brand = Clean(request.Brand), Size = Clean(request.Size), ItemType = Clean(request.Type), Description = Clean(request.Description), BuyingPriceAmount = Money.Round(request.BuyingPrice), UnitMultiple = request.UnitMultiple
         }).ToArray();
         foreach (var product in products)
         {
@@ -169,6 +172,8 @@ public sealed class ProductService
         product.HsnSac = string.IsNullOrWhiteSpace(request.HsnSac) ? null : request.HsnSac.Trim();
         product.UnitOfMeasure = request.UnitOfMeasure.Trim();
         product.PriceAmount = Money.Round(request.Price);
+        product.Brand = Clean(request.Brand); product.Size = Clean(request.Size); product.ItemType = Clean(request.Type); product.Description = Clean(request.Description);
+        product.BuyingPriceAmount = Money.Round(request.BuyingPrice); product.UnitMultiple = request.UnitMultiple;
         product.Currency = request.Currency.Trim().ToUpperInvariant();
         product.IsStockTracked = request.IsStockTracked;
         product.IsActive = request.IsActive;
@@ -191,7 +196,9 @@ public sealed class ProductService
         return ToResponse(product);
     }
 
-    private static ProductResponse ToResponse(Product p) => new(p.Id, p.CategoryId, p.TaxCategoryId, p.Name, p.Sku, p.Barcode, p.HsnSac, p.UnitOfMeasure, p.PriceAmount, p.Currency, p.IsStockTracked, p.IsActive);
+    private static ProductResponse ToResponse(Product p) => new(p.Id, p.CategoryId, p.TaxCategoryId, p.Name, p.Sku, p.Barcode, p.HsnSac, p.UnitOfMeasure, p.PriceAmount, p.Currency, p.IsStockTracked, p.IsActive, p.Brand, p.Size, p.ItemType, p.Description, p.BuyingPriceAmount, p.UnitMultiple);
+
+    private static string Clean(string? value) => value?.Trim() ?? string.Empty;
 
     private static void Validate(CreateProductRequest request)
     {
@@ -200,7 +207,9 @@ public sealed class ProductService
         if (string.IsNullOrWhiteSpace(request.Sku)) errors["sku"] = ["SKU is required."];
         if (string.IsNullOrWhiteSpace(request.UnitOfMeasure)) errors["unitOfMeasure"] = ["Unit of measure is required."];
         if (request.Price < 0) errors["price"] = ["Price cannot be negative."];
-        ValidateStorageLimits(request.Name, request.Sku, request.Barcode, request.HsnSac, request.UnitOfMeasure, request.Price, errors);
+        if (request.BuyingPrice < 0) errors["buyingPrice"] = ["Buying price cannot be negative."];
+        if (request.UnitMultiple <= 0) errors["unitMultiple"] = ["Unit multiple must be greater than zero."];
+        ValidateStorageLimits(request.Name, request.Sku, request.Barcode, request.HsnSac, request.UnitOfMeasure, request.Brand, request.Size, request.Type, request.Description, request.Price, request.BuyingPrice, request.UnitMultiple, errors);
         if (!string.Equals(request.Currency, "INR", StringComparison.OrdinalIgnoreCase)) errors["currency"] = ["Only INR is supported in Phase 1."];
         if (errors.Count > 0) throw new AppValidationException(errors);
     }
@@ -212,18 +221,26 @@ public sealed class ProductService
         if (string.IsNullOrWhiteSpace(request.Sku)) errors["sku"] = ["SKU is required."];
         if (string.IsNullOrWhiteSpace(request.UnitOfMeasure)) errors["unitOfMeasure"] = ["Unit of measure is required."];
         if (request.Price < 0) errors["price"] = ["Price cannot be negative."];
-        ValidateStorageLimits(request.Name, request.Sku, request.Barcode, request.HsnSac, request.UnitOfMeasure, request.Price, errors);
+        if (request.BuyingPrice < 0) errors["buyingPrice"] = ["Buying price cannot be negative."];
+        if (request.UnitMultiple <= 0) errors["unitMultiple"] = ["Unit multiple must be greater than zero."];
+        ValidateStorageLimits(request.Name, request.Sku, request.Barcode, request.HsnSac, request.UnitOfMeasure, request.Brand, request.Size, request.Type, request.Description, request.Price, request.BuyingPrice, request.UnitMultiple, errors);
         if (!string.Equals(request.Currency, "INR", StringComparison.OrdinalIgnoreCase)) errors["currency"] = ["Only INR is supported in Phase 2."];
         if (errors.Count > 0) throw new AppValidationException(errors);
     }
 
-    private static void ValidateStorageLimits(string? name, string? sku, string? barcode, string? hsn, string? unit, decimal price, Dictionary<string, string[]> errors)
+    private static void ValidateStorageLimits(string? name, string? sku, string? barcode, string? hsn, string? unit, string? brand, string? size, string? type, string? description, decimal price, decimal buyingPrice, decimal unitMultiple, Dictionary<string, string[]> errors)
     {
         if (name?.Trim().Length > 240) errors["name"] = ["Name must be at most 240 characters."];
         if (sku?.Trim().Length > 80) errors["sku"] = ["SKU must be at most 80 characters."];
         if (barcode?.Trim().Length > 80) errors["barcode"] = ["Barcode must be at most 80 characters."];
         if (hsn?.Trim().Length > 16) errors["hsnSac"] = ["HSN/SAC must be at most 16 characters."];
         if (unit?.Trim().Length > 24) errors["unitOfMeasure"] = ["Unit must be at most 24 characters."];
+        if (brand?.Trim().Length > 160) errors["brand"] = ["Brand must be at most 160 characters."];
+        if (size?.Trim().Length > 100) errors["size"] = ["Size must be at most 100 characters."];
+        if (type?.Trim().Length > 100) errors["type"] = ["Type must be at most 100 characters."];
+        if (description?.Trim().Length > 500) errors["description"] = ["Description must be at most 500 characters."];
+        if (buyingPrice > 9999999999999999.99m) errors["buyingPrice"] = ["Buying price is too large."];
+        if (unitMultiple > 999999999999999.999m) errors["unitMultiple"] = ["Unit multiple is too large."];
         if (price > 9999999999999999.99m) errors["price"] = ["Price is too large."];
     }
 
