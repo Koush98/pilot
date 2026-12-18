@@ -42,7 +42,7 @@ button {
   grid-template-columns: 1fr;
 }
 
-.app-frame { min-height: 100vh; display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+.app-frame { min-height: 100vh; min-width: 0; display: grid; grid-template-columns: 218px minmax(0, 1fr); }
 .app-frame.public-frame { grid-template-columns: minmax(0, 1fr); }
 .app-main { min-width: 0; }
 .pilot-sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: #18383a; color: white; padding: 22px 10px 12px; display: flex; flex-direction: column; }
@@ -960,6 +960,9 @@ td { color: #263b3e; }
 .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .metric { min-width: 0; }
 .metric strong { overflow-wrap: anywhere; }
+.shell, .workspace, .retail-overview, .content-grid, .history-section { min-width: 0; }
+.content-grid { width: 100%; }
+.report-panel, .history-section { max-width: 100%; }
 .content-grid > section { min-height: 190px; }
 .report-empty { min-height: 88px; }
 .report-empty.compact { min-height: 56px; }
