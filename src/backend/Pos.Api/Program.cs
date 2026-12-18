@@ -76,6 +76,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AdministrationService>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PurchaseReceiptService>();
@@ -259,6 +260,8 @@ protectedApi.MapGet("/tenancy/terminals", async (TenancyService service, Cancell
 
 protectedApi.MapGet("/categories", async (CommerceDbContext db, ITenantContext tenant, CancellationToken cancellationToken) =>
     Results.Ok(await db.Categories.AsNoTracking().Where(c => c.TenantId == tenant.TenantId).OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.ParentCategoryId }).ToArrayAsync(cancellationToken)));
+protectedApi.MapPost("/categories", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (CategoryService service, CreateCategoryRequest request, CancellationToken cancellationToken) =>
+    Results.Created("/api/v1/categories", await service.CreateAsync(request, cancellationToken)));
 
 protectedApi.MapGet("/tax-categories", async (CommerceDbContext db, ITenantContext tenant, CancellationToken cancellationToken) =>
     Results.Ok(await db.TaxCategories.AsNoTracking().Where(t => t.TenantId == tenant.TenantId).OrderBy(t => t.Name).Select(t => new { t.Id, t.Name, t.CountryCode, t.Rate, t.TaxBehavior }).ToArrayAsync(cancellationToken)));

@@ -207,6 +207,7 @@ export function createClient(token: string) {
     productByBarcode: async (barcode: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?barcode=${encodeURIComponent(barcode)}&pageSize=1`, {}, token)).items[0] ?? null,
     productBySku: async (sku: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?sku=${encodeURIComponent(sku)}&pageSize=1`, {}, token)).items[0] ?? null,
     categories: () => request<CategoryResponse[]>("/api/v1/categories", {}, token),
+    createCategory: (body: { name: string; parentCategoryId?: string | null }) => request<CategoryResponse>("/api/v1/categories", { method: "POST", body: JSON.stringify(body) }, token),
     taxCategories: () => request<TaxCategoryResponse[]>("/api/v1/tax-categories", {}, token),
     customers: (q = "") => request<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, {}, token),
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),

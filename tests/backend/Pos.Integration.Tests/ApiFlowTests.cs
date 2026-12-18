@@ -113,6 +113,26 @@ public sealed class ApiFlowTests
     }
 
     [Fact]
+    public async Task Shop_owner_can_create_and_list_tenant_scoped_categories()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/categories", new CreateCategoryRequest("Electrical"))).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+
+        var created = await client.PostAsJsonAsync("/api/v1/categories", new CreateCategoryRequest("Electrical"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var category = (await created.Content.ReadFromJsonAsync<CategoryResponse>(JsonOptions))!;
+        var listed = (await client.GetFromJsonAsync<CategoryResponse[]>("/api/v1/categories"))!;
+        Assert.Contains(listed, item => item.Id == category.Id && item.Name == "Electrical");
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/categories", new CreateCategoryRequest("Electrical"))).StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.True(await db.AuditLogs.AnyAsync(entry => entry.Action == "CategoryCreated" && entry.EntityId == category.Id));
+    }
+
+    [Fact]
     public async Task Credit_sales_are_rejected_without_recording_a_payment_or_sale()
     {
         await using var factory = new TestAppFactory();

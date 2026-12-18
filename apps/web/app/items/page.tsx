@@ -22,6 +22,6 @@ export default function ItemsPage() {
   return <main className="shell"><section className="workspace items-workspace">
     <header className="topbar"><div><p className="eyebrow">PILOT · SHOP DESK</p><h1>Items</h1><p>Add and update the items your shop buys and sells.</p></div></header>
     {error && <p role="alert" className="sync-error">{error}</p>}
-    <ProductManager client={client} categories={categories} taxes={taxes}/>
+    <ProductManager client={client} categories={categories} taxes={taxes} onCategoryCreated={category => setCategories(current => current.some(item => item.id === category.id) ? current : [...current, category].sort((a, b) => a.name.localeCompare(b.name)))}/>
   </section></main>;
 }
