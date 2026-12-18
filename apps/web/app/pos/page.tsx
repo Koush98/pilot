@@ -150,7 +150,7 @@ export default function PosPage() {
         {products.length === 0 && <p className="empty-state">No matching products</p>}
         <Cart lines={cart} disabled={busy || recovering} onChange={setCart}/>
         <div className="bill-summary-footer">
-          <div className="bill-total"><small>BILL TOTAL</small><strong>{formatMoney(total)}</strong><span>GST: {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div>
+          <div className="bill-total"><small>BILL TOTAL</small><strong>{formatMoney(total)}</strong><span>GST: {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span>{!activeHeld && <details className="bill-tax-details"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)}</span><span>Discount {formatMoney(totals.discountTotal)}</span><span>Taxable value {formatMoney(totals.taxableAmount)}</span><span>GST included/added {formatMoney(totals.taxTotal)}</span></details>}</div>
           <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering}/><div className="bill-actions"><button className="secondary-link" disabled={busy || recovering || cart.length === 0} onClick={() => submit(true)}><PauseCircle size={17}/>Hold</button><button className="secondary-link" disabled={busy || recovering} onClick={clear}>Clear</button><button className="complete-sale" disabled={busy || !client || cart.length === 0} onClick={() => submit(false)}><ReceiptText size={18}/>{busy ? "Saving bill…" : "Save bill"}</button></div></div>
         </div>
         {receipt && <ReceiptView sale={receipt}/>}

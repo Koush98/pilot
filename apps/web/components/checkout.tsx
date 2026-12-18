@@ -42,11 +42,13 @@ export function PaymentPanel({ payments, total, disabled, onChange }: { payments
 
 export function ReceiptView({ sale }: { sale: SaleResponse }) {
   const [paper, setPaper] = useState("80");
+  const taxBreakdown = sale.lines.reduce((sum, line) => ({ taxable: sum.taxable + line.taxableAmount, cgst: sum.cgst + line.cgstAmount, sgst: sum.sgst + line.sgstAmount, igst: sum.igst + line.igstAmount }), { taxable: 0, cgst: 0, sgst: 0, igst: 0 });
   return <section className={`receipt paper-${paper}`} aria-label="Receipt"><style media="print">{`@page { size: ${paper}mm 297mm; margin: 0; }`}</style><div className="panel-title"><strong>Pilot POS</strong><select aria-label="Receipt paper width" value={paper} onChange={e => setPaper(e.target.value)}><option value="58">58mm</option><option value="80">80mm</option></select><button className="icon-button" title="Print receipt" aria-label="Print receipt" onClick={() => printReceipt("sale")}><Printer size={16}/></button></div>
     {sale.receipt && <div><strong>{sale.receipt.legalName}</strong><span> {sale.receipt.businessName} | {sale.receipt.locationName}</span><small>{sale.receipt.address} | GSTIN {sale.receipt.gstin}</small><small>{sale.receipt.terminalName} | {sale.receipt.cashierName} | {sale.receipt.customerName}</small></div>}
     <span>{sale.invoiceNumber}</span><time>{sale.completedAtUtc ? new Date(sale.completedAtUtc).toLocaleString() : ""}</time>
     {sale.lines.map(l => <div key={l.id}><strong>{l.productName}</strong><span> {l.quantity} x {formatMoney(l.unitPrice)} = {formatMoney(l.lineTotal)}</span><small> Discount {formatMoney(l.discountAmount)} | Taxable {formatMoney(l.taxableAmount)} | CGST {formatMoney(l.cgstAmount)} | SGST {formatMoney(l.sgstAmount)} | IGST {formatMoney(l.igstAmount)}</small></div>)}
     {sale.lines.filter(l => l.hsnSac).map(l => <small key={l.id}>{l.productName} | HSN/SAC {l.hsnSac}</small>)}
-    <strong>Total {formatMoney(sale.grandTotal)}</strong><span>GST {formatMoney(sale.taxTotal)}</span>{sale.payments.map(p => <span key={p.id}>{p.method} {formatMoney(p.amount)} | Tendered {formatMoney(p.amountTendered)} | Change {formatMoney(p.changeDue)}</span>)}
+    <div className="receipt-tax-summary"><strong>GST summary</strong><span>Taxable value {formatMoney(taxBreakdown.taxable)}</span><span>CGST {formatMoney(taxBreakdown.cgst)} · SGST {formatMoney(taxBreakdown.sgst)}</span><span>IGST {formatMoney(taxBreakdown.igst)}</span></div>
+    <strong>Total {formatMoney(sale.grandTotal)}</strong><span>Total GST {formatMoney(sale.taxTotal)}</span>{sale.payments.map(p => <span key={p.id}>{p.method} {formatMoney(p.amount)} | Tendered {formatMoney(p.amountTendered)} | Change {formatMoney(p.changeDue)}</span>)}
   </section>;
 }

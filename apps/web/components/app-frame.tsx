@@ -10,7 +10,7 @@ const sections = [
   { label: "Items", href: "/items", icon: Package, active: (path: string) => path === "/items" },
   { label: "Stock & purchases", href: "/#inventory", icon: Boxes, active: (path: string, hash: string) => path === "/" && hash === "#inventory" },
   { label: "Customers & suppliers", href: "/#customers", icon: ContactRound, active: (path: string, hash: string) => path === "/" && hash === "#customers" },
-  { label: "Accounts", href: "/#payments", icon: CircleDollarSign, active: (path: string, hash: string) => path === "/" && hash === "#payments" },
+  { label: "Payments", href: "/#payments", icon: CircleDollarSign, active: (path: string, hash: string) => path === "/" && hash === "#payments" },
   { label: "Dashboard", href: "/#dashboard", icon: BarChart3, active: (path: string, hash: string) => path === "/" && (hash === "#dashboard" || hash === "") },
   { label: "Settings", href: "/administration", icon: Settings2, active: (path: string) => path === "/administration" }
 ];

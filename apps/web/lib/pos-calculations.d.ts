@@ -12,6 +12,7 @@ export function calculateCartTotals(lines: Array<{
 }>): {
   subtotal: number;
   discountTotal: number;
+  taxableAmount: number;
   taxTotal: number;
   grandTotal: number;
 };

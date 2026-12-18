@@ -32,11 +32,12 @@ export function calculateCartTotals(lines) {
       return {
         subtotal: roundMoney(totals.subtotal + gross),
         discountTotal: roundMoney(totals.discountTotal + line.discount),
+        taxableAmount: roundMoney(totals.taxableAmount + tax.taxableAmount),
         taxTotal: roundMoney(totals.taxTotal + tax.taxAmount),
         grandTotal: roundMoney(totals.grandTotal + lineTotal)
       };
     },
-    { subtotal: 0, discountTotal: 0, taxTotal: 0, grandTotal: 0 }
+    { subtotal: 0, discountTotal: 0, taxableAmount: 0, taxTotal: 0, grandTotal: 0 }
   );
 }
 
