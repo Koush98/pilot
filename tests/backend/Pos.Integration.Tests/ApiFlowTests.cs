@@ -147,6 +147,7 @@ public sealed class ApiFlowTests
             using var request = new HttpRequestMessage(HttpMethod.Options, "/api/v1/auth/login");
             request.Headers.Add("Origin", origin);
             request.Headers.Add("Access-Control-Request-Method", "POST");
+            request.Headers.Add("Access-Control-Request-Headers", "content-type");
             return await client.SendAsync(request);
         }
         using var allowed = await Preflight("https://shop.pages.dev");
@@ -287,6 +288,7 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("PILOT_WEB_ORIGIN", "https://shop.pages.dev");
         builder.ConfigureAppConfiguration(configuration =>
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
