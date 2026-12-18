@@ -190,6 +190,30 @@ public sealed class Payment : TenantEntity
     public DateTimeOffset? CapturedAtUtc { get; set; }
 }
 
+public sealed class CustomerAccountEntry : TenantEntity
+{
+    public Guid ClientGeneratedId { get; set; }
+    public Guid CustomerId { get; set; }
+    public Guid? SaleId { get; set; }
+    public string Kind { get; set; } = "";
+    public decimal Amount { get; set; }
+    public string? Reference { get; set; }
+    public DateTimeOffset OccurredAtUtc { get; set; }
+    public Guid CreatedByUserId { get; set; }
+}
+
+public sealed class SupplierPayment : TenantEntity
+{
+    public Guid ClientGeneratedId { get; set; }
+    public Guid? PurchaseReceiptId { get; set; }
+    public string SupplierName { get; set; } = "";
+    public decimal Amount { get; set; }
+    public string Method { get; set; } = "";
+    public string? Reference { get; set; }
+    public DateTimeOffset PaidAtUtc { get; set; }
+    public Guid CreatedByUserId { get; set; }
+}
+
 public sealed class InventoryTransaction : TenantEntity
 {
     public Guid LocationId { get; set; }

@@ -80,6 +80,7 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PurchaseReceiptService>();
+builder.Services.AddScoped<AccountAndTaxService>();
 builder.Services.AddScoped<LiquorService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<AttendanceService>();
@@ -282,12 +283,19 @@ protectedApi.MapPost("/products/{id:guid}/deactivate", [Authorize(Policy = nameo
 protectedApi.MapGet("/customers", async (CustomerService service, string? q, CancellationToken cancellationToken) => Results.Ok(await service.ListAsync(q, cancellationToken)));
 protectedApi.MapPost("/customers", async (CustomerService service, CreateCustomerRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/customers", await service.CreateAsync(request, cancellationToken)));
+protectedApi.MapGet("/accounts/customers", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, CancellationToken ct) => Results.Ok(await service.CustomerBalancesAsync(ct)));
+protectedApi.MapGet("/accounts/customers/{id:guid}", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, Guid id, CancellationToken ct) => Results.Ok(await service.CustomerEntriesAsync(id, ct)));
+protectedApi.MapPost("/accounts/customers/{id:guid}/repayments", [Authorize(Policy = nameof(Permission.CompleteSale))] async (AccountAndTaxService service, Guid id, RepaymentRequest request, CancellationToken ct) => Results.Ok(await service.RecordRepaymentAsync(id, request, ct)));
 
 protectedApi.MapGet("/inventory/balances", async (InventoryService service, CancellationToken cancellationToken) => Results.Ok(await service.BalancesAsync(cancellationToken)));
 protectedApi.MapPost("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, PurchaseReceiptRequest request, CancellationToken ct) => Results.Ok(await service.RecordAsync(request, ct)));
 protectedApi.MapPost("/purchases/bulk", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptRequest[] requests, IServiceScopeFactory scopes, CancellationToken ct) => Results.Ok(await PurchaseBatch.ExecuteAsync(requests, scopes, ct)));
 protectedApi.MapGet("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, CancellationToken ct) => Results.Ok(await service.ListAsync(ct)));
 protectedApi.MapGet("/purchases/{id:guid}", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, Guid id, CancellationToken ct) => Results.Ok(await service.GetAsync(id, false, ct)));
+protectedApi.MapPost("/supplier-payments", [Authorize(Policy = nameof(Permission.ManageInventory))] async (AccountAndTaxService service, SupplierPaymentRequest request, CancellationToken ct) => { await service.RecordSupplierPaymentAsync(request, ct); return Results.Ok(new { recorded = true }); });
+protectedApi.MapGet("/supplier-payments", [Authorize(Policy = nameof(Permission.ManageInventory))] async (AccountAndTaxService service, CancellationToken ct) => Results.Ok(await service.SupplierPaymentsAsync(ct)));
+protectedApi.MapGet("/reports/gst", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.GstAsync(from, to, ct)));
+protectedApi.MapGet("/reports/gst.csv", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, DateOnly from, DateOnly to, CancellationToken ct) => Results.File(System.Text.Encoding.UTF8.GetBytes(await service.GstCsvAsync(from, to, ct)), "text/csv", $"pilot-gst-preparation-{from:yyyyMMdd}-{to:yyyyMMdd}.csv"));
 protectedApi.MapPost("/inventory/opening-stock", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, OpeningStockRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/inventory/transactions", await service.AddOpeningStockAsync(request, cancellationToken)));
 protectedApi.MapPost("/inventory/adjustments", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, StockAdjustmentRequest request, CancellationToken cancellationToken) =>

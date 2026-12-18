@@ -24,6 +24,8 @@ public sealed class CommerceDbContext : DbContext
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<SaleLine> SaleLines => Set<SaleLine>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<CustomerAccountEntry> CustomerAccountEntries => Set<CustomerAccountEntry>();
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
@@ -53,6 +55,7 @@ public sealed class CommerceDbContext : DbContext
             e.Property(x => x.RequestHash).HasMaxLength(64).IsRequired();
             e.Property(x => x.SupplierName).HasMaxLength(160).IsRequired();
             e.Property(x => x.InvoiceNumber).HasMaxLength(100).IsRequired();
+            e.Property(x => x.TaxableAmount).HasPrecision(18, 2); e.Property(x => x.CgstAmount).HasPrecision(18, 2); e.Property(x => x.SgstAmount).HasPrecision(18, 2); e.Property(x => x.IgstAmount).HasPrecision(18, 2); e.Property(x => x.GrandTotal).HasPrecision(18, 2); e.Property(x => x.PaidAmount).HasPrecision(18, 2); e.Property(x => x.SupplierGstin).HasMaxLength(15);
             e.HasOne<Location>().WithMany().HasForeignKey(x => new { x.TenantId, x.LocationId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
@@ -124,6 +127,8 @@ public sealed class CommerceDbContext : DbContext
         ConfigureTenantEntity<Sale>(modelBuilder, "sales");
         ConfigureTenantEntity<SaleLine>(modelBuilder, "sale_lines");
         ConfigureTenantEntity<Payment>(modelBuilder, "payments");
+        ConfigureTenantEntity<CustomerAccountEntry>(modelBuilder, "customer_account_entries");
+        ConfigureTenantEntity<SupplierPayment>(modelBuilder, "supplier_payments");
         ConfigureTenantEntity<InventoryTransaction>(modelBuilder, "inventory_transactions");
         ConfigureTenantEntity<AuditLog>(modelBuilder, "audit_logs");
         ConfigureTenantEntity<OutboxEvent>(modelBuilder, "outbox_events");
@@ -389,6 +394,22 @@ public sealed class CommerceDbContext : DbContext
             entity.Property(x => x.Provider).HasMaxLength(80);
             entity.Property(x => x.Reference).HasMaxLength(160);
             entity.HasOne<Sale>().WithMany().HasForeignKey(x => new { x.TenantId, x.SaleId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CustomerAccountEntry>(e =>
+        {
+            e.Property(x => x.Kind).HasMaxLength(24).IsRequired(); e.Property(x => x.Amount).HasPrecision(18, 2); e.Property(x => x.Reference).HasMaxLength(160);
+            e.HasIndex(x => new { x.TenantId, x.ClientGeneratedId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.CustomerId, x.OccurredAtUtc });
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => new { x.TenantId, x.CustomerId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Sale>().WithMany().HasForeignKey(x => new { x.TenantId, x.SaleId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<SupplierPayment>(e =>
+        {
+            e.Property(x => x.SupplierName).HasMaxLength(160).IsRequired(); e.Property(x => x.Amount).HasPrecision(18, 2); e.Property(x => x.Method).HasMaxLength(24).IsRequired(); e.Property(x => x.Reference).HasMaxLength(160);
+            e.HasIndex(x => new { x.TenantId, x.ClientGeneratedId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.SupplierName, x.PaidAtUtc });
+            e.HasOne<PurchaseReceipt>().WithMany().HasForeignKey(x => new { x.TenantId, x.PurchaseReceiptId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<InventoryTransaction>(entity =>

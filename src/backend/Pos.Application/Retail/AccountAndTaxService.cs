@@ -1,0 +1,100 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Pos.Application.Common;
+using Pos.Domain.Common;
+using Pos.Infrastructure.Persistence;
+
+namespace Pos.Application.Retail;
+
+public sealed record CustomerBalance(Guid CustomerId, string CustomerName, string? Phone, decimal CreditLimit, decimal Outstanding, decimal AvailableCredit);
+public sealed record AccountEntryResponse(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc);
+public sealed record RepaymentRequest(Guid ClientGeneratedId, decimal Amount, string Method, string? Reference);
+public sealed record SupplierPaymentRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, decimal Amount, string Method, string? Reference);
+public sealed record SupplierPaymentSummary(Guid Id, string SupplierName, string InvoiceNumber, decimal Amount, string Method, string? Reference, DateTimeOffset PaidAtUtc);
+public sealed record GstRateSummary(decimal Rate, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst);
+public sealed record GstPreparation(DateOnly From, DateOnly To, decimal SalesTaxable, decimal SalesCgst, decimal SalesSgst, decimal SalesIgst, decimal PurchaseTaxable, decimal PurchaseCgst, decimal PurchaseSgst, decimal PurchaseIgst, decimal EligibleInputTax, GstRateSummary[] SalesByRate, GstRateSummary[] PurchasesByRate, string Notice);
+
+public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext tenant)
+{
+    public async Task<CustomerBalance[]> CustomerBalancesAsync(CancellationToken ct)
+    {
+        var customers = await db.Customers.AsNoTracking().Where(c => c.TenantId == tenant.TenantId && !c.IsWalkIn).OrderBy(c => c.DisplayName).ToArrayAsync(ct);
+        var sums = await db.CustomerAccountEntries.AsNoTracking().Where(x => x.TenantId == tenant.TenantId).GroupBy(x => x.CustomerId).Select(g => new { CustomerId = g.Key, Balance = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.CustomerId, x => x.Balance, ct);
+        return customers.Select(c => { var balance = sums.GetValueOrDefault(c.Id); return new CustomerBalance(c.Id, c.DisplayName, c.Phone, c.CreditLimit, balance, c.CreditLimit > 0 ? Math.Max(0, c.CreditLimit - balance) : 0); }).ToArray();
+    }
+
+    public async Task<AccountEntryResponse[]> CustomerEntriesAsync(Guid customerId, CancellationToken ct)
+    {
+        if (!await db.Customers.AnyAsync(c => c.TenantId == tenant.TenantId && c.Id == customerId, ct)) throw new NotFoundException("Customer was not found.");
+        return await db.CustomerAccountEntries.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.CustomerId == customerId).OrderByDescending(x => x.OccurredAtUtc).Take(200).Select(x => new AccountEntryResponse(x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc)).ToArrayAsync(ct);
+    }
+
+    public async Task<AccountEntryResponse> RecordRepaymentAsync(Guid customerId, RepaymentRequest r, CancellationToken ct)
+    {
+        if (r.ClientGeneratedId == Guid.Empty || r.Amount <= 0 || r.Amount != Money.Round(r.Amount) || r.Method is not ("Cash" or "UPI" or "Card" or "Bank")) throw RetailTransactions.Invalid("repayment", "Choose a customer, payment method, and valid amount.");
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        await TransactionLocks.LockAsync(db, $"customer-account:{tenant.TenantId}:{customerId}", ct);
+        var customer = await db.Customers.SingleOrDefaultAsync(c => c.TenantId == tenant.TenantId && c.Id == customerId, ct) ?? throw new NotFoundException("Customer was not found.");
+        var prior = await db.CustomerAccountEntries.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.ClientGeneratedId == r.ClientGeneratedId, ct);
+        if (prior is not null) { if (prior.CustomerId != customerId || prior.Kind != "Repayment" || prior.Amount != -r.Amount || prior.Reference != (string.IsNullOrWhiteSpace(r.Reference) ? r.Method : r.Reference.Trim())) throw new ConflictException("Repayment request ID was already used with different details."); await tx.CommitAsync(ct); return new(prior.Id, prior.SaleId, prior.Kind, prior.Amount, prior.Reference, prior.OccurredAtUtc); }
+        var balance = await db.CustomerAccountEntries.Where(x => x.TenantId == tenant.TenantId && x.CustomerId == customerId).SumAsync(x => x.Amount, ct);
+        if (r.Amount > balance) throw RetailTransactions.Invalid("repayment", $"Amount exceeds outstanding balance {Money.Round(balance):0.00}.");
+        var entry = new CustomerAccountEntry { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, CustomerId = customerId, Kind = "Repayment", Amount = -r.Amount, Reference = string.IsNullOrWhiteSpace(r.Reference) ? r.Method : r.Reference.Trim(), OccurredAtUtc = DateTimeOffset.UtcNow, CreatedByUserId = tenant.UserId };
+        db.CustomerAccountEntries.Add(entry);
+        RetailTransactions.Audit(db, tenant, "CustomerRepaymentRecorded", "Customer", customerId, Guid.Empty, new { entry.Amount, entry.Reference });
+        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        return new(entry.Id, null, entry.Kind, entry.Amount, entry.Reference, entry.OccurredAtUtc);
+    }
+
+    public async Task RecordSupplierPaymentAsync(SupplierPaymentRequest r, CancellationToken ct)
+    {
+        if (r.ClientGeneratedId == Guid.Empty || r.Amount <= 0 || r.Amount != Money.Round(r.Amount) || r.Method is not ("Cash" or "UPI" or "Card" or "Bank")) throw RetailTransactions.Invalid("supplierPayment", "Choose a supplier invoice, payment method, and valid amount.");
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        var purchase = await db.PurchaseReceipts.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == r.PurchaseReceiptId, ct) ?? throw new NotFoundException("Purchase invoice was not found.");
+        await TransactionLocks.LockAsync(db, $"supplier-payment:{tenant.TenantId}:{r.ClientGeneratedId}", ct);
+        var existing = await db.SupplierPayments.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.ClientGeneratedId == r.ClientGeneratedId, ct);
+        if (existing is not null) { if (existing.PurchaseReceiptId != purchase.Id || existing.Amount != r.Amount || existing.Method != r.Method || existing.Reference != r.Reference?.Trim()) throw new ConflictException("Supplier payment request ID was already used with different details."); await tx.CommitAsync(ct); return; }
+        if (r.Amount > purchase.GrandTotal - purchase.PaidAmount) throw RetailTransactions.Invalid("amount", "Payment exceeds this supplier invoice balance.");
+        var payment = new SupplierPayment { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, PurchaseReceiptId = purchase.Id, SupplierName = purchase.SupplierName, Amount = r.Amount, Method = r.Method, Reference = r.Reference?.Trim(), PaidAtUtc = DateTimeOffset.UtcNow, CreatedByUserId = tenant.UserId };
+        purchase.PaidAmount = Money.Round(purchase.PaidAmount + r.Amount); db.SupplierPayments.Add(payment);
+        RetailTransactions.Audit(db, tenant, "SupplierPaymentRecorded", "PurchaseReceipt", purchase.Id, Guid.Empty, new { payment.Amount, payment.Method, payment.Reference });
+        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+    }
+
+    public async Task<SupplierPaymentSummary[]> SupplierPaymentsAsync(CancellationToken ct) => await (
+        from payment in db.SupplierPayments.AsNoTracking()
+        join purchase in db.PurchaseReceipts.AsNoTracking() on new { payment.TenantId, PurchaseReceiptId = payment.PurchaseReceiptId } equals new { purchase.TenantId, PurchaseReceiptId = (Guid?)purchase.Id } into invoices
+        from purchase in invoices.DefaultIfEmpty()
+        where payment.TenantId == tenant.TenantId
+        orderby payment.PaidAtUtc descending
+        select new SupplierPaymentSummary(payment.Id, payment.SupplierName, purchase == null ? "Unlinked" : purchase.InvoiceNumber, payment.Amount, payment.Method, payment.Reference, payment.PaidAtUtc)
+    ).Take(200).ToArrayAsync(ct);
+
+    public async Task<GstPreparation> GstAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == default || to < from || to.DayNumber - from.DayNumber > 366) throw RetailTransactions.Invalid("period", "Choose a valid return period of up to one year.");
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero); var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var sales = await (from line in db.SaleLines.AsNoTracking()
+                           join sale in db.Sales.AsNoTracking() on new { line.TenantId, SaleId = line.SaleId } equals new { sale.TenantId, SaleId = sale.Id }
+                           where line.TenantId == tenant.TenantId && sale.Status == Pos.Domain.Sales.SaleStatus.Completed && sale.CompletedAtUtc >= start && sale.CompletedAtUtc < end
+                           select new { Rate = line.TaxRate, Taxable = line.TaxableAmount, Cgst = line.CgstAmount, Sgst = line.SgstAmount, Igst = line.IgstAmount }).ToArrayAsync(ct);
+        var refunds = await (from line in db.SaleCorrectionLines.AsNoTracking()
+                             join saleLine in db.SaleLines.AsNoTracking() on new { line.TenantId, SaleLineId = line.SaleLineId } equals new { saleLine.TenantId, SaleLineId = saleLine.Id }
+                             join correction in db.SaleCorrections.AsNoTracking() on new { line.TenantId, CorrectionId = line.CorrectionId } equals new { correction.TenantId, CorrectionId = correction.Id }
+                             where line.TenantId == tenant.TenantId && correction.OccurredAtUtc >= start && correction.OccurredAtUtc < end
+                             select new { Rate = saleLine.TaxRate, Taxable = -line.TaxableAmount, Cgst = -line.CgstAmount, Sgst = -line.SgstAmount, Igst = -line.IgstAmount }).ToArrayAsync(ct);
+        var purchases = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.InvoiceDate >= from && x.InvoiceDate <= to).ToArrayAsync(ct);
+        var purchaseTotals = purchases.Where(p => p.InputTaxCreditEligible).ToArray();
+        var bySales = sales.Concat(refunds).GroupBy(x => x.Rate).Select(g => new GstRateSummary(g.Key, g.Sum(x => x.Taxable), g.Sum(x => x.Cgst), g.Sum(x => x.Sgst), g.Sum(x => x.Igst))).ToArray();
+        var netSales = sales.Concat(refunds).ToArray();
+        return new(from, to, netSales.Sum(x => x.Taxable), netSales.Sum(x => x.Cgst), netSales.Sum(x => x.Sgst), netSales.Sum(x => x.Igst), purchaseTotals.Sum(x => x.TaxableAmount), purchaseTotals.Sum(x => x.CgstAmount), purchaseTotals.Sum(x => x.SgstAmount), purchaseTotals.Sum(x => x.IgstAmount), purchaseTotals.Sum(x => x.CgstAmount + x.SgstAmount + x.IgstAmount), bySales, [], "Preparation summary only. Verify classifications, credit notes, ITC eligibility, and figures with your accountant before filing on the GST portal.");
+    }
+
+    public async Task<string> GstCsvAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var report = await GstAsync(from, to, ct); var rows = new List<string> { "Section,Tax rate,Taxable amount,CGST,SGST,IGST" };
+        rows.AddRange(report.SalesByRate.Select(x => $"Outward,{x.Rate.ToString(CultureInfo.InvariantCulture)},{x.TaxableAmount.ToString(CultureInfo.InvariantCulture)},{x.Cgst.ToString(CultureInfo.InvariantCulture)},{x.Sgst.ToString(CultureInfo.InvariantCulture)},{x.Igst.ToString(CultureInfo.InvariantCulture)}"));
+        rows.Add($"Eligible inward,,{report.PurchaseTaxable.ToString(CultureInfo.InvariantCulture)},{report.PurchaseCgst.ToString(CultureInfo.InvariantCulture)},{report.PurchaseSgst.ToString(CultureInfo.InvariantCulture)},{report.PurchaseIgst.ToString(CultureInfo.InvariantCulture)}");
+        return string.Join("\r\n", rows);
+    }
+}

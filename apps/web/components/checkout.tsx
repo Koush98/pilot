@@ -27,7 +27,7 @@ export function Cart({ lines, disabled, onChange }: { lines: CartLine[]; disable
 export function PaymentPanel({ payments, total, disabled, onChange }: { payments: Tender[]; total: number; disabled: boolean; onChange: (payments: Tender[]) => void }) {
   function update(index: number, patch: Partial<Tender>) { onChange(payments.map((p, i) => i === index ? { ...p, ...patch } : p)); }
   return <fieldset disabled={disabled} className="payment-panel"><legend>Payment</legend>{payments.map((p, i) => <div className="payment-row" key={i}>
-    <select aria-label={`Payment method ${i + 1}`} value={p.method} onChange={e => update(i, { method: e.target.value, tendered: "" })}>{["Cash", "Upi", "Card", "Wallet"].map(m => <option key={m}>{m}</option>)}</select>
+    <select aria-label={`Payment method ${i + 1}`} value={p.method} onChange={e => update(i, { method: e.target.value, tendered: "" })}>{["Cash", "Upi", "Card", "Wallet", "Credit"].map(m => <option key={m}>{m}</option>)}</select>
     <label>Amount<input aria-label={`Payment amount ${i + 1}`} type="number" min="0.01" step="0.01" placeholder={String(total)} value={p.amount} onChange={e => update(i, { amount: e.target.value })}/></label>
     {p.method === "Cash" && <label>Tendered<input aria-label={`Tendered ${i + 1}`} type="number" min="0" step="0.01" value={p.tendered} placeholder={p.amount || String(total)} onChange={e => update(i, { tendered: e.target.value })}/></label>}
     {payments.length > 1 && <button className="icon-button" title="Remove payment" aria-label="Remove payment" onClick={() => onChange(payments.filter((_, n) => n !== i))}><Trash2 size={16}/></button>}
@@ -49,6 +49,6 @@ export function ReceiptView({ sale }: { sale: SaleResponse }) {
     {sale.lines.map(l => <div key={l.id}><strong>{l.productName}</strong><span> {l.quantity} x {formatMoney(l.unitPrice)} = {formatMoney(l.lineTotal)}</span><small> Discount {formatMoney(l.discountAmount)} | Taxable {formatMoney(l.taxableAmount)} | CGST {formatMoney(l.cgstAmount)} | SGST {formatMoney(l.sgstAmount)} | IGST {formatMoney(l.igstAmount)}</small></div>)}
     {sale.lines.filter(l => l.hsnSac).map(l => <small key={l.id}>{l.productName} | HSN/SAC {l.hsnSac}</small>)}
     <div className="receipt-tax-summary"><strong>GST summary</strong><span>Taxable value {formatMoney(taxBreakdown.taxable)}</span><span>CGST {formatMoney(taxBreakdown.cgst)} · SGST {formatMoney(taxBreakdown.sgst)}</span><span>IGST {formatMoney(taxBreakdown.igst)}</span></div>
-    <strong>Total {formatMoney(sale.grandTotal)}</strong><span>Total GST {formatMoney(sale.taxTotal)}</span>{sale.payments.map(p => <span key={p.id}>{p.method} {formatMoney(p.amount)} | Tendered {formatMoney(p.amountTendered)} | Change {formatMoney(p.changeDue)}</span>)}
+    <strong>Total {formatMoney(sale.grandTotal)}</strong><span>Total GST {formatMoney(sale.taxTotal)}</span>{sale.payments.map(p => <span key={p.id}>{p.method} {formatMoney(p.amount)}{p.method.toLowerCase() === "credit" ? " | Balance due" : ` | Tendered ${formatMoney(p.amountTendered)} | Change ${formatMoney(p.changeDue)}`}</span>)}
   </section>;
 }

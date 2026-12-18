@@ -67,6 +67,9 @@ public sealed class SaleCorrectionService(CommerceDbContext db, ITenantContext t
             }
             foreach (var refund in request.Refunds)
                 db.SaleRefunds.Add(new SaleRefund { Id = Guid.NewGuid(), TenantId = tenant.TenantId, CorrectionId = document.Id, Method = refund.Method, Amount = refund.Amount, Reference = refund.Reference?.Trim() });
+            var creditAdjustment = request.Refunds.Where(r => r.Method == PaymentMethod.Credit).Sum(r => r.Amount);
+            if (creditAdjustment > 0 && sale.CustomerId is { } customerId)
+                db.CustomerAccountEntries.Add(new CustomerAccountEntry { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = request.ClientGeneratedId, CustomerId = customerId, SaleId = sale.Id, Kind = "CreditReturn", Amount = -creditAdjustment, Reference = document.Number, OccurredAtUtc = document.OccurredAtUtc, CreatedByUserId = tenant.UserId });
             await drawer.CaptureAsync(request.TerminalId, document.Id, -request.Refunds.Where(r => r.Method == PaymentMethod.Cash).Sum(r => r.Amount), true, token);
             RetailTransactions.Audit(db, tenant, isVoid ? "SaleVoided" : "SaleReturned", "SaleCorrection", document.Id, request.TerminalId,
                 new { document.SaleId, document.Number, document.Kind, document.Reason, document.Total, Lines = quote.Lines, Refunds = request.Refunds });
@@ -119,7 +122,7 @@ public sealed class SaleCorrectionService(CommerceDbContext db, ITenantContext t
             if (warehouses.Length > 1) throw new ConflictException("Historical warehouse allocation requires manual review.");
             result.Add(new(original.Id, input.Quantity, input.Restock, warehouses.Length == 1 ? warehouses[0] : null, Allocate(original.DiscountAmount), allocation.Taxable, allocation.Cgst, allocation.Sgst, allocation.Igst, allocation.Total));
         }
-        var captured = await db.Payments.AsNoTracking().Where(p => p.TenantId == tenant.TenantId && p.SaleId == saleId && p.Status == PaymentStatus.Captured).ToArrayAsync(ct);
+        var captured = await db.Payments.AsNoTracking().Where(p => p.TenantId == tenant.TenantId && p.SaleId == saleId && (p.Status == PaymentStatus.Captured || (p.Method == PaymentMethod.Credit && p.Status == PaymentStatus.Pending))).ToArrayAsync(ct);
         var refunded = await db.SaleRefunds.AsNoTracking().Where(r => r.TenantId == tenant.TenantId && prior.Contains(r.CorrectionId)).ToArrayAsync(ct);
         var tender = captured.GroupBy(p => p.Method).Select(g => new RefundRequest(g.Key, g.Sum(p => p.AmountDue) - refunded.Where(r => r.Method == g.Key).Sum(r => r.Amount), null)).ToArray();
         return new(isVoid ? "Void" : "Return", result.Sum(l => l.Total), result, tender);

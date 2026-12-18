@@ -2,26 +2,27 @@ using Microsoft.EntityFrameworkCore;
 using Pos.Application.Common;
 using Pos.Application.Retail;
 using Pos.Domain.Inventory;
+using Pos.Domain.Common;
 using Pos.Infrastructure.Persistence;
 
 namespace Pos.Application.Inventory;
 
 public sealed record PurchaseReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost);
-public sealed record PurchaseReceiptRequest(Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, PurchaseReceiptLineRequest[] Lines);
-public sealed record PurchaseReceiptResponse(Guid Id, Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReceiptLineRequest[] Lines);
-public sealed record PurchaseReceiptSummary(Guid Id, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc);
+public sealed record PurchaseReceiptRequest(Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, PurchaseReceiptLineRequest[] Lines, string? SupplierGstin = null, decimal TaxableAmount = 0, decimal CgstAmount = 0, decimal SgstAmount = 0, decimal IgstAmount = 0, decimal PaidAmount = 0, bool InputTaxCreditEligible = true, string PaidMethod = "Cash");
+public sealed record PurchaseReceiptResponse(Guid Id, Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReceiptLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible);
+public sealed record PurchaseReceiptSummary(Guid Id, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible);
 
 public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext tenant)
 {
     public async Task<PurchaseReceiptSummary[]> ListAsync(CancellationToken ct) => await db.PurchaseReceipts.AsNoTracking()
         .Where(r => r.TenantId == tenant.TenantId).OrderByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.Id).Take(100)
-        .Select(r => new PurchaseReceiptSummary(r.Id, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc)).ToArrayAsync(ct);
+        .Select(r => new PurchaseReceiptSummary(r.Id, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc, r.TaxableAmount, r.CgstAmount, r.SgstAmount, r.IgstAmount, r.GrandTotal, r.PaidAmount, r.SupplierGstin, r.InputTaxCreditEligible)).ToArrayAsync(ct);
 
     public async Task<PurchaseReceiptResponse> RecordAsync(PurchaseReceiptRequest r, CancellationToken ct)
     {
         if (r.ClientGeneratedId == Guid.Empty || r.LocationId == Guid.Empty || r.WarehouseId == Guid.Empty || r.InvoiceDate == default ||
             string.IsNullOrWhiteSpace(r.SupplierName) || r.SupplierName.Trim().Length > 160 || string.IsNullOrWhiteSpace(r.InvoiceNumber) || r.InvoiceNumber.Trim().Length > 100 ||
-            r.Lines is null || r.Lines.Length is < 1 or > 100 || r.Lines.Any(l => l is null || l.ProductId == Guid.Empty || l.Quantity <= 0 || l.Quantity > 999999999999999.999m || l.Quantity != decimal.Round(l.Quantity, 3) || l.UnitCost < 0 || l.UnitCost > 9999999999999999.99m || l.UnitCost != decimal.Round(l.UnitCost, 2)) ||
+            r.Lines is null || r.Lines.Length is < 1 or > 100 || r.Lines.Any(l => l is null || l.ProductId == Guid.Empty || l.Quantity <= 0 || l.Quantity > 999999999999999.999m || l.Quantity != decimal.Round(l.Quantity, 3) || l.UnitCost < 0 || l.UnitCost > 9999999999999999.99m || l.UnitCost != decimal.Round(l.UnitCost, 2)) || r.TaxableAmount < 0 || r.CgstAmount < 0 || r.SgstAmount < 0 || r.IgstAmount < 0 || r.PaidAmount < 0 || r.PaidAmount != decimal.Round(r.PaidAmount, 2) || r.TaxableAmount != decimal.Round(r.TaxableAmount, 2) || r.CgstAmount != decimal.Round(r.CgstAmount, 2) || r.SgstAmount != decimal.Round(r.SgstAmount, 2) || r.IgstAmount != decimal.Round(r.IgstAmount, 2) || (r.CgstAmount > 0 && r.IgstAmount > 0) || (r.SgstAmount > 0 && r.IgstAmount > 0) || (r.SupplierGstin?.Length > 15) || (!string.IsNullOrWhiteSpace(r.SupplierGstin) && !System.Text.RegularExpressions.Regex.IsMatch(r.SupplierGstin.Trim().ToUpperInvariant(), @"^\d{2}[A-Z0-9]{13}$")) || r.PaidMethod is not ("Cash" or "UPI" or "Bank" or "Card") ||
             r.Lines.Select(l => l.ProductId).Distinct().Count() != r.Lines.Length)
             throw RetailTransactions.Invalid("purchase", "Enter supplier, invoice, date and 1–100 unique products with valid quantities and unit costs.");
         var hash = RetailTransactions.Hash(r with { Lines = r.Lines.OrderBy(l => l.ProductId).ToArray() });
@@ -44,8 +45,13 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
             var liquorIds = await db.LiquorProducts.Where(p => p.TenantId == tenant.TenantId && ids.Contains(p.ProductId)).Select(p => p.ProductId).ToArrayAsync(token);
             if (liquorIds.Length != 0) throw new ConflictException("Use the liquor stock receipt workflow for liquor products.");
             var now = DateTimeOffset.UtcNow;
-            var receipt = new PurchaseReceipt { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, RequestHash = hash, LocationId = r.LocationId, WarehouseId = r.WarehouseId, SupplierName = r.SupplierName.Trim(), InvoiceNumber = r.InvoiceNumber.Trim(), InvoiceDate = r.InvoiceDate, CreatedAtUtc = now, CreatedByUserId = tenant.UserId };
+            var taxable = r.TaxableAmount == 0 ? Money.Round(r.Lines.Sum(x => x.Quantity * x.UnitCost)) : Money.Round(r.TaxableAmount);
+            var cgst = Money.Round(r.CgstAmount); var sgst = Money.Round(r.SgstAmount); var igst = Money.Round(r.IgstAmount);
+            var grandTotal = Money.Round(taxable + cgst + sgst + igst);
+            if (r.PaidAmount > grandTotal) throw RetailTransactions.Invalid("paidAmount", "Paid amount cannot exceed the purchase invoice total.");
+            var receipt = new PurchaseReceipt { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, RequestHash = hash, LocationId = r.LocationId, WarehouseId = r.WarehouseId, SupplierName = r.SupplierName.Trim(), InvoiceNumber = r.InvoiceNumber.Trim(), InvoiceDate = r.InvoiceDate, TaxableAmount = taxable, CgstAmount = cgst, SgstAmount = sgst, IgstAmount = igst, GrandTotal = grandTotal, PaidAmount = Money.Round(r.PaidAmount), SupplierGstin = string.IsNullOrWhiteSpace(r.SupplierGstin) ? null : r.SupplierGstin.Trim().ToUpperInvariant(), InputTaxCreditEligible = r.InputTaxCreditEligible, CreatedAtUtc = now, CreatedByUserId = tenant.UserId };
             db.PurchaseReceipts.Add(receipt);
+            if (receipt.PaidAmount > 0) db.SupplierPayments.Add(new SupplierPayment { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, PurchaseReceiptId = receipt.Id, SupplierName = receipt.SupplierName, Amount = receipt.PaidAmount, Method = r.PaidMethod, Reference = "Paid with invoice", PaidAtUtc = now, CreatedByUserId = tenant.UserId });
             foreach (var line in r.Lines)
                 db.InventoryTransactions.Add(new Pos.Infrastructure.Persistence.InventoryTransaction { Id = Guid.NewGuid(), TenantId = tenant.TenantId, LocationId = r.LocationId, WarehouseId = r.WarehouseId, ProductId = line.ProductId, Type = InventoryTransactionType.PurchaseReceipt, QuantityDelta = line.Quantity, UnitCost = line.UnitCost, SourceDocumentType = "PurchaseReceipt", SourceDocumentId = receipt.Id, OccurredAtUtc = now, CreatedByUserId = tenant.UserId });
             RetailTransactions.Audit(db, tenant, "PurchaseReceived", "PurchaseReceipt", receipt.Id, Guid.Empty, new { receipt.Id, receipt.SupplierName, receipt.InvoiceNumber, receipt.InvoiceDate, r.Lines });
@@ -58,6 +64,6 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
     {
         var r = await db.PurchaseReceipts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == id, ct) ?? throw new NotFoundException("Purchase receipt not found.");
         var lines = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentType == "PurchaseReceipt" && x.SourceDocumentId == id).OrderBy(x => x.ProductId).Select(x => new PurchaseReceiptLineRequest(x.ProductId, x.QuantityDelta, x.UnitCost ?? 0)).ToArrayAsync(ct);
-        return new(r.Id, r.ClientGeneratedId, r.LocationId, r.WarehouseId, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc, replay, lines);
+        return new(r.Id, r.ClientGeneratedId, r.LocationId, r.WarehouseId, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc, replay, lines, r.TaxableAmount, r.CgstAmount, r.SgstAmount, r.IgstAmount, r.GrandTotal, r.PaidAmount, r.SupplierGstin, r.InputTaxCreditEligible);
     }
 }
