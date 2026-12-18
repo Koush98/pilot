@@ -140,7 +140,7 @@ export default function PosPage() {
         <div className="bill-entry-controls">
           <label className="bill-item-search">Scan or search item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => setQuery(e.target.value)} aria-label="Scan barcode or search product" placeholder="Code, name, brand, type, or barcode" disabled={busy}/></form></label>
           <CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>
-          <label>Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
+          <label className="bill-terminal">Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
             const terminal = terminals.find(t => t.terminalId === e.target.value);
             if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); }
           }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>
