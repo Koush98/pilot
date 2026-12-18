@@ -963,6 +963,7 @@ td { color: #263b3e; }
 .shell, .workspace, .retail-overview, .content-grid, .history-section { min-width: 0; }
 .content-grid { width: 100%; }
 .report-panel, .history-section { max-width: 100%; }
+html, body { width: 100%; max-width: 100%; overflow-x: clip; }
 .content-grid > section { min-height: 190px; }
 .report-empty { min-height: 88px; }
 .report-empty.compact { min-height: 56px; }
