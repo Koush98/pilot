@@ -24,9 +24,10 @@ export function CustomerSelector({ client, value, onChange, disabled }: { client
       setCustomers(current => [...current, customer]); onChange(customer.id); setAdding(false); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Customer creation failed"); }
   }
-  return <div className="customer-picker"><input aria-label="Search customers" placeholder="Customer name or phone" value={query} disabled={disabled} onChange={e => setQuery(e.target.value)}/>
-    <div className="toolbar"><label>Customer<select className="customer-select" aria-label="Customer" value={value} disabled={disabled} onChange={e => onChange(e.target.value)}><option value="">Walk-in</option>{customers.map(c => <option key={c.id} value={c.id}>{c.displayName}</option>)}</select></label>
-      <button className="icon-button" title="Add customer" aria-label="Add customer" disabled={disabled} onClick={() => setAdding(!adding)}>{adding ? <X size={18}/> : <Plus size={18}/>}</button></div>
+  return <div className="customer-picker">
+    <label className="customer-picker-search"><span>Find customer</span><input aria-label="Search customers" placeholder="Name or phone" value={query} disabled={disabled} onChange={e => setQuery(e.target.value)}/></label>
+    <label className="customer-picker-select"><span>Customer</span><select className="customer-select" aria-label="Customer" value={value} disabled={disabled} onChange={e => onChange(e.target.value)}><option value="">Walk-in</option>{customers.map(c => <option key={c.id} value={c.id}>{c.displayName}</option>)}</select></label>
+    <button className="icon-button customer-picker-add" type="button" title="Add customer" aria-label="Add customer" disabled={disabled} onClick={() => setAdding(!adding)}>{adding ? <X size={18}/> : <Plus size={18}/>}</button>
     {adding && <form className="form-panel" onSubmit={create}><input name="name" aria-label="Customer name" placeholder="Name" required/><input name="phone" aria-label="Customer phone" placeholder="Phone"/><input name="state" aria-label="Customer state code" placeholder="State code" defaultValue="19"/><button className="primary-link">Save customer</button></form>}
     {error && <p role="alert" className="sync-error">{error}</p>}
   </div>;

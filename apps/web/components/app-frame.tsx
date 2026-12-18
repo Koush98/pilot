@@ -11,7 +11,7 @@ const sections = [
   { label: "Stock & purchases", href: "/#inventory", icon: Boxes, active: (path: string, hash: string) => path === "/" && hash === "#inventory" },
   { label: "Customers & suppliers", href: "/#customers", icon: ContactRound, active: (path: string, hash: string) => path === "/" && hash === "#customers" },
   { label: "Supplier balances", href: "/#inventory", icon: Archive, active: () => false },
-  { label: "Accounts", href: "/#payments", icon: CircleDollarSign, active: () => false },
+  { label: "Accounts", href: "/#payments", icon: CircleDollarSign, active: (path: string, hash: string) => path === "/" && hash === "#payments" },
   { label: "Reports", href: "/#dashboard", icon: BarChart3, active: (path: string, hash: string) => path === "/" && hash === "#dashboard" },
   { label: "Settings", href: "/administration", icon: Settings2, active: (path: string) => path === "/administration" }
 ];
@@ -39,7 +39,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
           <Icon size={18}/><span>{label}</span>
         </Link>)}
       </nav>
-      <div className="pilot-sidebar-note"><strong>CLOUD EDITION</strong><span>Shop records sync to your hosted Pilot account.</span></div>
+      <div className="pilot-sidebar-note"><strong>CLOUD EDITION</strong><span>One workspace for daily sales and stock.</span></div>
     </aside>
     <div className="app-main">{children}</div>
   </div>;
