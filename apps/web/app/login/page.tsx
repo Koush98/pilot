@@ -19,7 +19,7 @@ export default function LoginPage() {
     <label>Email<input name="email" type="email" autoComplete="username" required autoFocus/></label>
     <label>Password<input name="password" type="password" autoComplete="current-password" required/></label>
     {error && <p role="alert" className="sync-error">{error}</p>}
-    <button className="primary-link" disabled={busy}><LogIn size={18}/>{busy ? "Signing in..." : "Sign in"}</button>
+    <button className="primary-link" disabled={busy}><LogIn size={18}/>{busy ? "Connecting and signing in..." : "Sign in"}</button>
     <p className="auth-switch">New to Pilot? <Link href="/register">Register your shop</Link></p>
   </form></main>;
 }

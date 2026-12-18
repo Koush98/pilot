@@ -63,6 +63,28 @@ export type SaleResponse = { id: string; locationId: string; terminalId: string;
 export type TodayReportResponse = { revenue: number; grossRevenue: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+async function loginRequest(email: string, password: string): Promise<LoginResponse> {
+  const delays = [1500, 3000, 6000, 10000, 15000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await request<LoginResponse>("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password })
+      });
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      const retryable = error instanceof TypeError || status === 502 || status === 503 || status === 504;
+      if (!retryable || attempt >= delays.length) {
+        if (error instanceof TypeError || [502, 503, 504].includes(status ?? 0)) {
+          throw new Error("Pilot is taking longer than expected to start. Wait a moment and try again.");
+        }
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
+
 export async function login(email?: string, password?: string): Promise<LoginResponse> {
   if (email === undefined) {
     const saved = sessionStorage.getItem("pilot-session");
@@ -76,10 +98,7 @@ export async function login(email?: string, password?: string): Promise<LoginRes
     window.location.assign("/login");
     throw new Error("Sign in to continue.");
   }
-  const auth = await request<LoginResponse>("/api/v1/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ email, password })
-  });
+  const auth = await loginRequest(email, password ?? "");
   sessionStorage.setItem("pilot-session", JSON.stringify(auth));
   return auth;
 }
