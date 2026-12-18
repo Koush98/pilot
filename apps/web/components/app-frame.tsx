@@ -3,16 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Archive, BarChart3, Boxes, CircleDollarSign, ContactRound, Package, ReceiptText, Settings2 } from "lucide-react";
+import { BarChart3, Boxes, CircleDollarSign, ContactRound, Package, ReceiptText, Settings2 } from "lucide-react";
 
 const sections = [
   { label: "Billing", href: "/pos", icon: ReceiptText, active: (path: string) => path === "/pos" },
   { label: "Items", href: "/items", icon: Package, active: (path: string) => path === "/items" },
   { label: "Stock & purchases", href: "/#inventory", icon: Boxes, active: (path: string, hash: string) => path === "/" && hash === "#inventory" },
   { label: "Customers & suppliers", href: "/#customers", icon: ContactRound, active: (path: string, hash: string) => path === "/" && hash === "#customers" },
-  { label: "Supplier balances", href: "/#inventory", icon: Archive, active: () => false },
   { label: "Accounts", href: "/#payments", icon: CircleDollarSign, active: (path: string, hash: string) => path === "/" && hash === "#payments" },
-  { label: "Reports", href: "/#dashboard", icon: BarChart3, active: (path: string, hash: string) => path === "/" && hash === "#dashboard" },
+  { label: "Dashboard", href: "/#dashboard", icon: BarChart3, active: (path: string, hash: string) => path === "/" && (hash === "#dashboard" || hash === "") },
   { label: "Settings", href: "/administration", icon: Settings2, active: (path: string) => path === "/administration" }
 ];
 
