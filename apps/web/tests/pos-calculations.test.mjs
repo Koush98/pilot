@@ -16,6 +16,7 @@ run("cart totals keep subtotal, discount, tax and grand total distinct", () => {
 
   assert.equal(totals.subtotal, 935);
   assert.equal(totals.discountTotal, 6);
+  assert.equal(totals.taxableAmount, 837.2);
   assert.equal(totals.taxTotal, 91.8);
   assert.equal(totals.grandTotal, 929);
 });
@@ -27,7 +28,7 @@ run("money display uses stable two-decimal INR-compatible formatting", () => {
 run("exclusive tax is added after the line discount", () => {
   assert.deepEqual(calculateCartTotals([
     { price: 100, quantity: 2, discount: 20, taxRate: 0.18, taxBehavior: "Exclusive" }
-  ]), { subtotal: 200, discountTotal: 20, taxTotal: 32.4, grandTotal: 212.4 });
+  ]), { subtotal: 200, discountTotal: 20, taxableAmount: 180, taxTotal: 32.4, grandTotal: 212.4 });
 });
 
 run("empty and fractional-quantity carts have stable totals", () => {
