@@ -25,7 +25,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/pos$/);
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/cash-drawer");
   await page.getByLabel("Opening float", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Open drawer", exact: true }).click();

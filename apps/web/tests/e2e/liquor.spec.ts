@@ -10,7 +10,7 @@ test("liquor profile, case/free receipt, breakage and stock book reconcile", asy
   const response = await request.post(`${api}/products`, { headers, data: { categoryId: milk.categoryId, taxCategoryId: milk.taxCategoryId, name: `Liquor ${suffix}`, sku: `LIQ-${suffix}`, unitOfMeasure: "bottle", price: 10, currency: "INR", isStockTracked: true } });
   expect(response.ok()).toBeTruthy(); const product = await response.json();
   await page.goto("/login"); await page.getByLabel("Email", { exact: true }).fill("admin@example.test"); await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page).toHaveURL(/\/pos$/);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page).toHaveURL(/\/$/);
   await page.goto("/liquor");
   await page.getByLabel("Find product", { exact: true }).fill(product.name);
   await page.getByRole("combobox", { name: "Catalog product", exact: true }).selectOption(product.id);
