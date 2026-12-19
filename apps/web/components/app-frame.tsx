@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, Boxes, CircleDollarSign, Package, ReceiptText, Settings2 } from "lucide-react";
+import { BarChart3, Boxes, CircleDollarSign, Ellipsis, Package, ReceiptText, Settings2, Users, Wine, Banknote } from "lucide-react";
 
 const sections = [
   { label: "Billing", href: "/pos", icon: ReceiptText, active: (path: string) => path === "/pos" },
@@ -15,15 +15,31 @@ const sections = [
   { label: "Settings", href: "/administration", icon: Settings2, active: (path: string) => path === "/administration" }
 ];
 
+const mobilePrimary = sections.filter(section => ["Billing", "Items", "Stock & purchases", "Accounts & GST"].includes(section.label));
+const mobileMore = [
+  ...sections.filter(section => ["Payments", "Dashboard", "Settings"].includes(section.label)),
+  { label: "Cash drawer", href: "/cash-drawer", icon: Banknote, active: (path: string) => path === "/cash-drawer" },
+  { label: "People", href: "/people", icon: Users, active: (path: string) => path === "/people" },
+  { label: "Liquor operations", href: "/liquor", icon: Wine, active: (path: string) => path === "/liquor" }
+];
+
 export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
   const [hash, setHash] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
     const updateHash = () => setHash(window.location.hash);
     updateHash();
     window.addEventListener("hashchange", updateHash);
     return () => window.removeEventListener("hashchange", updateHash);
   }, [pathname]);
+  useEffect(() => { setMoreOpen(false); }, [pathname, hash]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMoreOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [moreOpen]);
   const publicPage = pathname === "/login" || pathname === "/register";
 
   if (publicPage) return <div className="app-frame public-frame"><div className="app-main">{children}</div></div>;
@@ -41,5 +57,19 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       <div className="pilot-sidebar-note"><strong>CLOUD EDITION</strong><span>One workspace for daily sales and stock.</span></div>
     </aside>
     <div className="app-main">{children}</div>
+    <nav className="pilot-mobile-nav" aria-label="Main navigation">
+      {mobilePrimary.map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname, hash) ? "active" : ""} aria-current={active(pathname, hash) ? "page" : undefined}>
+        <Icon size={19} strokeWidth={active(pathname, hash) ? 2.4 : 1.9}/><span>{label === "Stock & purchases" ? "Stock" : label === "Accounts & GST" ? "Accounts" : label}</span>
+      </Link>)}
+      <button type="button" className={moreOpen || mobileMore.some(item => item.active(pathname, hash)) ? "active" : ""} aria-expanded={moreOpen} aria-controls="pilot-mobile-more" onClick={() => setMoreOpen(value => !value)}>
+        <Ellipsis size={20}/><span>More</span>
+      </button>
+      {moreOpen && <>
+        <button className="mobile-more-backdrop" aria-label="Close more menu" onClick={() => setMoreOpen(false)}/>
+        <div id="pilot-mobile-more" className="mobile-more-menu" role="menu">{mobileMore.map(({ label, href, icon: Icon, active }) => <Link key={label} role="menuitem" href={href} className={active(pathname, hash) ? "active" : ""}>
+          <Icon size={18}/><span>{label}</span>
+        </Link>)}</div>
+      </>}
+    </nav>
   </div>;
 }
