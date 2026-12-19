@@ -214,7 +214,7 @@ export function createClient(token: string) {
     taxCategories: () => request<TaxCategoryResponse[]>("/api/v1/tax-categories", {}, token),
     customers: (q = "") => request<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, {}, token),
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
-    purchases: () => request<PurchaseSummary[]>("/api/v1/purchases", {}, token),
+    purchases: (from?: string, to?: string, supplier?: string) => { const params = new URLSearchParams(); if (from) params.set("from", from); if (to) params.set("to", to); if (supplier) params.set("supplier", supplier); return request<PurchaseSummary[]>(`/api/v1/purchases${params.size ? `?${params}` : ""}`, {}, token); },
     customerBalances: () => request<CustomerBalance[]>("/api/v1/accounts/customers", {}, token),
     customerRepayment: (customerId: string, body: unknown) => request<unknown>(`/api/v1/accounts/customers/${customerId}/repayments`, { method: "POST", body: JSON.stringify(body) }, token),
     supplierPayment: (body: unknown) => request<unknown>("/api/v1/supplier-payments", { method: "POST", body: JSON.stringify(body) }, token),

@@ -14,8 +14,12 @@ public sealed record PurchaseReceiptSummary(Guid Id, string SupplierName, string
 
 public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext tenant)
 {
-    public async Task<PurchaseReceiptSummary[]> ListAsync(CancellationToken ct) => await db.PurchaseReceipts.AsNoTracking()
-        .Where(r => r.TenantId == tenant.TenantId).OrderByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.Id).Take(100)
+    public async Task<PurchaseReceiptSummary[]> ListAsync(CancellationToken ct, DateOnly? from = null, DateOnly? to = null, string? supplier = null) => await db.PurchaseReceipts.AsNoTracking()
+        .Where(r => r.TenantId == tenant.TenantId)
+        .Where(r => from == null || r.InvoiceDate >= from)
+        .Where(r => to == null || r.InvoiceDate <= to)
+        .Where(r => string.IsNullOrWhiteSpace(supplier) || r.SupplierName.ToLower().Contains(supplier!.Trim().ToLower()))
+        .OrderByDescending(r => r.InvoiceDate).ThenByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.Id).Take(500)
         .Select(r => new PurchaseReceiptSummary(r.Id, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc, r.TaxableAmount, r.CgstAmount, r.SgstAmount, r.IgstAmount, r.GrandTotal, r.PaidAmount, r.SupplierGstin, r.InputTaxCreditEligible)).ToArrayAsync(ct);
 
     public async Task<PurchaseReceiptResponse> RecordAsync(PurchaseReceiptRequest r, CancellationToken ct)

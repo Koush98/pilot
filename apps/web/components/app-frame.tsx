@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, Boxes, CircleDollarSign, Ellipsis, Package, ReceiptText, Settings2, Users, Wine, Banknote } from "lucide-react";
+import { BarChart3, Boxes, CircleDollarSign, Ellipsis, FileBarChart, Package, ReceiptText, Settings2, Users, Wine, Banknote } from "lucide-react";
 
 const sections = [
+  { label: "Dashboard", href: "/", icon: BarChart3, active: (path: string) => path === "/" },
   { label: "Billing", href: "/pos", icon: ReceiptText, active: (path: string) => path === "/pos" },
+  { label: "Reports", href: "/reports", icon: FileBarChart, active: (path: string) => path === "/reports" },
   { label: "Items", href: "/items", icon: Package, active: (path: string) => path === "/items" },
   { label: "Stock & purchases", href: "/#inventory", icon: Boxes, active: (path: string, hash: string) => path === "/" && hash === "#inventory" },
   { label: "Accounts & GST", href: "/accounts", icon: CircleDollarSign, active: (path: string) => path === "/accounts" },
   { label: "Payments", href: "/#payments", icon: CircleDollarSign, active: (path: string, hash: string) => path === "/" && hash === "#payments" },
-  { label: "Dashboard", href: "/#dashboard", icon: BarChart3, active: (path: string, hash: string) => path === "/" && (hash === "#dashboard" || hash === "") },
   { label: "Settings", href: "/administration", icon: Settings2, active: (path: string) => path === "/administration" }
 ];
 
-const mobilePrimary = sections.filter(section => ["Billing", "Items", "Stock & purchases", "Accounts & GST"].includes(section.label));
+const mobilePrimary = sections.filter(section => ["Dashboard", "Billing", "Items", "Accounts & GST"].includes(section.label));
 const mobileMore = [
-  ...sections.filter(section => ["Payments", "Dashboard", "Settings"].includes(section.label)),
+  ...sections.filter(section => ["Reports", "Stock & purchases", "Payments", "Settings"].includes(section.label)),
   { label: "Cash drawer", href: "/cash-drawer", icon: Banknote, active: (path: string) => path === "/cash-drawer" },
   { label: "People", href: "/people", icon: Users, active: (path: string) => path === "/people" },
   { label: "Liquor operations", href: "/liquor", icon: Wine, active: (path: string) => path === "/liquor" }
@@ -46,7 +47,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
 
   return <div className="app-frame">
     <aside className="pilot-sidebar">
-      <Link href="/pos" className="pilot-brand" aria-label="Pilot Shop Desk home">
+      <Link href="/" className="pilot-brand" aria-label="Pilot Dashboard home">
         <span className="pilot-mark">P</span><span><strong>PILOT</strong><small>SHOP DESK</small></span>
       </Link>
       <nav aria-label="Pilot sections">
