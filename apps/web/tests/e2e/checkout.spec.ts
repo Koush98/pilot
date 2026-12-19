@@ -16,6 +16,8 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: "Open POS", exact: true }).click();
+  await expect(page).toHaveURL(/\/pos$/);
   const scan = page.getByRole("textbox", { name: "Scan barcode or search product" });
   await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeEnabled();
   await scan.fill(milk.barcode || milk.sku);
