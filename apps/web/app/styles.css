@@ -1389,3 +1389,167 @@ html, body { width: 100%; max-width: 100%; overflow-x: clip; }
   .current-bill-panel, .past-bills-panel { padding: 9px; }
   .bill-summary-footer { margin-inline: -9px; padding-inline: 9px; }
 }
+
+/* ==========================================================================
+   Responsive, accessibility and UX hardening (final layer — keep last).
+   Targets: 320px phones → tablets → desktop counters, touch + keyboard use.
+   ========================================================================== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+img, svg, video { max-width: 100%; }
+button, a, summary, label, select { touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+[id] { scroll-margin-top: 20px; }
+
+/* Skip link and landmark focus */
+.skip-link { position: absolute; z-index: 100; left: 12px; top: -64px; padding: 10px 16px; border-radius: 8px; background: #18383a; color: #fff; font-weight: 650; text-decoration: none; box-shadow: 0 6px 20px rgba(15,40,35,.3); }
+.skip-link:focus { top: calc(10px + env(safe-area-inset-top, 0px)); outline: 3px solid #64d7c5; outline-offset: 2px; }
+.app-main:focus { outline: none; }
+
+/* Dynamic viewport units so mobile browser chrome never clips layouts */
+@supports (height: 100dvh) {
+  .app-frame, .shell { min-height: 100dvh; }
+  .login-page { min-height: 100dvh; }
+  .modal-shade { min-height: 100dvh; }
+  .product-editor { max-height: 90dvh; }
+  .item-editor { max-height: calc(100dvh - 32px); }
+  .admin-dialog { max-height: 90dvh; }
+}
+@media (min-width: 721px) {
+  @supports (height: 100dvh) { .pilot-sidebar { height: 100dvh; } }
+}
+@media (min-width: 1361px) {
+  @supports (height: 100dvh) { .pos { height: 100dvh; min-height: 100dvh; } }
+}
+.modal-shade, .product-editor, .admin-dialog, .report-list-dialog-body { overscroll-behavior: contain; }
+
+/* Sidebar sign-out */
+.pilot-signout { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 42px; margin-top: 10px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #c9dcd7; font-size: 13px; font-weight: 550; text-align: left; transition: background-color 120ms ease, color 120ms ease; }
+.pilot-signout:hover { background: #254b4d; color: #fff; }
+.pilot-signout:focus-visible { outline: 2px solid #64d7c5; outline-offset: 2px; }
+.mobile-more-signout { display: none; }
+
+/* Sign-in and registration card */
+.login-page { background: var(--bg); }
+.login-page .auth-card { width: min(100%, 420px); padding: 28px; gap: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(25,50,57,.08); }
+.auth-brand { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 4px; }
+.auth-brand .pilot-mark { flex: 0 0 auto; color: #fff; }
+.auth-brand h1 { font-size: 22px; line-height: 1.2; }
+.auth-brand p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.login-page .auth-card label { color: #3b4f50; font-size: 13px; font-weight: 600; }
+.login-page .auth-card label small { color: var(--muted); font-weight: 400; }
+.login-page .auth-card .primary-link { width: 100%; min-height: 46px; margin-top: 4px; font-size: 14px; }
+.login-page .auth-card .sync-error, .login-page .auth-card .sync-status { margin-top: 0; }
+.login-page .auth-card .auth-switch { margin-top: 2px; text-align: center; }
+
+/* Sales history filters: visible labels instead of placeholder-less pickers */
+.history-filters label { display: grid; gap: 4px; min-width: 0; color: #53696b; font-size: 12px; font-weight: 600; }
+.history-filters > button { align-self: end; }
+
+/* Dashboard tables are small summaries: wrap text instead of forcing a wide table */
+.retail-overview .table-scroll { margin-top: 12px; border: 0; border-radius: 0; }
+.retail-overview .table-scroll table { margin: 0; }
+
+/* Readable minimum type sizes */
+th { font-size: 11px; }
+.pilot-brand small { font-size: 10px; }
+
+/* POS mobile pay bar — hidden on larger screens */
+.bill-cart-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; gap: 10px; }
+.bill-quickbar { display: none; }
+
+/* ---------- Touch devices: 44px tap targets, no accidental zoom ---------- */
+@media (pointer: coarse) {
+  .icon-button, .ghost-danger, .qty-stepper button { width: 44px; height: 44px; }
+  .admin-workspace .icon-button { min-width: 44px; min-height: 44px; }
+  .table-action, .mini-sale button, .cart-actions button { min-height: 44px; }
+  .primary-link, .secondary-link, .complete-sale, .tenders button { min-height: 44px; }
+  .report-tabs button, .admin-tabs button, .admin-workspace .admin-tabs button { min-height: 44px; }
+  .past-bill-row { min-height: 56px; }
+  .check-label { min-height: 44px; }
+  .check-label input, .retail-corrections input[type=checkbox], .product-editor input[type=checkbox] { flex: 0 0 22px; width: 22px; height: 22px; }
+  .qty-stepper { grid-template-columns: 44px minmax(24px, 1fr) 44px; }
+  .bill-payment .payment-row input, .bill-payment .payment-row select { min-height: 40px; }
+  .bill-actions > button { min-height: 44px; }
+  .customer-picker-add { width: 44px; height: 44px; }
+  .customer-picker { grid-template-columns: minmax(0, 1fr) minmax(150px, .75fr) 44px; }
+}
+@media (pointer: coarse) and (min-width: 721px) {
+  .current-bill-panel .cart-line { grid-template-columns: minmax(0, 1fr) 140px 84px 44px; }
+}
+@media (max-width: 720px), (pointer: coarse) {
+  /* 16px inputs stop iOS Safari zooming the page on focus */
+  input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 720px) {
+  /* Notch-safe header and bottom navigation */
+  .app-frame { grid-template-rows: calc(48px + env(safe-area-inset-top, 0px)) minmax(0, 1fr); }
+  .pilot-sidebar { height: calc(48px + env(safe-area-inset-top, 0px)); min-height: calc(48px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); }
+  .pilot-signout { display: none; }
+  .pilot-mobile-nav { padding-left: max(5px, env(safe-area-inset-left, 0px)); padding-right: max(5px, env(safe-area-inset-right, 0px)); }
+  .pilot-mobile-nav > a span, .pilot-mobile-nav > button span { font-size: 11px; }
+  .mobile-more-menu { inset-inline: max(12px, env(safe-area-inset-left, 0px)); overscroll-behavior: contain; }
+  .mobile-more-menu a, .mobile-more-signout { min-height: 48px; }
+  .mobile-more-signout { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 3px; padding: 8px 10px; border: 0; border-top: 1px solid #e6eeeb; border-radius: 9px; background: transparent; color: #9b2c20; font-size: 13px; font-weight: 600; text-align: left; }
+  [id] { scroll-margin-top: calc(60px + env(safe-area-inset-top, 0px)); }
+
+  .eyebrow { font-size: 11px; }
+  .metric span { font-size: 11px; }
+  .bill-payment .payment-row label { font-size: 11px; }
+
+  /* Summary tables never need to be wider than the screen */
+  .retail-overview table, .content-grid table { min-width: 0; }
+  .retail-overview td, .retail-overview th { padding: 9px 6px; }
+
+  /* Sales-history filters: pickers side by side, dates and button full width */
+  .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-filters > label, .history-filters > input[type=datetime-local], .history-filters > button { grid-column: 1 / -1; }
+  .history-filters > select { grid-column: auto; }
+  .history-filters input[type=datetime-local] { min-width: 0; }
+
+  /* POS: cart rows with larger controls and a sticky total / pay bar */
+  .current-bill-panel .cart-line { grid-template-columns: minmax(0, 1fr) auto 44px; }
+  .current-bill-panel .cart-line .qty-stepper { width: 140px; }
+  .current-bill-panel .cart-line > button { width: 44px; height: 44px; }
+  .bill-quickbar { position: sticky; z-index: 6; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border: 1px solid #cfe0db; border-radius: 12px; background: rgba(255,255,255,.97); box-shadow: 0 6px 24px rgba(15,40,35,.16); backdrop-filter: blur(10px); }
+  .bill-quickbar > div { display: grid; gap: 1px; min-width: 0; }
+  .bill-quickbar small { color: var(--muted); font-size: 11px; font-weight: 600; }
+  .bill-quickbar strong { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .bill-quickbar .primary-link { flex: 0 0 auto; min-height: 44px; padding: 0 16px; }
+  .bill-actions > .complete-sale { min-height: 48px; font-size: 14px; }
+  .bill-payment .payment-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .bill-payment .payment-row > select { grid-column: 1 / -1; }
+  .quick-grid, .current-bill-panel .quick-grid { scroll-snap-type: y proximity; overscroll-behavior: contain; }
+  .past-bill-list { max-height: 360px; }
+
+  /* Dialogs become near-full-width sheets */
+  .item-editor { width: calc(100vw - 20px); padding: 16px; }
+  .item-form-actions { position: sticky; bottom: -16px; padding: 12px 0 4px; background: linear-gradient(to top, #fff 75%, rgba(255,255,255,0)); }
+  .item-form-actions > button { flex: 1 1 0; }
+
+  /* Public pages: no app header, keep content clear of the notch */
+  .public-frame { grid-template-rows: minmax(0, 1fr); }
+  .login-page { align-items: start; padding: calc(20px + env(safe-area-inset-top, 0px)) 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .login-page .auth-card { padding: 20px; box-shadow: none; }
+}
+@media (max-width: 380px) {
+  .pilot-mobile-nav > a span, .pilot-mobile-nav > button span { font-size: 10px; }
+  .login-page .auth-card { padding: 16px; }
+  .auth-brand h1 { font-size: 20px; }
+  .bill-quickbar { padding-left: 12px; }
+  .bill-quickbar .primary-link { padding: 0 12px; font-size: 12px; }
+  .current-bill-panel .cart-line .qty-stepper { width: 128px; }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 960px) {
+  /* Landscape phones: reclaim vertical space */
+  .login-page { align-items: start; }
+  .mobile-more-menu { max-height: 70dvh; }
+}
+
+/* ---------- Respect motion preferences ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

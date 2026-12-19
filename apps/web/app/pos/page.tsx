@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Search, PauseCircle, ReceiptText } from "lucide-react";
+import { Search, PauseCircle, ReceiptText, ChevronDown } from "lucide-react";
 import { BootstrapResponse, ProductResponse, SaleResponse, TaxCategoryResponse, TerminalContextResponse, createClient, login } from "../../lib/api";
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
 import { Cart, CartLine, PaymentPanel, ReceiptView } from "../../components/checkout";
@@ -136,7 +136,7 @@ export default function PosPage() {
     <section className="pos-left">
       <header className="pos-header"><div><p className="eyebrow">{context?.tenantName ?? "PILOT SHOP DESK"}</p><h1>Billing</h1><span className="sync-status">Scan or find items, build the bill, and take payment.</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><a className="secondary-link" href="/">Back office</a></div></header>
       {error && <p role="alert" className="sync-error">{error}</p>}
-      <section className="current-bill-panel">
+      <section className="current-bill-panel" aria-label="Current bill">
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? "Connecting to shop…"}</span></div>
         <div className="bill-entry-controls">
           <label className="bill-item-search">Scan or search item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => setQuery(e.target.value)} aria-label="Scan barcode or search product" placeholder="Code, name, brand, type, or barcode" disabled={busy}/></form></label>
@@ -148,8 +148,14 @@ export default function PosPage() {
         </div>
         <div className="quick-grid" aria-label="Matching items">{products.map(p => <button className="product-tile" key={p.id} disabled={busy || recovering} onClick={() => add(p)}><span>{p.name}</span><small>{p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}</div>
         {products.length === 0 && <p className="empty-state">No matching products</p>}
-        <Cart lines={cart} disabled={busy || recovering} onChange={setCart}/>
-        <div className="bill-summary-footer">
+        <div className="bill-cart-wrap">
+          <Cart lines={cart} disabled={busy || recovering} onChange={setCart}/>
+          {cart.length > 0 && <div className="bill-quickbar" role="group" aria-label="Bill total">
+            <div><small>{cart.reduce((n, l) => n + l.quantity, 0)} item{cart.reduce((n, l) => n + l.quantity, 0) === 1 ? "" : "s"}</small><strong>{formatMoney(total)}</strong></div>
+            <button type="button" className="primary-link" onClick={() => document.getElementById("bill-payment-area")?.scrollIntoView({ behavior: "smooth", block: "end" })}>Review and pay<ChevronDown size={17}/></button>
+          </div>}
+        </div>
+        <div className="bill-summary-footer" id="bill-payment-area">
           <div className="bill-total"><small>BILL TOTAL</small><strong>{formatMoney(total)}</strong><span>GST: {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span>{!activeHeld && <details className="bill-tax-details"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)}</span><span>Discount {formatMoney(totals.discountTotal)}</span><span>Taxable value {formatMoney(totals.taxableAmount)}</span><span>GST included/added {formatMoney(totals.taxTotal)}</span></details>}</div>
           <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering}/><div className="bill-actions"><button className="secondary-link" disabled={busy || recovering || cart.length === 0} onClick={() => submit(true)}><PauseCircle size={17}/>Hold</button><button className="secondary-link" disabled={busy || recovering} onClick={clear}>Clear</button><button className="complete-sale" disabled={busy || !client || cart.length === 0} onClick={() => submit(false)}><ReceiptText size={18}/>{busy ? "Saving bill…" : "Save bill"}</button></div></div>
         </div>

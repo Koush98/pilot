@@ -18,11 +18,11 @@ export default function LoginPage() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setBusy(true); setError("");
-    try { await login(String(data.get("email")), String(data.get("password"))); window.location.assign("/pos"); }
+    try { await login(String(data.get("email")), String(data.get("password"))); window.location.assign("/"); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign in failed"); setBusy(false); }
   }
-  return <main className="login-page"><form className="form-panel" onSubmit={submit}><h1>Pilot POS</h1><p>One POS for every business.</p>
-    <label>Email<input name="email" type="email" autoComplete="username" required autoFocus/></label>
+  return <main className="login-page"><form className="form-panel auth-card" onSubmit={submit} aria-labelledby="auth-title"><div className="auth-brand"><span className="pilot-mark" aria-hidden="true">P</span><div><h1 id="auth-title">Pilot POS</h1><p>One POS for every business.</p></div></div>
+    <label>Email<input name="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required autoFocus/></label>
     <label>Password<input name="password" type="password" autoComplete="current-password" required/></label>
     {error && <p role="alert" className="sync-error">{error}</p>}
     {!apiReady && <p role="status" className="sync-status">Connecting to Pilot… you can enter your details while it wakes.</p>}
