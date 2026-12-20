@@ -25,7 +25,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const [pdf, setPdf] = useState<{ name: string; base64: string } | null>(null);
   const key = context ? `pilot-purchase-pending-${context.tenantId}` : null;
   const filteredHistory = useMemo(() => history.filter(item => (!historyFrom || item.invoiceDate >= historyFrom) && (!historyTo || item.invoiceDate <= historyTo) && (!historySupplier.trim() || item.supplierName.toLowerCase().includes(historySupplier.trim().toLowerCase()) || item.invoiceNumber.toLowerCase().includes(historySupplier.trim().toLowerCase()))), [history, historyFrom, historyTo, historySupplier]);
-  const historyTotals = useMemo(() => filteredHistory.reduce((total, item) => ({ invoices: total.invoices + 1, value: total.value + item.grandTotal, due: total.due + Math.max(0, item.grandTotal - item.paidAmount) }), { invoices: 0, value: 0, due: 0 }), [filteredHistory]);
+  const historyTotals = useMemo(() => filteredHistory.reduce((total, item) => ({ invoices: total.invoices + 1, value: total.value + item.grandTotal, due: total.due + Math.max(0, item.grandTotal - item.paidAmount - item.returnedAmount) }), { invoices: 0, value: 0, due: 0 }), [filteredHistory]);
   async function refresh() { if (client) { try { setHistory(await client.purchases()); } catch { setHistory([]); } } }
   useEffect(() => {
     if (!client || !key) return;
@@ -93,7 +93,16 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load purchase details."); }
     finally { setDetailBusy(false); }
   }
-  async function submitPurchaseReturn() {\n    if (!client || !selectedPurchase) return;\n    const lines = selectedPurchase.lines.map(line => ({ productId: line.productId, quantity: Number(returnQuantities[line.productId] || 0) })).filter(line => line.quantity > 0);\n    if (!returnReason.trim() || !lines.length) { setMessage("Enter a return reason and at least one return quantity."); return; }\n    setReturnBusy(true); setMessage("");\n    try { const result = await client.returnPurchase({ clientGeneratedId: crypto.randomUUID(), purchaseReceiptId: selectedPurchase.id, reason: returnReason.trim(), lines }); setMessage(`Supplier credit note recorded: ${formatPurchaseMoney(result.total)}. Returned stock has been deducted.`); await refresh(); await viewPurchase(selectedPurchase.id); onReceived(); }\n    catch (e) { setMessage(e instanceof Error ? e.message : "Could not record purchase return."); }\n    finally { setReturnBusy(false); }\n  }\n  async function downloadInvoice(id: string) {
+  async function submitPurchaseReturn() {
+    if (!client || !selectedPurchase) return;
+    const lines = selectedPurchase.lines.map(line => ({ productId: line.productId, quantity: Number(returnQuantities[line.productId] || 0) })).filter(line => line.quantity > 0);
+    if (!returnReason.trim() || !lines.length) { setMessage("Enter a return reason and at least one return quantity."); return; }
+    setReturnBusy(true); setMessage("");
+    try { const result = await client.returnPurchase({ clientGeneratedId: crypto.randomUUID(), purchaseReceiptId: selectedPurchase.id, reason: returnReason.trim(), lines }); setMessage(`Supplier credit note recorded: ${formatPurchaseMoney(result.total)}. Returned stock has been deducted.`); await refresh(); await viewPurchase(selectedPurchase.id); onReceived(); }
+    catch (e) { setMessage(e instanceof Error ? e.message : "Could not record purchase return."); }
+    finally { setReturnBusy(false); }
+  }
+  async function downloadInvoice(id: string) {
     if (!client) return;
     try { const blob = await client.purchaseInvoice(id); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `pilot-purchase-${id}.pdf`; link.click(); URL.revokeObjectURL(url); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not download invoice PDF."); }
