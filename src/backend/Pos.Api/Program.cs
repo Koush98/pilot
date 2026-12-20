@@ -298,6 +298,8 @@ protectedApi.MapGet("/accounts/customers/{id:guid}/statement", [Authorize(Policy
 protectedApi.MapPost("/accounts/customers/{id:guid}/repayments", [Authorize(Policy = nameof(Permission.CompleteSale))] async (AccountAndTaxService service, Guid id, RepaymentRequest request, CancellationToken ct) => Results.Ok(await service.RecordRepaymentAsync(id, request, ct)));
 
 protectedApi.MapGet("/inventory/balances", async (InventoryService service, CancellationToken cancellationToken) => Results.Ok(await service.BalancesAsync(cancellationToken)));
+protectedApi.MapGet("/inventory/warehouses", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, CancellationToken ct) => Results.Ok(await service.WarehousesAsync(ct)));
+protectedApi.MapPost("/inventory/transfers", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, StockTransferRequest request, CancellationToken ct) => Results.Ok(await service.TransferAsync(request, ct)));
 protectedApi.MapPost("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, PurchaseReceiptRequest request, CancellationToken ct) => Results.Ok(await service.RecordAsync(request, ct)));
 protectedApi.MapPost("/purchases/bulk", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptRequest[] requests, IServiceScopeFactory scopes, CancellationToken ct) => Results.Ok(await PurchaseBatch.ExecuteAsync(requests, scopes, ct)));
 protectedApi.MapGet("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, DateOnly? from, DateOnly? to, string? supplier, CancellationToken ct) => Results.Ok(await service.ListAsync(ct, from, to, supplier)));
