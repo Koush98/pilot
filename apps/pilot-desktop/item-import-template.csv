@@ -1,1 +1,1 @@
-name,sku,selling_price,buying_price,brand,category,subcategory,type,specification,size,unit,description,barcode,hsn_code,gst_rate,price_includes_tax,opening_stock
+name,sku,category,brand,size,type,description,buying,selling,gst,unit,barcode
