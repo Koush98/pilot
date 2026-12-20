@@ -2,14 +2,14 @@
 
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileBarChart, RefreshCw, X } from "lucide-react";
-import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, PurchaseSummary, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../../lib/api";
+import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, PurchaseSummary, SaleCorrectionReportEntry, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
 
 type Client = ReturnType<typeof createClient>;
-type ReportTab = "Sales" | "Purchases" | "Stock" | "Stock movements" | "Balances" | "GST";
+type ReportTab = "Sales" | "Sales returns" | "Purchases" | "Stock" | "Stock movements" | "Balances" | "GST";
 const today = new Date().toISOString().slice(0, 10);
 const monthStart = `${today.slice(0, 7)}-01`;
-const tabs: ReportTab[] = ["Sales", "Purchases", "Stock", "Stock movements", "Balances", "GST"];
+const tabs: ReportTab[] = ["Sales", "Sales returns", "Purchases", "Stock", "Stock movements", "Balances", "GST"];
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
 
 function ReportTable({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -32,6 +32,7 @@ export default function ReportsPage() {
   const [party, setParty] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [sales, setSales] = useState<SaleResponse[]>([]);
+  const [salesCorrections, setSalesCorrections] = useState<SaleCorrectionReportEntry[]>([]);
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
   const [stock, setStock] = useState<StockBalanceResponse[]>([]);
   const [movements, setMovements] = useState<InventoryMovementReportEntry[]>([]);
@@ -50,7 +51,8 @@ export default function ReportsPage() {
         if (customerId) params.set("customerId", customerId);
         else if (party) params.set("invoice", party);
         const [result, customerRows] = await Promise.all([api.saleHistory(params.toString()), api.customerBalances()]); setSales(result.items); setCustomers(customerRows);
-      } else if (tab === "Purchases") setPurchases(await api.purchases(from, to, party));
+      } else if (tab === "Sales returns") setSalesCorrections(await api.salesCorrections(from, to));
+      else if (tab === "Purchases") setPurchases(await api.purchases(from, to, party));
       else if (tab === "Stock") setStock(await api.balances());
       else if (tab === "Stock movements") setMovements(await api.inventoryMovements(from, to));
       else if (tab === "Balances") {
@@ -80,6 +82,7 @@ export default function ReportsPage() {
       return;
     }
     const rows = tab === "Sales" ? [["Invoice", "Date", "Customer", "Status", "Subtotal", "Tax", "Total"], ...sales.map(s => [s.invoiceNumber, s.completedAtUtc ?? "", s.receipt?.customerName ?? "Walk-in", s.status, s.subtotal, s.taxTotal, s.grandTotal])]
+      : tab === "Sales returns" ? [["Date", "Invoice", "Customer", "Type", "Reason", "Item", "SKU", "Quantity", "Line total", "Refund method", "Refund amount"], ...salesCorrections.flatMap(c => c.lines.map(line => [c.occurredAtUtc, c.invoiceNumber, c.customerName, c.kind, c.reason, line.productName, line.sku, line.quantity, line.total, c.refunds.map(r => r.method).join(" / "), c.refunds.reduce((sum, r) => sum + r.amount, 0)]))]
       : tab === "Purchases" ? [["Supplier", "Invoice", "Date", "Taxable", "CGST", "SGST", "IGST", "Total", "Paid", "Due"], ...purchases.map(p => [p.supplierName, p.invoiceNumber, p.invoiceDate, p.taxableAmount, p.cgstAmount, p.sgstAmount, p.igstAmount, p.grandTotal, p.paidAmount, Math.max(0, p.grandTotal - p.paidAmount)])]
       : tab === "Stock" ? [["Item", "SKU", "Quantity on hand"], ...stock.map(s => [s.productName, s.sku, s.quantityOnHand])]
       : tab === "Stock movements" ? [["Date", "Item", "SKU", "Warehouse", "Movement", "Quantity delta", "Unit cost", "Source"], ...movements.map(m => [m.occurredAtUtc, m.productName, m.sku, m.warehouseName, m.type, m.quantityDelta, m.unitCost ?? "", m.sourceDocumentType ?? ""])]
@@ -95,6 +98,7 @@ export default function ReportsPage() {
     <section className="report-filter-panel">{tab !== "Balances" && <><label>From<input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)}/></label><label>To<input type="date" value={to} min={from} onChange={e => setTo(e.target.value)}/></label></>}{(tab === "Purchases" || tab === "Balances") && <label>{tab === "Purchases" ? "Supplier" : "Filter supplier"}<input value={party} placeholder="Any supplier" onChange={e => setParty(e.target.value)}/></label>}{tab === "Sales" && <><label>Customer<select value={customerId} onChange={e => { setCustomerId(e.target.value); setParty(""); }}><option value="">All customers</option>{customers.map(c => <option key={c.customerId} value={c.customerId}>{c.customerName}</option>)}</select></label><label>Invoice number<input value={party} placeholder="All invoices" onChange={e => { setParty(e.target.value); setCustomerId(""); }}/></label></>}<button type="button" className="primary-link" onClick={() => void refresh()} disabled={loading}><FileBarChart size={16}/>Apply filters</button></section>
 
     {tab === "Sales" && <><div className="metrics"><article className="metric"><span>Sales total · loaded rows</span><strong>{formatMoney(totals.sales)}</strong></article><article className="metric"><span>Transactions · max 100</span><strong>{sales.length}</strong></article><article className="metric"><span>Tax collected · loaded rows</span><strong>{formatMoney(sales.reduce((a, s) => a + s.taxTotal, 0))}</strong></article></div><section className="history-section"><h2>Sales invoices</h2><ReportTable title="Sales invoices" count={sales.length}><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead><tbody>{sales.map(s => <tr key={s.id}><td>{s.invoiceNumber}</td><td>{dateTime(s.completedAtUtc)}</td><td>{s.receipt?.customerName || "Walk-in"}</td><td>{s.status}</td><td>{formatMoney(s.grandTotal)}</td></tr>)}</tbody></table></ReportTable>{sales.length === 0 && <p className="report-empty">No sales found for this period.</p>}</section></>}
+    {tab === "Sales returns" && <><div className="metrics"><article className="metric"><span>Returns and voids · max 1,000</span><strong>{salesCorrections.length}</strong></article><article className="metric"><span>Refund / reversal total</span><strong>{formatMoney(salesCorrections.reduce((sum, item) => sum + item.total, 0))}</strong></article></div><p className="muted report-note">Shows recorded sales returns and voids, linked to the original invoice with returned lines and refund allocations.</p><section className="history-section"><h2>Sales returns and voids</h2><ReportTable title="Sales returns and voids" count={salesCorrections.length}><table><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Type</th><th>Reason</th><th>Returned items</th><th>Total</th><th>Refunds</th></tr></thead><tbody>{salesCorrections.map(c => <tr key={c.id}><td>{dateTime(c.occurredAtUtc)}</td><td>{c.invoiceNumber}</td><td>{c.customerName}</td><td>{c.kind}</td><td>{c.reason}</td><td>{c.lines.map(line => line.productName + " × " + line.quantity + (line.restock ? " (restock)" : "")).join(", ") || "—"}</td><td>{formatMoney(c.total)}</td><td>{c.refunds.map(r => r.method + " " + formatMoney(r.amount)).join(", ") || "—"}</td></tr>)}</tbody></table></ReportTable>{salesCorrections.length === 0 && <p className="report-empty">No sales returns or voids found for this period.</p>}</section></>}
 
     {tab === "Purchases" && <><div className="metrics"><article className="metric"><span>Purchase total · loaded rows</span><strong>{formatMoney(totals.purchases)}</strong></article><article className="metric"><span>Invoices</span><strong>{purchases.length}</strong></article><article className="metric"><span>Supplier due · loaded rows</span><strong>{formatMoney(totals.supplierDue)}</strong></article></div><section className="history-section"><h2>Purchase invoices</h2><ReportTable title="Purchase invoices" count={purchases.length}><table><thead><tr><th>Date</th><th>Supplier</th><th>Invoice</th><th>Tax</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody>{purchases.map(p => <tr key={p.id}><td>{p.invoiceDate}</td><td>{p.supplierName}</td><td>{p.invoiceNumber}</td><td>{formatMoney(p.cgstAmount + p.sgstAmount + p.igstAmount)}</td><td>{formatMoney(p.grandTotal)}</td><td>{formatMoney(p.paidAmount)}</td><td>{formatMoney(Math.max(0, p.grandTotal - p.paidAmount))}</td></tr>)}</tbody></table></ReportTable>{purchases.length === 0 && <p className="report-empty">No purchases found for this period.</p>}</section></>}
 
