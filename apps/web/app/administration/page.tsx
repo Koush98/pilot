@@ -123,6 +123,7 @@ function Editor({ editor, client, roles, permissions, onClose, onSaved }: { edit
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
+  const [userRole, setUserRole] = useState(editor.user?.roleIds[0] ?? "worker");
   useEffect(() => { ref.current?.showModal(); }, []);
   const title = editor.kind === "password" ? `Reset password: ${editor.user!.displayName}` : editor.kind === "role" ? (editor.role ? "Edit role" : "New role") : editor.user ? "Edit user" : "New user";
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -133,7 +134,16 @@ function Editor({ editor, client, roles, permissions, onClose, onSaved }: { edit
     try {
       if (editor.kind === "role") await client.saveRole(editor.role?.id ?? null, { name: form.get("name"), permissions: form.getAll("permissions"), version: editor.role?.version });
       else if (editor.kind === "password") await client.resetPassword(editor.user!.id, { password: form.get("password"), version: editor.user!.version });
-      else await client.saveUser(editor.user?.id ?? null, { displayName: form.get("name"), email: form.get("email"), password: form.get("password"), isActive: form.has("active"), roleIds: form.getAll("roles"), version: editor.user?.version });
+      else {
+        let roleId = userRole;
+        if (["manager", "worker"].includes(userRole)) {
+          const name = userRole === "manager" ? "Manager" : "Worker";
+          const existing = roles.find(role => role.name.toLowerCase() === name.toLowerCase());
+          const role = existing ?? await client.saveRole(null, { name, permissions: (userRole === "manager" ? ["ManageCatalog", "ManageInventory", "CompleteSale", "ApplyDiscount", "ViewReports", "ProcessReturns", "ManageCashDrawer"] : ["CompleteSale"]).filter(permission => permissions.includes(permission)) });
+          roleId = role.id;
+        }
+        await client.saveUser(editor.user?.id ?? null, { displayName: form.get("name"), email: form.get("email"), password: form.get("password"), isActive: editor.user ? form.has("active") : true, roleIds: [...new Set([roleId, ...(editor.user?.roleIds.slice(1) ?? [])])], version: editor.user?.version });
+      }
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); } finally { setBusy(false); }
   }
@@ -142,7 +152,8 @@ function Editor({ editor, client, roles, permissions, onClose, onSaved }: { edit
     {editor.kind !== "password" && <label>Name<input name="name" required maxLength={editor.kind === "role" ? 80 : 160} defaultValue={editor.user?.displayName ?? editor.role?.name} autoComplete="off"/></label>}
     {editor.kind === "user" && <><label>Email<input name="email" type="email" required maxLength={220} readOnly={!!editor.user} defaultValue={editor.user?.email} autoComplete="off"/></label>{editor.user && <label className="check-label"><input name="active" type="checkbox" defaultChecked={editor.user.isActive}/>Active</label>}</>}
     {(editor.kind === "password" || (editor.kind === "user" && !editor.user)) && <label>{editor.kind === "password" ? "New password" : "Initial password"}<input name="password" type="password" minLength={12} maxLength={128} required autoComplete="new-password"/></label>}
-    {editor.kind !== "password" && <fieldset><legend>{editor.kind === "role" ? "Permissions" : "Roles"}</legend><div className="admin-checks">{(editor.kind === "role" ? permissions.map(p => ({ id: p, name: p })) : roles).map(item => <label className="check-label" key={item.id}><input type="checkbox" name={editor.kind === "role" ? "permissions" : "roles"} value={item.id} defaultChecked={editor.kind === "role" ? editor.role?.permissions.includes(item.id) : editor.user?.roleIds.includes(item.id)}/>{item.name}</label>)}</div></fieldset>}
+    {editor.kind === "role" && <fieldset><legend>Permissions</legend><div className="admin-checks">{permissions.map(p => <label className="check-label" key={p}><input type="checkbox" name="permissions" value={p} defaultChecked={editor.role?.permissions.includes(p)}/>{p}</label>)}</div></fieldset>}
+    {editor.kind === "user" && <label>Role<select value={userRole} onChange={event => setUserRole(event.target.value)}><option value="worker">Worker</option><option value="manager">Manager</option>{roles.filter(role => !["manager", "worker"].includes(role.name.toLowerCase()) || editor.user?.roleIds.includes(role.id)).map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</select><small>Worker can make sales. Manager can manage items, stock and reports. Create a custom role in the Roles tab.</small></label>}
     {error && <p className="sync-error" role="alert">{error}</p>}<button className="primary-link" disabled={busy}><Save size={16}/>{busy ? "Saving..." : editor.kind === "password" ? "Reset password" : "Save"}</button>
   </form></dialog>;
 }

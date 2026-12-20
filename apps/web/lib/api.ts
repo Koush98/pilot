@@ -58,10 +58,11 @@ export type DrawerSession = { id: string; terminalId: string; openedAtUtc: strin
 export type TerminalContextResponse = { tenantId: string; organizationId: string; businessId: string; locationId: string; locationName: string; terminalId: string; terminalName: string; warehouseId: string };
 export type CategoryResponse = { id: string; name: string; parentCategoryId: string | null };
 export type TaxCategoryResponse = { id: string; name: string; countryCode: string; rate: number; taxBehavior: "Inclusive" | "Exclusive" };
-export type CustomerResponse = { id: string; displayName: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean };
+export type CustomerResponse = { id: string; displayName: string; businessName: string; address: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean };
+export type SupplierResponse = { id: string; name: string; companyName: string; phone: string | null; address: string; openingBalance: number; outstanding: number };
 export type StockBalanceResponse = { warehouseId: string; productId: string; productName: string; sku: string; quantityOnHand: number };
-export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean };
-export type PurchaseCommand = { clientGeneratedId: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; supplierGstin?: string; taxableAmount?: number; cgstAmount?: number; sgstAmount?: number; igstAmount?: number; paidAmount?: number; inputTaxCreditEligible?: boolean; paidMethod?: string; lines: { productId: string; quantity: number; unitCost: number }[] };
+export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean; invoiceAttachmentName: string | null };
+export type PurchaseCommand = { clientGeneratedId: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; supplierGstin?: string; taxableAmount?: number; cgstAmount?: number; sgstAmount?: number; igstAmount?: number; paidAmount?: number; inputTaxCreditEligible?: boolean; paidMethod?: string; invoiceAttachmentName?: string | null; invoiceAttachmentBase64?: string | null; lines: { productId: string; quantity: number; unitCost: number }[] };
 export type CustomerBalance = { customerId: string; customerName: string; phone: string | null; creditLimit: number; outstanding: number; availableCredit: number };
 export type SupplierPaymentSummary = { id: string; supplierName: string; invoiceNumber: string; amount: number; method: string; reference: string | null; paidAtUtc: string };
 export type GstPreparation = { from: string; to: string; salesTaxable: number; salesCgst: number; salesSgst: number; salesIgst: number; purchaseTaxable: number; purchaseCgst: number; purchaseSgst: number; purchaseIgst: number; eligibleInputTax: number; salesByRate: { rate: number; taxableAmount: number; cgst: number; sgst: number; igst: number }[]; purchasesByRate: { rate: number; taxableAmount: number; cgst: number; sgst: number; igst: number }[]; notice: string };
@@ -213,6 +214,8 @@ export function createClient(token: string) {
     createCategory: (body: { name: string; parentCategoryId?: string | null }) => request<CategoryResponse>("/api/v1/categories", { method: "POST", body: JSON.stringify(body) }, token),
     taxCategories: () => request<TaxCategoryResponse[]>("/api/v1/tax-categories", {}, token),
     customers: (q = "") => request<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, {}, token),
+    suppliers: () => request<SupplierResponse[]>("/api/v1/suppliers", {}, token),
+    createSupplier: (body: unknown) => request<SupplierResponse>("/api/v1/suppliers", { method: "POST", body: JSON.stringify(body) }, token),
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
     purchases: (from?: string, to?: string, supplier?: string) => { const params = new URLSearchParams(); if (from) params.set("from", from); if (to) params.set("to", to); if (supplier) params.set("supplier", supplier); return request<PurchaseSummary[]>(`/api/v1/purchases${params.size ? `?${params}` : ""}`, {}, token); },
     customerBalances: () => request<CustomerBalance[]>("/api/v1/accounts/customers", {}, token),
@@ -222,6 +225,7 @@ export function createClient(token: string) {
     gstPreparation: (from: string, to: string) => request<GstPreparation>(`/api/v1/reports/gst?${new URLSearchParams({ from, to })}`, {}, token),
     gstCsv: async (from: string, to: string) => { const response = await fetch(`${baseUrl}/api/v1/reports/gst.csv?${new URLSearchParams({ from, to })}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }); if (!response.ok) throw new Error("GST export could not be downloaded."); return response.blob(); },
     receivePurchase: (body: PurchaseCommand) => request<{ id: string; idempotentReplay: boolean }>("/api/v1/purchases", { method: "POST", body: JSON.stringify(body) }, token),
+    purchaseInvoice: async (id: string) => { const response = await fetch(`${baseUrl}/api/v1/purchases/${id}/invoice`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }); if (!response.ok) throw new Error("Purchase PDF could not be downloaded."); return response.blob(); },
     report: () => request<TodayReportResponse>("/api/v1/reports/today", {}, token),
     createProduct: (body: unknown) => request<ProductResponse>("/api/v1/products", { method: "POST", body: JSON.stringify(body) }, token),
     createProducts: (body: unknown) => request<ProductResponse[]>("/api/v1/products/bulk", { method: "POST", body: JSON.stringify(body) }, token),

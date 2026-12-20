@@ -36,6 +36,8 @@ public sealed class CustomerService
             Id = Guid.NewGuid(),
             TenantId = _tenant.TenantId,
             DisplayName = request.DisplayName.Trim(),
+            BusinessName = request.BusinessName?.Trim() ?? "",
+            Address = request.Address?.Trim() ?? "",
             Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
             Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
             Gstin = string.IsNullOrWhiteSpace(request.Gstin) ? null : request.Gstin.Trim().ToUpperInvariant(),
@@ -45,19 +47,31 @@ public sealed class CustomerService
         };
 
         _db.Customers.Add(customer);
+        if (request.OpeningBalance > 0)
+        {
+            _db.CustomerAccountEntries.Add(new CustomerAccountEntry
+            {
+                Id = Guid.NewGuid(), TenantId = _tenant.TenantId, ClientGeneratedId = Guid.NewGuid(), CustomerId = customer.Id,
+                Kind = "OpeningBalance", Amount = request.OpeningBalanceDirection == "Credit" ? -request.OpeningBalance : request.OpeningBalance,
+                Reference = "Opening balance", OccurredAtUtc = DateTimeOffset.UtcNow, CreatedByUserId = _tenant.UserId
+            });
+        }
         _db.AuditLogs.Add(Audit("CustomerCreated", "Customer", customer.Id, customer));
         _db.OutboxEvents.Add(Outbox("CustomerCreated", customer));
         await _db.SaveChangesAsync(cancellationToken);
         return ToResponse(customer);
     }
 
-    private static CustomerResponse ToResponse(Customer c) => new(c.Id, c.DisplayName, c.Phone, c.Email, c.Gstin, c.StateCode, c.CreditLimit, c.IsWalkIn);
+    private static CustomerResponse ToResponse(Customer c) => new(c.Id, c.DisplayName, c.Phone, c.Email, c.Gstin, c.StateCode, c.CreditLimit, c.IsWalkIn, c.BusinessName, c.Address);
 
     private static void Validate(CreateCustomerRequest request)
     {
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(request.DisplayName)) errors["displayName"] = ["Display name is required."];
         if (request.CreditLimit < 0) errors["creditLimit"] = ["Credit limit cannot be negative."];
+        if (request.OpeningBalance < 0 || request.OpeningBalance != decimal.Round(request.OpeningBalance, 2)) errors["openingBalance"] = ["Opening balance must be a non-negative amount with at most two decimal places."];
+        if (request.OpeningBalanceDirection is not ("Debit" or "Credit")) errors["openingBalanceDirection"] = ["Choose debit or credit."];
+        if ((request.BusinessName?.Length ?? 0) > 180 || (request.Address?.Length ?? 0) > 500 || (request.Phone?.Length ?? 0) > 32) errors["contact"] = ["Business name, address, or phone is too long."];
         if (!string.IsNullOrWhiteSpace(request.Email) && !request.Email.Contains('@')) errors["email"] = ["Email is invalid."];
         if (errors.Count > 0) throw new AppValidationException(errors);
     }

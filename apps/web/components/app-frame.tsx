@@ -3,23 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Boxes, CircleDollarSign, Ellipsis, FileBarChart, LogOut, Package, ReceiptText, Settings2, Users, Wine, Banknote } from "lucide-react";
+import { BarChart3, Boxes, CircleDollarSign, Ellipsis, FileBarChart, LogOut, Package, ReceiptText, Settings2, Users, Wine, Banknote, ContactRound } from "lucide-react";
 import { logout } from "../lib/api";
 
 const sections = [
   { label: "Dashboard", href: "/", icon: BarChart3, active: (path: string) => path === "/" },
+  { label: "Items", href: "/items", icon: Package, active: (path: string) => path === "/items" },
   { label: "Billing", href: "/pos", icon: ReceiptText, active: (path: string) => path === "/pos" },
   { label: "Reports", href: "/reports", icon: FileBarChart, active: (path: string) => path === "/reports" },
-  { label: "Items", href: "/items", icon: Package, active: (path: string) => path === "/items" },
-  { label: "Stock & purchases", href: "/#inventory", icon: Boxes, active: (path: string, hash: string) => path === "/" && hash === "#inventory" },
+  { label: "Stock & purchases", href: "/stock", icon: Boxes, active: (path: string) => path === "/stock" },
+  { label: "Customers & sellers", href: "/parties", icon: ContactRound, active: (path: string) => path === "/parties" },
   { label: "Accounts & GST", href: "/accounts", icon: CircleDollarSign, active: (path: string) => path === "/accounts" },
   { label: "Payments", href: "/#payments", icon: CircleDollarSign, active: (path: string, hash: string) => path === "/" && hash === "#payments" },
   { label: "Settings", href: "/administration", icon: Settings2, active: (path: string) => path === "/administration" }
 ];
 
-const mobilePrimary = sections.filter(section => ["Dashboard", "Billing", "Items", "Accounts & GST"].includes(section.label));
+const mobilePrimary = sections.filter(section => ["Dashboard", "Items", "Billing", "Reports"].includes(section.label));
 const mobileMore = [
-  ...sections.filter(section => ["Reports", "Stock & purchases", "Payments", "Settings"].includes(section.label)),
+  ...sections.filter(section => ["Stock & purchases", "Customers & sellers", "Accounts & GST", "Payments", "Settings"].includes(section.label)),
   { label: "Cash drawer", href: "/cash-drawer", icon: Banknote, active: (path: string) => path === "/cash-drawer" },
   { label: "People", href: "/people", icon: Users, active: (path: string) => path === "/people" },
   { label: "Liquor operations", href: "/liquor", icon: Wine, active: (path: string) => path === "/liquor" }

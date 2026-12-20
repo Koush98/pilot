@@ -17,5 +17,7 @@ public sealed class PurchaseReceipt : TenantEntity
     public decimal PaidAmount { get; set; }
     public string? SupplierGstin { get; set; }
     public bool InputTaxCreditEligible { get; set; }
+    public string? InvoiceAttachmentName { get; set; }
+    public byte[]? InvoiceAttachment { get; set; }
     public Guid CreatedByUserId { get; set; }
 }

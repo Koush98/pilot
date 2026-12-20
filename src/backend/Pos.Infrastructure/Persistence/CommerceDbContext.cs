@@ -21,6 +21,7 @@ public sealed class CommerceDbContext : DbContext
     public DbSet<TaxCategory> TaxCategories => Set<TaxCategory>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<SaleLine> SaleLines => Set<SaleLine>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -55,7 +56,7 @@ public sealed class CommerceDbContext : DbContext
             e.Property(x => x.RequestHash).HasMaxLength(64).IsRequired();
             e.Property(x => x.SupplierName).HasMaxLength(160).IsRequired();
             e.Property(x => x.InvoiceNumber).HasMaxLength(100).IsRequired();
-            e.Property(x => x.TaxableAmount).HasPrecision(18, 2); e.Property(x => x.CgstAmount).HasPrecision(18, 2); e.Property(x => x.SgstAmount).HasPrecision(18, 2); e.Property(x => x.IgstAmount).HasPrecision(18, 2); e.Property(x => x.GrandTotal).HasPrecision(18, 2); e.Property(x => x.PaidAmount).HasPrecision(18, 2); e.Property(x => x.SupplierGstin).HasMaxLength(15);
+            e.Property(x => x.TaxableAmount).HasPrecision(18, 2); e.Property(x => x.CgstAmount).HasPrecision(18, 2); e.Property(x => x.SgstAmount).HasPrecision(18, 2); e.Property(x => x.IgstAmount).HasPrecision(18, 2); e.Property(x => x.GrandTotal).HasPrecision(18, 2); e.Property(x => x.PaidAmount).HasPrecision(18, 2); e.Property(x => x.SupplierGstin).HasMaxLength(15); e.Property(x => x.InvoiceAttachmentName).HasMaxLength(255); e.Property(x => x.InvoiceAttachment).HasColumnType("bytea");
             e.HasOne<Location>().WithMany().HasForeignKey(x => new { x.TenantId, x.LocationId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
@@ -334,12 +335,25 @@ public sealed class CommerceDbContext : DbContext
         modelBuilder.Entity<Customer>(entity =>
         {
             entity.Property(x => x.DisplayName).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.BusinessName).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.Address).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Phone).HasMaxLength(32);
             entity.Property(x => x.Email).HasMaxLength(240);
             entity.Property(x => x.Gstin).HasMaxLength(15);
             entity.Property(x => x.StateCode).HasMaxLength(8);
             entity.Property(x => x.CreditLimit).HasPrecision(18, 2);
             entity.HasIndex(x => new { x.TenantId, x.Phone });
+        });
+
+        ConfigureTenantEntity<Supplier>(modelBuilder, "suppliers");
+        modelBuilder.Entity<Supplier>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.CompanyName).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.Address).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Phone).HasMaxLength(32);
+            entity.Property(x => x.OpeningBalance).HasPrecision(18, 2);
+            entity.HasIndex(x => new { x.TenantId, x.Name });
         });
 
         modelBuilder.Entity<Sale>(entity =>

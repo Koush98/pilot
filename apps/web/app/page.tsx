@@ -1,13 +1,11 @@
 "use client";
 
-import { Banknote, LogOut, RefreshCw, Shield, ShoppingCart, Users, Wine } from "lucide-react";
+import { Banknote, LogOut, RefreshCw, Shield, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BootstrapResponse, TodayReportResponse, createClient, login, logout } from "../lib/api";
-import { SaleHistory } from "../components/sale-history";
 import { RetailOverview } from "../components/retail-overview";
-import { InventoryManager } from "../components/inventory-manager";
-import { CustomerSelector } from "../components/customer-selector";
+import { PurchaseSummary } from "../lib/api";
 
 type Client = ReturnType<typeof createClient>;
 
@@ -15,16 +13,22 @@ export default function Dashboard() {
   const [client, setClient] = useState<Client | null>(null);
   const [context, setContext] = useState<BootstrapResponse | null>(null);
   const [report, setReport] = useState<TodayReportResponse | null>(null);
-  const [customer, setCustomer] = useState("");
+  const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
+  const [customerDue, setCustomerDue] = useState(0);
+  const [supplierDue, setSupplierDue] = useState(0);
   const [error, setError] = useState("");
 
   async function refresh(api = client) {
     if (!api) return;
     try {
-      const [boot, today] = await Promise.all([api.bootstrap(), api.report()]);
-      setContext(boot); setReport(today); setError("");
+      const today = new Date().toLocaleDateString("en-CA");
+      const [boot, summary, purchaseRows, customers, allPurchases] = await Promise.all([api.bootstrap(), api.report(), api.purchases(today, today), api.customerBalances(), api.purchases()]);
+      setContext(boot); setReport(summary); setPurchases(purchaseRows);
+      setCustomerDue(customers.reduce((sum, customer) => sum + customer.outstanding, 0));
+      setSupplierDue(allPurchases.reduce((sum, purchase) => sum + Math.max(0, purchase.grandTotal - purchase.paidAmount), 0)); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to refresh"); }
   }
+  const purchaseTotal = purchases.reduce((sum, purchase) => sum + purchase.grandTotal, 0);
   useEffect(() => {
     let cancelled = false;
     login().then(auth => {
@@ -37,11 +41,7 @@ export default function Dashboard() {
   return <main className="shell">
     <section className="workspace"><header className="topbar"><div><p className="eyebrow">{context?.tenantName ?? "Pilot POS"}</p><h1>Shop Desk</h1>{error && <p role="alert" className="sync-error">{error}</p>}</div>
       <div className="toolbar"><Link className="icon-button" href="/cash-drawer" title="Cash drawer" aria-label="Cash drawer"><Banknote size={18}/></Link><Link className="icon-button" href="/administration" title="Administration" aria-label="Administration"><Shield size={18}/></Link><button className="icon-button" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={() => refresh()}><RefreshCw size={18}/></button><Link className="primary-link" href="/pos"><ShoppingCart size={18}/>Open POS</Link><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></div></header>
-      <div className="toolbar"><Link className="secondary-link" href="/liquor"><Wine size={18}/>Liquor operations</Link><Link className="secondary-link" href="/people"><Users size={18}/>People</Link></div>
-      <RetailOverview report={report}/>
-      <SaleHistory client={client}/>
-      <InventoryManager client={client} context={context}/>
-      <section id="customers" className="history-section"><h2>Customers</h2><CustomerSelector client={client} value={customer} onChange={setCustomer} disabled={!client}/></section>
+      <RetailOverview report={report} sales={report?.revenue ?? 0} purchases={purchaseTotal} customerDue={customerDue} supplierDue={supplierDue}/>
     </section>
   </main>;
 }

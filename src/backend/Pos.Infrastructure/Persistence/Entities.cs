@@ -129,12 +129,24 @@ public sealed class Product : TenantEntity
 public sealed class Customer : TenantEntity
 {
     public string DisplayName { get; set; } = "";
+    public string BusinessName { get; set; } = "";
+    public string Address { get; set; } = "";
     public string? Phone { get; set; }
     public string? Email { get; set; }
     public string? Gstin { get; set; }
     public string? StateCode { get; set; }
     public decimal CreditLimit { get; set; }
     public bool IsWalkIn { get; set; }
+}
+
+public sealed class Supplier : TenantEntity
+{
+    public string Name { get; set; } = "";
+    public string CompanyName { get; set; } = "";
+    public string Address { get; set; } = "";
+    public string? Phone { get; set; }
+    // Positive means payable to the supplier; negative means supplier owes the shop.
+    public decimal OpeningBalance { get; set; }
 }
 
 public sealed class Sale : TenantEntity

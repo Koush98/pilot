@@ -31,7 +31,7 @@ test("administration persists users and roles, reviews audit and immediately rev
   await dialog.getByLabel("Name", { exact: true }).fill(userName);
   await dialog.getByLabel("Email", { exact: true }).fill(email);
   await dialog.getByLabel("Initial password", { exact: true }).fill(password);
-  await dialog.getByRole("checkbox", { name: roleName, exact: true }).check();
+  await dialog.getByLabel("Role", { exact: true }).selectOption({ label: roleName });
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByLabel("Search users").fill(email);

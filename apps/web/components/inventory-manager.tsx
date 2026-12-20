@@ -1,43 +1,81 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
-import { BootstrapResponse, ProductResponse, StockBalanceResponse, createClient } from "../lib/api";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { Boxes, FileUp, PackagePlus, ShoppingBasket, X } from "lucide-react";
+import { BootstrapResponse, ProductResponse, createClient } from "../lib/api";
 import { PurchaseManager } from "./purchase-manager";
 
+type OpeningRow = { productId: string; quantity: number; unitCost: number };
+function csvCells(line: string) {
+  const values: string[] = []; let value = ""; let quoted = false;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
+    if (char === '"' && line[index + 1] === '"' && quoted) { value += '"'; index++; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === "," && !quoted) { values.push(value.trim()); value = ""; }
+    else value += char;
+  }
+  values.push(value.trim()); return values;
+}
+
 export function InventoryManager({ client, context }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null }) {
-  const [balances, setBalances] = useState<StockBalanceResponse[]>([]);
   const [products, setProducts] = useState<ProductResponse[]>([]);
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    if (!client) return;
-    let cancelled = false;
-    const timer = setTimeout(() => Promise.all([client.balances(), client.products(query)]).then(([stock, catalog]) => { if (!cancelled) { setBalances(stock); setProducts(catalog); } }).catch(e => { if (!cancelled) setError(e.message); }), 200);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [client, query, revision]);
-  async function adjust(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!client || !context) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const body = { locationId: context.locationId, warehouseId: context.warehouseId, productId: String(data.get("productId")), quantity: Number(data.get("quantity")), unitCost: Number(data.get("unitCost") || 0), type: String(data.get("type")), reason: String(data.get("reason")) };
-    setBusy(true); setError("");
-    try { if (body.type === "OpeningStock") await client.openingStock(body); else await client.adjustStock(body); form.reset(); setRevision(r => r + 1); }
-    catch (e) { setError(e instanceof Error ? e.message : "Stock adjustment failed"); }
+  const [active, setActive] = useState<"opening" | "purchase" | null>(null);
+  const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
+  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } if (!cancelled) setProducts(all); } void load().catch(e => { if (!cancelled) setError(e.message); }); return () => { cancelled = true; }; }, [client]);
+  async function chooseCsv(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]; setRows([]); setFileName(""); setMessage("");
+    if (!file || !client) return;
+    if (file.size > 1024 * 1024) { setError("Opening stock CSV must be 1 MB or smaller."); return; }
+    try {
+      const lines = (await file.text()).split(/\r?\n/).filter(line => line.trim());
+      const header = csvCells(lines.shift() ?? "").map(value => value.toLowerCase().replaceAll(" ", "_"));
+      const skuIndex = header.indexOf("sku"); const nameIndex = header.indexOf("name"); const quantityIndex = header.indexOf("quantity"); const costIndex = header.indexOf("unit_cost");
+      if (quantityIndex < 0 || (skuIndex < 0 && nameIndex < 0) || lines.length > 500) throw new Error("CSV must include sku or name and quantity; it can contain up to 500 rows.");
+      if (!lines.length) throw new Error("The CSV has no stock rows.");
+      const parsed: OpeningRow[] = lines.map((line, index) => {
+        const cells = csvCells(line); const term = cells[skuIndex >= 0 ? skuIndex : nameIndex]?.toLowerCase();
+        const matches = products.filter(item => skuIndex >= 0 ? item.sku.toLowerCase() === term : item.name.toLowerCase() === term);
+        if (matches.length > 1) throw new Error(`Row ${index + 2}: item name matches multiple products. Use the SKU instead.`);
+        const product = matches[0];
+        const quantity = Number(cells[quantityIndex]); const unitCost = costIndex >= 0 ? Number(cells[costIndex] || 0) : 0;
+        if (!product || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) throw new Error(`Could not match a product or valid quantity on CSV row ${index + 2}.`);
+        return { productId: product.id, quantity, unitCost };
+      });
+      if (new Set(parsed.map(row => row.productId)).size !== parsed.length) throw new Error("Each item must appear only once in the opening stock CSV.");
+      setRows(parsed); setFileName(file.name); setError(""); setMessage(`${parsed.length} stock rows ready.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not read opening stock CSV."); }
+  }
+  async function saveOpening(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!client || !context) return;
+    const form = event.currentTarget; const data = new FormData(form);
+    const oneRow = rows.length ? rows : [{ productId: String(data.get("productId")), quantity: Number(data.get("quantity")), unitCost: Number(data.get("unitCost") || 0) }];
+    setBusy(true); setError(""); setMessage("");
+    let completed = 0;
+    try {
+      for (const row of oneRow) { await client.openingStock({ locationId: context.locationId, warehouseId: context.warehouseId, ...row }); completed++; }
+      setMessage(`${oneRow.length} opening stock ${oneRow.length === 1 ? "entry" : "entries"} saved.`); setRows([]); setFileName(""); form.reset();
+    } catch (e) { setRows([]); setFileName(""); setError(`${completed} entries were saved. ${e instanceof Error ? e.message : "Could not save opening stock."} Check stock balances before trying again; the last entry may have been saved.`); }
     finally { setBusy(false); }
   }
-  return <section id="inventory" className="history-section"><div className="panel-title"><h2>Inventory</h2><button className="icon-button" title="Refresh inventory" aria-label="Refresh inventory" onClick={() => setRevision(r => r + 1)}><RefreshCw size={18}/></button></div>
-    {error && <p role="alert" className="sync-error">{error}</p>}
-    <div className="table-scroll"><table><thead><tr><th>Product</th><th>SKU</th><th>Warehouse</th><th>On hand</th><th>State</th></tr></thead><tbody>{balances.filter(b => !query || (b.productName + b.sku).toLowerCase().includes(query.toLowerCase())).map(b => <tr key={b.warehouseId + b.productId}><td>{b.productName}</td><td>{b.sku}</td><td>{b.warehouseId === context?.warehouseId ? "Selected warehouse" : b.warehouseId}</td><td>{b.quantityOnHand}</td><td>{b.quantityOnHand <= 10 ? "Low stock" : "In stock"}</td></tr>)}</tbody></table></div>
-    <form className="stock-form" onSubmit={adjust}><h3>Stock Movement</h3><input aria-label="Search stock products" placeholder="Search products" value={query} onChange={e => setQuery(e.target.value)}/>
-      <label>Product<select name="productId" required>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <label>Movement<select name="type"><option value="AdjustmentIncrease">Increase</option><option value="AdjustmentDecrease">Decrease</option><option value="Damage">Damage</option><option value="OpeningStock">Opening stock</option></select></label>
-      <label>Quantity<input name="quantity" required type="number" min="0.001" step="0.001"/></label><label>Unit cost<input name="unitCost" type="number" min="0" step="0.01" defaultValue="0"/></label><label>Reason<input name="reason" maxLength={80} required/></label>
-      <button className="primary-link" disabled={busy || !client || !products.length}><Plus size={18}/>{busy ? "Posting..." : "Post movement"}</button>
-    </form>
-    <PurchaseManager client={client} context={context} products={products} onReceived={() => setRevision(r => r + 1)}/>
+  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
+  return <section id="inventory" className="history-section stock-workspace">
+    <div className="panel-title"><div><h2>Stock &amp; purchases</h2><p>Record starting quantities or receive a supplier invoice.</p></div></div>
+    <div className="stock-action-grid">
+      <button type="button" className="stock-action-card" onClick={() => { setActive("opening"); setError(""); setMessage(""); }}><span className="stock-action-icon"><PackagePlus size={21}/></span><strong>Opening stock</strong><small>Enter starting quantities or upload a CSV</small><span className="stock-action-cta">Add opening stock</span></button>
+      <button type="button" className="stock-action-card" onClick={() => { setActive("purchase"); setError(""); setMessage(""); }}><span className="stock-action-icon"><ShoppingBasket size={21}/></span><strong>Purchase</strong><small>Receive items and record supplier invoice details</small><span className="stock-action-cta">Record purchase</span></button>
+    </div>
+    {active === "opening" && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><section role="dialog" aria-modal="true" aria-label="Opening stock" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Opening stock</h2><p>Set the quantity currently on hand.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
+      <form className="form-panel" onSubmit={saveOpening}>
+        <label>Item<select name="productId" required disabled={Boolean(rows.length)}>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></label>
+        <label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required disabled={Boolean(rows.length)}/></label>
+        <label>Buying cost per unit<input name="unitCost" type="number" min="0" step="0.01" defaultValue="0" disabled={Boolean(rows.length)}/></label>
+        <div className="stock-csv-box"><div><strong><FileUp size={16}/> Upload opening stock CSV</strong><small>Columns: sku, quantity, unit_cost. Use one row per item.</small><a download="pilot-opening-stock-template.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('sku,quantity,unit_cost\nP-EXAMPLE,25,45.00\n')}>Download CSV template</a></div><input aria-label="Opening stock CSV file" type="file" accept=".csv,text/csv" onChange={event => void chooseCsv(event)}/>{fileName && <small>Selected: {fileName}</small>}</div>
+        {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
+        <div className="item-form-actions"><button className="primary-link" disabled={busy || !client || !products.length}>{busy ? "Saving…" : rows.length ? `Save ${rows.length} rows` : "Save opening stock"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
+      </form></section></div>}
+    <PurchaseManager client={client} context={context} products={products} open={active === "purchase"} onClose={close} onReceived={() => setMessage("Purchase saved and stock updated.")}/>
+    {!products.length && <p className="report-empty">Add items first, then record opening stock or purchases.</p>}
   </section>;
 }
