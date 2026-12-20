@@ -69,6 +69,9 @@ export type PurchaseReturnResponse = { id: string; purchaseReceiptId: string; ta
 export type PurchaseCommand = { clientGeneratedId: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; supplierGstin?: string; taxableAmount?: number; cgstAmount?: number; sgstAmount?: number; igstAmount?: number; paidAmount?: number; inputTaxCreditEligible?: boolean; paidMethod?: string; invoiceAttachmentName?: string | null; invoiceAttachmentBase64?: string | null; lines: { productId: string; quantity: number; unitCost: number }[] };
 export type CustomerBalance = { customerId: string; customerName: string; phone: string | null; creditLimit: number; outstanding: number; availableCredit: number };
 export type SupplierPaymentSummary = { id: string; supplierName: string; invoiceNumber: string; amount: number; method: string; reference: string | null; paidAtUtc: string };
+export type SupplierStatementEntry = { date: string; type: string; reference: string; description: string; increase: number; decrease: number; balance: number };
+export type SupplierStatement = { supplierId: string; supplierName: string; from: string; to: string; openingBalance: number; closingBalance: number; entries: SupplierStatementEntry[] };
+export type PurchaseReturnReportEntry = { id: string; purchaseReceiptId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; returnedAtUtc: string; reason: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number; lines: { productId: string; quantity: number }[] };
 export type GstPreparation = { from: string; to: string; salesTaxable: number; salesCgst: number; salesSgst: number; salesIgst: number; purchaseTaxable: number; purchaseCgst: number; purchaseSgst: number; purchaseIgst: number; eligibleInputTax: number; salesByRate: { rate: number; taxableAmount: number; cgst: number; sgst: number; igst: number }[]; purchasesByRate: { rate: number; taxableAmount: number; cgst: number; sgst: number; igst: number }[]; notice: string };
 export type PaymentResponse = { id: string; method: string; amount: number; amountDue: number; amountTendered: number; changeDue: number; currency: string; status: string; reference: string | null };
 export type ReceiptHeader = { businessName: string; legalName: string; locationName: string; address: string | null; gstin: string | null; terminalName: string; cashierName: string; customerName: string };
@@ -227,6 +230,8 @@ export function createClient(token: string) {
     taxCategories: () => request<TaxCategoryResponse[]>("/api/v1/tax-categories", {}, token),
     customers: (q = "") => request<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, {}, token),
     suppliers: () => request<SupplierResponse[]>("/api/v1/suppliers", {}, token),
+    supplierStatement: (id: string, from: string, to: string) => request<SupplierStatement>(`/api/v1/suppliers/${id}/statement?${new URLSearchParams({ from, to })}`, {}, token),
+    purchaseReturns: (from: string, to: string) => request<PurchaseReturnReportEntry[]>(`/api/v1/reports/purchase-returns?${new URLSearchParams({ from, to })}`, {}, token),
     createSupplier: (body: unknown) => request<SupplierResponse>("/api/v1/suppliers", { method: "POST", body: JSON.stringify(body) }, token),
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
     purchase: (id: string) => request<PurchaseDetail>(`/api/v1/purchases/${id}`, {}, token),
