@@ -2039,3 +2039,32 @@ td strong { color: var(--text); }
   .supplier-balance-heading h3 { font-size: 14px; }
   .supplier-search { max-width: none; }
 }
+
+
+/* Purchase entry: make invoice lines and payable totals easy to review. */
+.purchase-lines-review, .purchase-total-review {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfdfc;
+}
+.purchase-lines-heading, .purchase-total-review > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.purchase-lines-heading { color: var(--text); font-size: 12px; }
+.purchase-lines-review ul { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.purchase-lines-review li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 12px; padding-top: 8px; border-top: 1px solid #e9efec; color: var(--text); font-size: 12px; }
+.purchase-lines-review li span { display: grid; gap: 3px; min-width: 0; }
+.purchase-lines-review li small, .purchase-total-review span { color: var(--muted); font-size: 11px; }
+.purchase-lines-review li > strong, .purchase-total-review strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.purchase-total-review { display: grid; gap: 9px; }
+.purchase-total-review > div:last-child { padding-top: 9px; border-top: 1px solid #e5ece8; }
+.purchase-total-review > div:last-child strong { color: var(--accent-strong); font-size: 16px; }
+@media (max-width: 520px) {
+  .purchase-lines-review li { grid-template-columns: minmax(0,1fr) auto; gap: 7px; }
+  .purchase-lines-review li button { grid-column: 1 / -1; justify-self: start; }
+}
