@@ -62,7 +62,7 @@ public sealed class PurchaseReceiptTests
         var excessiveReturn = returnRequest with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 4)] };
         var excessiveReturnResponse = await client.PostAsJsonAsync("/api/v1/purchases/returns", excessiveReturn);
         Assert.Equal(HttpStatusCode.Conflict, excessiveReturnResponse.StatusCode);
-        var statementUrl = "/api/v1/suppliers/" + supplierId + "/statement?from=2026-01-01&to=2026-12-31";
+        var statementUrl = "/api/v1/supplier-statement?supplierName=Supplier&from=2026-01-01&to=2026-12-31";
         var statement = await client.GetFromJsonAsync<JsonElement>(statementUrl);
         Assert.Equal(120m, statement.GetProperty("closingBalance").GetDecimal());
         var statementEntries = statement.GetProperty("entries").EnumerateArray().ToArray();
