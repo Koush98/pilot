@@ -31,8 +31,10 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.getByLabel("Customer (optional)", { exact: true }).selectOption({ label: "Walk-in customer" });
   await page.getByRole("spinbutton", { name: "Tendered 1", exact: true }).fill("200");
   await page.getByRole("button", { name: "Save bill", exact: true }).click();
-  const receipt = page.getByRole("region", { name: "Receipt", exact: true });
+  const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
   await expect(receipt).toBeVisible();
+  await expect(receipt.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+  await expect(receipt.getByRole("button", { name: "Print", exact: true })).toBeVisible();
   const invoice = (await receipt.innerText()).match(/KAL-01-\d{6}-\d+/)?.[0];
   expect(invoice).toBeTruthy();
   await page.screenshot({ path: "test-results/checkout-desktop.png", fullPage: true });

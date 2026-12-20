@@ -33,6 +33,7 @@ export default function PosPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const scanner = useRef<HTMLInputElement>(null);
+  const receiptPreview = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const commandId = useRef("");
   const savedHeld = useRef(false);
@@ -69,6 +70,11 @@ export default function PosPage() {
     const timer = setTimeout(() => client.products(query.trim()).then(items => { if (!cancelled) { setProducts(items); setMatchedQuery(query.trim()); setHighlightedIndex(0); } }).catch(e => { if (!cancelled) setError(e.message); }), 120);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [client, query]);
+
+  useEffect(() => {
+    if (!receipt) return;
+    requestAnimationFrame(() => receiptPreview.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [receipt]);
 
   function add(product: ProductResponse) {
     if (busy || recovering) return;
@@ -171,7 +177,7 @@ export default function PosPage() {
           <div className="bill-total"><small>BILL TOTAL</small><strong>{formatMoney(total)}</strong><span>GST: {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span>{!activeHeld && <details className="bill-tax-details"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)}</span><span>Discount {formatMoney(totals.discountTotal)}</span><span>Taxable value {formatMoney(totals.taxableAmount)}</span><span>GST included/added {formatMoney(totals.taxTotal)}</span></details>}</div>
           <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering}/><div className="bill-actions"><button className="secondary-link" disabled={busy || recovering || cart.length === 0} onClick={() => submit(true)}><PauseCircle size={17}/>Hold</button><button className="secondary-link" disabled={busy || recovering} onClick={clear}>Clear</button><button className="complete-sale" disabled={busy || !client || cart.length === 0} onClick={() => submit(false)}><ReceiptText size={18}/>{busy ? "Saving bill…" : "Save bill"}</button></div></div>
         </div>
-        {receipt && <ReceiptView sale={receipt}/>}
+        {receipt && <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div>}
       </section>
     </section>
     <aside className="bill-history">

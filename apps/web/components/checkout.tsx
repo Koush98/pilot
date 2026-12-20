@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Printer, Trash2 } from "lucide-react";
+import { Plus, Printer, Share2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ProductResponse, SaleResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
@@ -48,8 +48,25 @@ export function PaymentPanel({ payments, total, disabled, onChange }: { payments
 
 export function ReceiptView({ sale }: { sale: SaleResponse }) {
   const [paper, setPaper] = useState("80");
+  const [shareStatus, setShareStatus] = useState("");
   const taxBreakdown = sale.lines.reduce((sum, line) => ({ taxable: sum.taxable + line.taxableAmount, cgst: sum.cgst + line.cgstAmount, sgst: sum.sgst + line.sgstAmount, igst: sum.igst + line.igstAmount }), { taxable: 0, cgst: 0, sgst: 0, igst: 0 });
-  return <section className={`receipt paper-${paper}`} aria-label="Receipt"><style media="print">{`@page { size: ${paper}mm 297mm; margin: 0; }`}</style><div className="panel-title"><strong>Pilot POS</strong><select aria-label="Receipt paper width" value={paper} onChange={e => setPaper(e.target.value)}><option value="58">58mm</option><option value="80">80mm</option></select><button className="icon-button" title="Print receipt" aria-label="Print receipt" onClick={() => printReceipt("sale")}><Printer size={16}/></button></div>
+  async function share() {
+    const text = [
+      `Pilot receipt ${sale.invoiceNumber}`,
+      sale.receipt?.customerName ? `Customer: ${sale.receipt.customerName}` : "Walk-in customer",
+      ...sale.lines.map(line => `${line.productName} × ${line.quantity}: ${formatMoney(line.lineTotal)}`),
+      `Total: ${formatMoney(sale.grandTotal)}`,
+      `GST: ${formatMoney(sale.taxTotal)}`
+    ].join("\n");
+    try {
+      if (navigator.share) { await navigator.share({ title: `Receipt ${sale.invoiceNumber}`, text }); setShareStatus("Receipt shared"); }
+      else { await navigator.clipboard.writeText(text); setShareStatus("Receipt details copied"); }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      setShareStatus("Could not share. Try Print and save as PDF.");
+    }
+  }
+  return <section className={`receipt paper-${paper}`} aria-label="Receipt preview"><style media="print">{`@page { size: ${paper}mm 297mm; margin: 0; }`}</style><div className="receipt-preview-bar"><div><strong>Receipt preview</strong><small>Saved · {sale.invoiceNumber}</small></div><div className="receipt-actions"><select aria-label="Receipt paper width" value={paper} onChange={e => setPaper(e.target.value)}><option value="58">58mm</option><option value="80">80mm</option></select><button type="button" className="secondary-link" onClick={() => void share()}><Share2 size={16}/>Share</button><button type="button" className="primary-link" onClick={() => printReceipt("sale")}><Printer size={16}/>Print</button></div></div>{shareStatus && <span className="receipt-share-status" aria-live="polite">{shareStatus}</span>}<div className="receipt-paper-heading"><strong>Pilot POS</strong></div>
     {sale.receipt && <div><strong>{sale.receipt.legalName}</strong><span> {sale.receipt.businessName} | {sale.receipt.locationName}</span><small>{sale.receipt.address} | GSTIN {sale.receipt.gstin}</small><small>{sale.receipt.terminalName} | {sale.receipt.cashierName} | {sale.receipt.customerName}</small></div>}
     <span>{sale.invoiceNumber}</span><time>{sale.completedAtUtc ? new Date(sale.completedAtUtc).toLocaleString() : ""}</time>
     {sale.lines.map(l => <div key={l.id}><strong>{l.productName}</strong><span> {l.quantity} x {formatMoney(l.unitPrice)} = {formatMoney(l.lineTotal)}</span><small> Discount {formatMoney(l.discountAmount)} | Taxable {formatMoney(l.taxableAmount)} | CGST {formatMoney(l.cgstAmount)} | SGST {formatMoney(l.sgstAmount)} | IGST {formatMoney(l.igstAmount)}</small></div>)}

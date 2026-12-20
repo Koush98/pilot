@@ -1023,12 +1023,27 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .cart-quantity input { width: 64px; min-height: 38px; border: 1px solid #cbd8d5; border-radius: 7px; padding: 5px 6px; color: #193239; text-align: center; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .cart-quantity input:focus { border-color: #14796e; outline: 3px solid rgba(20,121,110,.13); }
 .current-bill-panel .product-tile.active { background: #edf6f2; box-shadow: inset 3px 0 #14796e; }
+.saved-receipt-preview { scroll-margin-top: 16px; }
+.receipt[aria-label="Receipt preview"] { background: #fff; border-color: #d8e4e0; border-radius: 11px; color: #243c3e; font-weight: 450; box-shadow: 0 12px 30px rgba(24,50,57,.08); }
+.receipt-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #e6eeeb; }
+.receipt-preview-bar > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.receipt-preview-bar > div:first-child strong { color: #193239; font-size: 15px; font-weight: 750; }
+.receipt-preview-bar small { color: #6b7c79; font-size: 11px; font-weight: 500; }
+.receipt-actions { display: flex; align-items: center; gap: 7px; }
+.receipt-actions select { min-height: 38px; border: 1px solid #d1ded9; border-radius: 7px; background: white; color: #344b4d; padding: 0 8px; }
+.receipt-actions button { min-height: 38px; gap: 7px; white-space: nowrap; }
+.receipt-paper-heading { color: #1c504a; font-size: 12px; font-weight: 750; letter-spacing: .04em; }
+.receipt-share-status { color: #176e65; font-size: 12px; font-weight: 650; }
 @media (max-width: 720px) {
   .bill-entry-controls.single-terminal > .customer-picker { grid-template-columns: minmax(0, 1fr) 42px; }
   .current-bill-panel .product-tile { grid-template-columns: minmax(0, 1fr) auto; min-height: 48px; }
   .current-bill-panel .product-tile > small { display: block; grid-column: 1; grid-row: 2; }
   .current-bill-panel .product-tile > strong { grid-column: 2; grid-row: 1 / span 2; }
   .current-bill-panel .quick-grid { max-height: 210px; }
+  .receipt-preview-bar { align-items: flex-start; flex-direction: column; }
+  .receipt-actions { width: 100%; }
+  .receipt-actions select { flex: 0 0 auto; }
+  .receipt-actions button { flex: 1 1 0; justify-content: center; }
 }
 .history-section { margin: 16px 0; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
 .history-section > .panel-title { margin-bottom: 14px; }
