@@ -68,6 +68,8 @@ export type PurchaseReturnCommand = { clientGeneratedId: string; purchaseReceipt
 export type PurchaseReturnResponse = { id: string; purchaseReceiptId: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number; reason: string; createdAtUtc: string; idempotentReplay: boolean; lines: { productId: string; quantity: number }[] };
 export type PurchaseCommand = { clientGeneratedId: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; supplierGstin?: string; taxableAmount?: number; cgstAmount?: number; sgstAmount?: number; igstAmount?: number; paidAmount?: number; inputTaxCreditEligible?: boolean; paidMethod?: string; invoiceAttachmentName?: string | null; invoiceAttachmentBase64?: string | null; lines: { productId: string; quantity: number; unitCost: number }[] };
 export type CustomerBalance = { customerId: string; customerName: string; phone: string | null; creditLimit: number; outstanding: number; availableCredit: number };
+export type CustomerStatementEntry = { id: string; saleId: string | null; kind: string; amount: number; reference: string | null; occurredAtUtc: string; balance: number };
+export type CustomerStatement = { customerId: string; customerName: string; from: string; to: string; openingBalance: number; closingBalance: number; entries: CustomerStatementEntry[] };
 export type SupplierPaymentSummary = { id: string; supplierName: string; invoiceNumber: string; amount: number; method: string; reference: string | null; paidAtUtc: string };
 export type SupplierStatementEntry = { date: string; type: string; reference: string; description: string; increase: number; decrease: number; balance: number };
 export type SupplierStatement = { supplierId: string | null; supplierName: string; from: string; to: string; openingBalance: number; closingBalance: number; entries: SupplierStatementEntry[] };
@@ -238,6 +240,7 @@ export function createClient(token: string) {
     returnPurchase: (body: PurchaseReturnCommand) => request<PurchaseReturnResponse>("/api/v1/purchases/returns", { method: "POST", body: JSON.stringify(body) }, token),
     purchases: (from?: string, to?: string, supplier?: string) => { const params = new URLSearchParams(); if (from) params.set("from", from); if (to) params.set("to", to); if (supplier) params.set("supplier", supplier); return request<PurchaseSummary[]>(`/api/v1/purchases${params.size ? `?${params}` : ""}`, {}, token); },
     customerBalances: () => request<CustomerBalance[]>("/api/v1/accounts/customers", {}, token),
+    customerStatement: (customerId: string, from: string, to: string) => request<CustomerStatement>(`/api/v1/accounts/customers/${customerId}/statement?${new URLSearchParams({ from, to })}`, {}, token),
     customerRepayment: (customerId: string, body: unknown) => request<unknown>(`/api/v1/accounts/customers/${customerId}/repayments`, { method: "POST", body: JSON.stringify(body) }, token),
     supplierPayment: (body: unknown) => request<unknown>("/api/v1/supplier-payments", { method: "POST", body: JSON.stringify(body) }, token),
     supplierPayments: () => request<SupplierPaymentSummary[]>("/api/v1/supplier-payments", {}, token),
