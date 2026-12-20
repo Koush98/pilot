@@ -39,6 +39,11 @@ public sealed class PurchaseReceiptTests
         var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
         Assert.Equal(1, await db.PurchaseReceipts.CountAsync());
         Assert.Equal(1, await db.InventoryTransactions.CountAsync(x => x.SourceDocumentType == "PurchaseReceipt" && x.SourceDocumentId == receipts[0].Id));
+        var duplicateInvoice = request with { ClientGeneratedId = Guid.NewGuid(), SupplierName = " supplier ", InvoiceNumber = " inv-01 " };
+        var duplicateResponse = await client.PostAsJsonAsync("/api/v1/purchases", duplicateInvoice);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+        Assert.Contains("already been recorded", await duplicateResponse.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, await db.PurchaseReceipts.CountAsync());
         var valid = request with { ClientGeneratedId = Guid.NewGuid(), InvoiceNumber = "INV-02" };
         var invalid = request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 0, 40)] };
         var batch = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, invalid });
