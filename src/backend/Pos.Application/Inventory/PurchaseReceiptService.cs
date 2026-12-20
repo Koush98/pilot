@@ -103,6 +103,8 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
             request.Lines.Any(x => x is null || x.ProductId == Guid.Empty || x.Quantity <= 0 || x.Quantity > 999999999999999.999m || x.Quantity != decimal.Round(x.Quantity, 3)) ||
             request.Lines.Select(x => x.ProductId).Distinct().Count() != request.Lines.Length || request.TaxableAmount < 0 || request.CgstAmount < 0 || request.SgstAmount < 0 || request.IgstAmount < 0 || request.TaxableAmount != decimal.Round(request.TaxableAmount, 2) || request.CgstAmount != decimal.Round(request.CgstAmount, 2) || request.SgstAmount != decimal.Round(request.SgstAmount, 2) || request.IgstAmount != decimal.Round(request.IgstAmount, 2) || (request.IgstAmount > 0 && request.CgstAmount + request.SgstAmount > 0))
             throw RetailTransactions.Invalid("purchaseReturn", "Provide a reason (3–150 characters) and 1–100 unique invoice items with valid return quantities.");
+        RetailTransactions.Money(request.TaxableAmount); RetailTransactions.Money(request.CgstAmount);
+        RetailTransactions.Money(request.SgstAmount); RetailTransactions.Money(request.IgstAmount);
         var ordered = request.Lines.OrderBy(x => x.ProductId).ToArray();
         var hash = RetailTransactions.Hash(new { request.PurchaseReceiptId, Reason = reason, Lines = ordered, request.TaxableAmount, request.CgstAmount, request.SgstAmount, request.IgstAmount });
         var result = await RetailTransactions.RunAsync(db, async token =>
