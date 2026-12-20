@@ -2353,3 +2353,58 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 .supplier-return-report-row strong { font-size:12px; }
 .supplier-return-report-row small { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
 @media(max-width:620px) { .supplier-ledger-panel,.supplier-return-report { padding:12px; } .supplier-ledger-filters label { flex:1 1 130px; } }
+
+/* Final billing overrides: keep search results visible and the total legible. */
+.bill-item-search .quick-grid {
+  position: static;
+  inset: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(300px, 42vh);
+  margin: 3px 0 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid #d4e3dc;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(22, 58, 43, .10);
+}
+.bill-item-search .product-tile {
+  min-height: 64px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 3px 12px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid #e9efeb;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+.bill-item-search .product-tile:last-of-type { border-bottom: 0; }
+.bill-item-search .product-tile > span { grid-column: 1; color: #183a32; font-size: 13px; font-weight: 750; }
+.bill-item-search .product-tile > small { grid-column: 1; color: #61736a; font-size: 11px; font-weight: 450; white-space: normal; }
+.bill-item-search .product-tile > strong { grid-column: 2; grid-row: 1 / span 3; color: #125b46; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bill-item-search .product-tile > .product-stock { color: #0d765a; font-weight: 650; }
+.bill-item-search .product-tile:hover, .bill-item-search .product-tile.active { background: #eef7f2; box-shadow: inset 3px 0 #0b8c71; }
+.bill-item-search .item-search-empty { margin: 0; padding: 16px 12px; color: #61736a; font-size: 12px; font-weight: 500; }
+.current-bill-panel .bill-total { min-height: 90px; align-content: center; padding: 12px 14px; border: 1px solid #28755c; border-radius: 11px; background: #104c3a; box-shadow: inset 3px 0 #42c79d; }
+.current-bill-panel .bill-total small, .current-bill-panel .bill-total strong, .current-bill-panel .bill-total > span { color: #fff; }
+.current-bill-panel .bill-total small { color: #bce8d5; }
+.current-bill-panel .bill-total strong { font-size: clamp(24px, 2vw, 32px); }
+.current-bill-panel .bill-tax-details, .current-bill-panel .bill-tax-details > span, .current-bill-panel .bill-tax-details summary { color: #d7f0e3; }
+.bill-history-disclosure { flex: 0 0 auto; min-height: 0; max-height: none; padding: 0; overflow: visible; }
+.bill-history-disclosure > summary { display: flex; min-height: 42px; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px; color: #23453a; cursor: pointer; font-size: 12px; font-weight: 750; list-style: none; }
+.bill-history-disclosure > summary::-webkit-details-marker { display: none; }
+.bill-history-disclosure > summary::after { content: "+"; color: #0b795d; font-size: 18px; line-height: 1; }
+.bill-history-disclosure[open] > summary::after { content: "−"; }
+.bill-history-disclosure > :not(summary) { margin-inline: 12px; }
+.bill-history-disclosure > .history-search { margin-top: 4px; }
+.bill-history-disclosure > .past-bill-list { max-height: 200px; margin-bottom: 12px; }
+.bill-history-disclosure > .selected-bill-summary { margin-bottom: 12px; }
+.bill-history-disclosure.held-sales { padding-bottom: 4px; }
+.bill-history-disclosure.held-sales > .mini-sale { margin: 6px 12px; }
+@media (max-width: 720px) {
+  .bill-item-search .quick-grid { max-height: min(38dvh, 280px); }
+  .current-bill-panel .bill-total { min-height: 78px; }
+}
