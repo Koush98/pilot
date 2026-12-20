@@ -55,6 +55,51 @@ public sealed class InventoryService
         select new InventoryWarehouseResponse(warehouse.Id, location.Id, location.Name, warehouse.Name, warehouse.Code)
     ).ToArrayAsync(ct);
 
+    public async Task<StockCountResponse> CountAsync(StockCountRequest request, CancellationToken ct)
+    {
+        var reason = request.Reason?.Trim() ?? "";
+        if (request.ClientGeneratedId == Guid.Empty || request.ProductId == Guid.Empty || request.WarehouseId == Guid.Empty)
+            throw RetailTransactions.Invalid("stockCount", "Choose an item and warehouse.");
+        if (request.CountedQuantity < 0 || request.CountedQuantity != decimal.Round(request.CountedQuantity, 3) || reason.Length is < 3 or > 200)
+            throw RetailTransactions.Invalid("stockCount", "Counted quantity must be zero or more with up to three decimal places, and a reason is required.");
+        var normalized = request with { Reason = reason };
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        await TransactionLocks.LockAsync(_db, $"stock-count:{_tenant.TenantId}:{request.ClientGeneratedId}", ct);
+        var prior = await _db.AuditLogs.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == _tenant.TenantId && x.Action == "StockCountRecorded" && x.EntityId == request.ClientGeneratedId, ct);
+        if (prior is not null)
+        {
+            var previous = JsonSerializer.Deserialize<StockCountAuditPayload>(prior.AfterJson ?? "{}") ?? throw new ConflictException("Previous stock count record is invalid.");
+            if (previous.Request != normalized) throw new ConflictException("Stock count request ID was already used with different details.");
+            await transaction.CommitAsync(ct);
+            return new StockCountResponse(request.ClientGeneratedId, request.ProductId, request.WarehouseId, previous.PreviousQuantity, request.CountedQuantity, previous.Adjustment, prior.OccurredAtUtc, true);
+        }
+        await TransactionLocks.StockAsync(_db, _tenant.TenantId, request.WarehouseId, request.ProductId, ct);
+        var product = await _db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == _tenant.TenantId && x.Id == request.ProductId, ct)
+            ?? throw new NotFoundException("Product was not found for this tenant.");
+        var warehouse = await _db.Warehouses.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == _tenant.TenantId && x.Id == request.WarehouseId, ct)
+            ?? throw new NotFoundException("Warehouse was not found for this tenant.");
+        await ValidateBottleQuantityAsync(product.Id, request.CountedQuantity, ct);
+        var previousQuantity = await _db.InventoryTransactions.Where(x => x.TenantId == _tenant.TenantId && x.WarehouseId == warehouse.Id && x.ProductId == product.Id).SumAsync(x => x.QuantityDelta, ct);
+        var adjustment = request.CountedQuantity - previousQuantity;
+        var now = DateTimeOffset.UtcNow;
+        if (adjustment != 0)
+        {
+            var movement = new InventoryTransactionEntity
+            {
+                Id = Guid.NewGuid(), TenantId = _tenant.TenantId, LocationId = warehouse.LocationId, WarehouseId = warehouse.Id, ProductId = product.Id,
+                Type = adjustment > 0 ? InventoryTransactionType.AdjustmentIncrease : InventoryTransactionType.AdjustmentDecrease,
+                QuantityDelta = adjustment, UnitCost = null, SourceDocumentType = "StockCount", SourceDocumentId = request.ClientGeneratedId,
+                OccurredAtUtc = now, CreatedByUserId = _tenant.UserId
+            };
+            _db.InventoryTransactions.Add(movement);
+            _db.OutboxEvents.Add(Outbox("StockAdjusted", movement));
+        }
+        _db.AuditLogs.Add(Audit("StockCountRecorded", "StockCount", request.ClientGeneratedId, new StockCountAuditPayload(normalized, previousQuantity, adjustment)));
+        await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new StockCountResponse(request.ClientGeneratedId, product.Id, warehouse.Id, previousQuantity, request.CountedQuantity, adjustment, now, false);
+    }
+
     public async Task<StockTransferResponse> TransferAsync(StockTransferRequest request, CancellationToken ct)
     {
         var reason = request.Reason?.Trim();
