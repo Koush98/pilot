@@ -17,13 +17,13 @@ const privateRoutes = [
 ];
 
 test("public and shop pages stay inside phone, tablet and desktop viewports", async ({ page }) => {
-  test.setTimeout(180000);
+  test.setTimeout(120000);
 
-  for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const route of ["/login", "/register"]) {
-      await page.goto(route, { waitUntil: "domcontentloaded" });
-      await page.getByRole("main").waitFor();
+  for (const route of ["/login", "/register"]) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await page.getByRole("main").waitFor();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
     }
@@ -36,11 +36,11 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const route of privateRoutes) {
-      await page.goto(route, { waitUntil: "domcontentloaded" });
-      await page.getByRole("main").first().waitFor();
+  for (const route of privateRoutes) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await page.getByRole("main").first().waitFor();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
     }

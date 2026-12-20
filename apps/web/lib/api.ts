@@ -139,6 +139,9 @@ export async function login(email?: string, password?: string): Promise<LoginRes
     const saved = sessionStorage.getItem("pilot-session");
     if (saved) {
       const session = JSON.parse(saved) as LoginResponse;
+      // Render's free API can sleep between visits. Wake it before validating a
+      // saved session so authenticated pages do not sit on an endless spinner.
+      await warmApi();
       const current = await request<Omit<LoginResponse, "accessToken">>("/api/v1/auth/me", {}, session.accessToken);
       const refreshed = { ...session, ...current };
       sessionStorage.setItem("pilot-session", JSON.stringify(refreshed));
@@ -164,15 +167,24 @@ export function logout(): void {
 }
 
 export async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers
-    },
-    cache: "no-store"
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init.headers
+      },
+      cache: "no-store",
+      signal: init.signal ?? AbortSignal.timeout(30000)
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new Error("Pilot did not respond in time. Please try again.");
+    }
+    throw error;
+  }
 
   if (!response.ok) {
     if (response.status === 401 && token && typeof window !== "undefined") {
