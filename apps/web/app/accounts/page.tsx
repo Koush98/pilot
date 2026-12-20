@@ -28,8 +28,8 @@ export default function AccountsPage() {
   async function refresh(api = client, start = from, end = to) {
     if (!api) return;
     try {
-      const [balances, invoices, summary, payments] = await Promise.all([api.customerBalances(), api.purchases(), api.gstPreparation(start, end), api.supplierPayments()]);
-      setCustomers(balances); setPurchases(invoices); setGst(summary); setSupplierPayments(payments); setError("");
+      const [balances, invoices, summary, payments, supplierList] = await Promise.all([api.customerBalances(), api.purchases(), api.gstPreparation(start, end), api.supplierPayments(), api.suppliers()]);
+      setCustomers(balances); setPurchases(invoices); setGst(summary); setSupplierPayments(payments); setSuppliers(supplierList); setSelectedSupplierId(current => current || supplierList[0]?.id || ""); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Accounts could not be loaded."); }
   }
   useEffect(() => { let cancelled = false; login().then(api => { if (cancelled) return; const c = createClient(api.accessToken); setClient(c); return refresh(c); }).catch(e => setError(e.message)); return () => { cancelled = true; }; }, []);
