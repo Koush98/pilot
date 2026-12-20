@@ -2000,3 +2000,42 @@ td strong { color: var(--text); }
   .item-import { padding: 12px; }
   .item-import-preview table { min-width: 600px; }
 }
+
+
+/* Stock workspace: supplier balances are visible without opening a purchase form. */
+.supplier-balance-panel {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.supplier-balance-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.supplier-balance-heading h3 { margin: 0; color: var(--text); font-size: 15px; }
+.supplier-balance-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.supplier-search { display: grid; gap: 5px; max-width: 320px; margin: 14px 0 10px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.supplier-search input { min-height: 36px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
+.supplier-balance-table { width: 100%; min-width: 520px; border-collapse: collapse; }
+.supplier-balance-table th, .supplier-balance-table td { padding: 11px 12px; border-bottom: 1px solid #edf1ef; text-align: left; font-size: 11px; }
+.supplier-balance-table th { color: var(--muted); font-size: 10px; font-weight: 700; }
+.supplier-balance-table td strong { color: var(--text); }
+.supplier-balance-table td small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+.supplier-balance-table .numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.supplier-balance-due, .supplier-balance-advance, .supplier-balance-clear { display: inline-flex; align-items: center; border-radius: 20px; padding: 4px 8px; font-size: 10px; font-weight: 700; }
+.supplier-balance-due { background: #fff3e6; color: #94551a; }
+.supplier-balance-advance { background: #edf3ff; color: #42618e; }
+.supplier-balance-clear { background: #edf6f1; color: #39745c; }
+.supplier-balance-empty { margin: 12px 0 2px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.supplier-balance-empty a { margin-left: 4px; color: var(--accent-strong); font-weight: 700; }
+@media (max-width: 620px) {
+  .supplier-balance-panel { padding: 14px 12px; }
+  .supplier-balance-heading { align-items: center; }
+  .supplier-balance-heading h3 { font-size: 14px; }
+  .supplier-search { max-width: none; }
+}
