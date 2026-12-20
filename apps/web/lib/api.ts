@@ -62,14 +62,29 @@ export type TaxCategoryResponse = { id: string; name: string; countryCode: strin
 export type CustomerResponse = { id: string; displayName: string; businessName: string; address: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean };
 export type SupplierResponse = { id: string; name: string; companyName: string; phone: string | null; address: string; openingBalance: number; outstanding: number };
 export type StockBalanceResponse = { warehouseId: string; productId: string; productName: string; sku: string; quantityOnHand: number };
-export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean; invoiceAttachmentName: string | null };
+export type InventoryMovementReportEntry = { id: string; occurredAtUtc: string; productId: string; productName: string; sku: string; warehouseId: string; warehouseName: string; type: string; quantityDelta: number; unitCost: number | null; sourceDocumentType: string | null; sourceDocumentId: string | null };
+export type InventoryWarehouseResponse = { id: string; locationId: string; locationName: string; name: string; code: string };
+export type StockTransferRequest = { clientGeneratedId: string; productId: string; fromWarehouseId: string; toWarehouseId: string; quantity: number; unitCost: number | null; reason: string | null };
+export type StockTransferResponse = { id: string; productId: string; fromWarehouseId: string; toWarehouseId: string; quantity: number; createdAtUtc: string; idempotentReplay: boolean };
+export type StockCountRequest = { clientGeneratedId: string; productId: string; warehouseId: string; countedQuantity: number; reason: string };
+export type StockCountResponse = { id: string; productId: string; warehouseId: string; previousQuantity: number; countedQuantity: number; adjustment: number; createdAtUtc: string; idempotentReplay: boolean };
+export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean; invoiceAttachmentName: string | null; returnedAmount: number };
+export type PurchaseDetail = { id: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; lines: { productId: string; quantity: number; unitCost: number }[]; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean; returnedAmount: number; returnedLines: { productId: string; quantity: number }[]; returns: { id: string; purchaseReceiptId: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number; reason: string; createdAtUtc: string; idempotentReplay: boolean; lines: { productId: string; quantity: number }[] }[] };
+export type PurchaseReturnCommand = { clientGeneratedId: string; purchaseReceiptId: string; reason: string; lines: { productId: string; quantity: number }[]; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number };
+export type PurchaseReturnResponse = { id: string; purchaseReceiptId: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number; reason: string; createdAtUtc: string; idempotentReplay: boolean; lines: { productId: string; productName: string; sku: string; quantity: number }[] };
 export type PurchaseCommand = { clientGeneratedId: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; supplierGstin?: string; taxableAmount?: number; cgstAmount?: number; sgstAmount?: number; igstAmount?: number; paidAmount?: number; inputTaxCreditEligible?: boolean; paidMethod?: string; invoiceAttachmentName?: string | null; invoiceAttachmentBase64?: string | null; lines: { productId: string; quantity: number; unitCost: number }[] };
 export type CustomerBalance = { customerId: string; customerName: string; phone: string | null; creditLimit: number; outstanding: number; availableCredit: number };
+export type CustomerStatementEntry = { id: string; saleId: string | null; kind: string; amount: number; reference: string | null; occurredAtUtc: string; balance: number };
+export type CustomerStatement = { customerId: string; customerName: string; from: string; to: string; openingBalance: number; closingBalance: number; entries: CustomerStatementEntry[] };
 export type SupplierPaymentSummary = { id: string; supplierName: string; invoiceNumber: string; amount: number; method: string; reference: string | null; paidAtUtc: string };
+export type SupplierStatementEntry = { date: string; type: string; reference: string; description: string; increase: number; decrease: number; balance: number };
+export type SupplierStatement = { supplierId: string | null; supplierName: string; from: string; to: string; openingBalance: number; closingBalance: number; entries: SupplierStatementEntry[] };
+export type PurchaseReturnReportEntry = { id: string; purchaseReceiptId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; returnedAtUtc: string; reason: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number; lines: { productId: string; productName: string; sku: string; quantity: number }[] };
 export type GstPreparation = { from: string; to: string; salesTaxable: number; salesCgst: number; salesSgst: number; salesIgst: number; purchaseTaxable: number; purchaseCgst: number; purchaseSgst: number; purchaseIgst: number; eligibleInputTax: number; salesByRate: { rate: number; taxableAmount: number; cgst: number; sgst: number; igst: number }[]; purchasesByRate: { rate: number; taxableAmount: number; cgst: number; sgst: number; igst: number }[]; notice: string };
 export type PaymentResponse = { id: string; method: string; amount: number; amountDue: number; amountTendered: number; changeDue: number; currency: string; status: string; reference: string | null };
 export type ReceiptHeader = { businessName: string; legalName: string; locationName: string; address: string | null; gstin: string | null; terminalName: string; cashierName: string; customerName: string };
 export type SaleLineResponse = { id: string; productId: string; productName: string; sku: string; barcode: string | null; quantity: number; unitPrice: number; discountAmount: number; taxableAmount: number; taxRate: number; taxAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; lineTotal: number; hsnSac: string | null };
+export type SaleCorrectionReportEntry = { id: string; saleId: string; invoiceNumber: string; occurredAtUtc: string; kind: string; reason: string; customerName: string; total: number; lines: { productName: string; sku: string; quantity: number; total: number; restock: boolean }[]; refunds: { method: string; amount: number; reference: string | null }[] };
 export type SaleResponse = { id: string; locationId: string; terminalId: string; customerId: string | null; invoiceNumber: string; status: string; currency: string; subtotal: number; discountTotal: number; taxTotal: number; grandTotal: number; clientGeneratedId: string; completedAtUtc: string | null; syncStatus: string; lines: SaleLineResponse[]; payments: PaymentResponse[]; idempotentReplay: boolean; receipt: ReceiptHeader | null };
 export type TodayReportResponse = { revenue: number; grossRevenue: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
 
@@ -224,10 +239,15 @@ export function createClient(token: string) {
     taxCategories: () => request<TaxCategoryResponse[]>("/api/v1/tax-categories", {}, token),
     customers: (q = "") => request<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, {}, token),
     suppliers: () => request<SupplierResponse[]>("/api/v1/suppliers", {}, token),
+    supplierStatement: (supplierName: string, from: string, to: string) => request<SupplierStatement>(`/api/v1/supplier-statement?${new URLSearchParams({ supplierName, from, to })}`, {}, token),
+    purchaseReturns: (from: string, to: string) => request<PurchaseReturnReportEntry[]>(`/api/v1/reports/purchase-returns?${new URLSearchParams({ from, to })}`, {}, token),
     createSupplier: (body: unknown) => request<SupplierResponse>("/api/v1/suppliers", { method: "POST", body: JSON.stringify(body) }, token),
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
+    purchase: (id: string) => request<PurchaseDetail>(`/api/v1/purchases/${id}`, {}, token),
+    returnPurchase: (body: PurchaseReturnCommand) => request<PurchaseReturnResponse>("/api/v1/purchases/returns", { method: "POST", body: JSON.stringify(body) }, token),
     purchases: (from?: string, to?: string, supplier?: string) => { const params = new URLSearchParams(); if (from) params.set("from", from); if (to) params.set("to", to); if (supplier) params.set("supplier", supplier); return request<PurchaseSummary[]>(`/api/v1/purchases${params.size ? `?${params}` : ""}`, {}, token); },
     customerBalances: () => request<CustomerBalance[]>("/api/v1/accounts/customers", {}, token),
+    customerStatement: (customerId: string, from: string, to: string) => request<CustomerStatement>(`/api/v1/accounts/customers/${customerId}/statement?${new URLSearchParams({ from, to })}`, {}, token),
     customerRepayment: (customerId: string, body: unknown) => request<unknown>(`/api/v1/accounts/customers/${customerId}/repayments`, { method: "POST", body: JSON.stringify(body) }, token),
     supplierPayment: (body: unknown) => request<unknown>("/api/v1/supplier-payments", { method: "POST", body: JSON.stringify(body) }, token),
     supplierPayments: () => request<SupplierPaymentSummary[]>("/api/v1/supplier-payments", {}, token),
@@ -243,12 +263,18 @@ export function createClient(token: string) {
     deactivateProduct: (id: string) => request<ProductResponse>(`/api/v1/products/${id}/deactivate`, { method: "POST" }, token),
     createCustomer: (body: unknown) => request<CustomerResponse>("/api/v1/customers", { method: "POST", body: JSON.stringify(body) }, token),
     openingStock: (body: unknown) => request<unknown>("/api/v1/inventory/opening-stock", { method: "POST", body: JSON.stringify(body) }, token),
+    inventoryBalances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
+    inventoryMovements: (from: string, to: string, warehouseId?: string, productId?: string) => { const params = new URLSearchParams({ from, to }); if (warehouseId) params.set("warehouseId", warehouseId); if (productId) params.set("productId", productId); return request<InventoryMovementReportEntry[]>(`/api/v1/inventory/movements?${params}`, {}, token); },
+    inventoryWarehouses: () => request<InventoryWarehouseResponse[]>("/api/v1/inventory/warehouses", {}, token),
+    stockTransfer: (body: StockTransferRequest) => request<StockTransferResponse>("/api/v1/inventory/transfers", { method: "POST", body: JSON.stringify(body) }, token),
+    stockCount: (body: StockCountRequest) => request<StockCountResponse>("/api/v1/inventory/counts", { method: "POST", body: JSON.stringify(body) }, token),
     adjustStock: (body: unknown) => request<unknown>("/api/v1/inventory/adjustments", { method: "POST", body: JSON.stringify(body) }, token),
     completeSale: (body: unknown) => request<SaleResponse>("/api/v1/sales/complete", { method: "POST", body: JSON.stringify(body) }, token),
     holdSale: (body: unknown) => request<SaleResponse>("/api/v1/sales/hold", { method: "POST", body: JSON.stringify(body) }, token),
     updateHeldSale: (id: string, body: unknown) => request<SaleResponse>(`/api/v1/sales/${id}/cart`, { method: "PUT", body: JSON.stringify(body) }, token),
     completeHeldSale: (id: string, body: unknown) => request<SaleResponse>(`/api/v1/sales/${id}/complete-held`, { method: "POST", body: JSON.stringify(body) }, token),
     sales: (status = "") => request<SaleResponse[]>(`/api/v1/sales${status ? `?status=${encodeURIComponent(status)}` : ""}`, {}, token),
-    saleHistory: (query: string) => request<PagedResponse<SaleResponse>>(`/api/v1/sales/history?${query}`, {}, token)
+    saleHistory: (query: string) => request<PagedResponse<SaleResponse>>(`/api/v1/sales/history?${query}`, {}, token),
+    salesCorrections: (from: string, to: string) => request<SaleCorrectionReportEntry[]>(`/api/v1/reports/sales-corrections?${new URLSearchParams({ from, to })}`, {}, token)
   };
 }

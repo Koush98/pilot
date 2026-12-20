@@ -8,6 +8,8 @@ namespace Pos.Application.Retail;
 
 public sealed record CustomerBalance(Guid CustomerId, string CustomerName, string? Phone, decimal CreditLimit, decimal Outstanding, decimal AvailableCredit);
 public sealed record AccountEntryResponse(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc);
+public sealed record CustomerStatementEntry(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc, decimal Balance);
+public sealed record CustomerStatementResponse(Guid CustomerId, string CustomerName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, CustomerStatementEntry[] Entries);
 public sealed record RepaymentRequest(Guid ClientGeneratedId, decimal Amount, string Method, string? Reference);
 public sealed record SupplierPaymentRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, decimal Amount, string Method, string? Reference);
 public sealed record SupplierPaymentSummary(Guid Id, string SupplierName, string InvoiceNumber, decimal Amount, string Method, string? Reference, DateTimeOffset PaidAtUtc);
@@ -29,6 +31,27 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
         return await db.CustomerAccountEntries.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.CustomerId == customerId).OrderByDescending(x => x.OccurredAtUtc).Take(200).Select(x => new AccountEntryResponse(x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc)).ToArrayAsync(ct);
     }
 
+    public async Task<CustomerStatementResponse> CustomerStatementAsync(Guid customerId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == default || to < from || to.DayNumber - from.DayNumber > 366)
+            throw RetailTransactions.Invalid("period", "Choose a valid customer statement period of up to one year.");
+        var customer = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.TenantId == tenant.TenantId && c.Id == customerId, ct)
+            ?? throw new NotFoundException("Customer was not found.");
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var query = db.CustomerAccountEntries.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.CustomerId == customerId);
+        var opening = await query.Where(x => x.OccurredAtUtc < start).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
+        var source = await query.Where(x => x.OccurredAtUtc >= start && x.OccurredAtUtc < end)
+            .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
+            .Select(x => new { x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc }).ToArrayAsync(ct);
+        var balance = opening;
+        var entries = source.Select(x =>
+        {
+            balance += x.Amount;
+            return new CustomerStatementEntry(x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc, balance);
+        }).ToArray();
+        return new CustomerStatementResponse(customer.Id, customer.DisplayName, from, to, opening, balance, entries);
+    }
     public async Task<AccountEntryResponse> RecordRepaymentAsync(Guid customerId, RepaymentRequest r, CancellationToken ct)
     {
         if (r.ClientGeneratedId == Guid.Empty || r.Amount <= 0 || r.Amount != Money.Round(r.Amount) || r.Method is not ("Cash" or "UPI" or "Card" or "Bank")) throw RetailTransactions.Invalid("repayment", "Choose a customer, payment method, and valid amount.");
@@ -54,7 +77,8 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
         await TransactionLocks.LockAsync(db, $"supplier-payment:{tenant.TenantId}:{r.ClientGeneratedId}", ct);
         var existing = await db.SupplierPayments.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.ClientGeneratedId == r.ClientGeneratedId, ct);
         if (existing is not null) { if (existing.PurchaseReceiptId != purchase.Id || existing.Amount != r.Amount || existing.Method != r.Method || existing.Reference != r.Reference?.Trim()) throw new ConflictException("Supplier payment request ID was already used with different details."); await tx.CommitAsync(ct); return; }
-        if (r.Amount > purchase.GrandTotal - purchase.PaidAmount) throw RetailTransactions.Invalid("amount", "Payment exceeds this supplier invoice balance.");
+        var creditNotes = await db.SupplierPayments.Where(x => x.TenantId == tenant.TenantId && x.PurchaseReceiptId == purchase.Id && x.Method == "CreditNote").SumAsync(x => (decimal?)-x.Amount, ct) ?? 0;
+        if (r.Amount > purchase.GrandTotal - purchase.PaidAmount - creditNotes) throw RetailTransactions.Invalid("amount", "Payment exceeds this supplier invoice balance after purchase returns.");
         var payment = new SupplierPayment { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, PurchaseReceiptId = purchase.Id, SupplierName = purchase.SupplierName, Amount = r.Amount, Method = r.Method, Reference = r.Reference?.Trim(), PaidAtUtc = DateTimeOffset.UtcNow, CreatedByUserId = tenant.UserId };
         purchase.PaidAmount = Money.Round(purchase.PaidAmount + r.Amount); db.SupplierPayments.Add(payment);
         RetailTransactions.Audit(db, tenant, "SupplierPaymentRecorded", "PurchaseReceipt", purchase.Id, Guid.Empty, new { payment.Amount, payment.Method, payment.Reference });
@@ -85,9 +109,21 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
                              select new { Rate = saleLine.TaxRate, Taxable = -line.TaxableAmount, Cgst = -line.CgstAmount, Sgst = -line.SgstAmount, Igst = -line.IgstAmount }).ToArrayAsync(ct);
         var purchases = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.InvoiceDate >= from && x.InvoiceDate <= to).ToArrayAsync(ct);
         var purchaseTotals = purchases.Where(p => p.InputTaxCreditEligible).ToArray();
+        var purchaseReturnAudits = await db.AuditLogs.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.Action == "PurchaseReturned" && x.OccurredAtUtc >= start && x.OccurredAtUtc < end).Select(x => x.AfterJson).ToArrayAsync(ct);
+        var purchaseReturnCandidates = purchaseReturnAudits.Select(json => System.Text.Json.JsonSerializer.Deserialize<Pos.Application.Inventory.PurchaseReturnAuditPayload>(json ?? "{}")!).ToArray();
+        var returnInvoiceIds = purchaseReturnCandidates.Select(x => x.PurchaseReceiptId).Distinct().ToArray();
+        var eligibleReturnInvoiceIds = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.InputTaxCreditEligible && returnInvoiceIds.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct);
+        var eligibleReturnIds = eligibleReturnInvoiceIds.ToHashSet();
+        var purchaseReturns = purchaseReturnCandidates.Where(x => eligibleReturnIds.Contains(x.PurchaseReceiptId)).ToArray();
+        var returnedTaxable = purchaseReturns.Sum(x => x.TaxableAmount); var returnedCgst = purchaseReturns.Sum(x => x.CgstAmount);
+        var returnedSgst = purchaseReturns.Sum(x => x.SgstAmount); var returnedIgst = purchaseReturns.Sum(x => x.IgstAmount);
         var bySales = sales.Concat(refunds).GroupBy(x => x.Rate).Select(g => new GstRateSummary(g.Key, g.Sum(x => x.Taxable), g.Sum(x => x.Cgst), g.Sum(x => x.Sgst), g.Sum(x => x.Igst))).ToArray();
         var netSales = sales.Concat(refunds).ToArray();
-        return new(from, to, netSales.Sum(x => x.Taxable), netSales.Sum(x => x.Cgst), netSales.Sum(x => x.Sgst), netSales.Sum(x => x.Igst), purchaseTotals.Sum(x => x.TaxableAmount), purchaseTotals.Sum(x => x.CgstAmount), purchaseTotals.Sum(x => x.SgstAmount), purchaseTotals.Sum(x => x.IgstAmount), purchaseTotals.Sum(x => x.CgstAmount + x.SgstAmount + x.IgstAmount), bySales, [], "Preparation summary only. Verify classifications, credit notes, ITC eligibility, and figures with your accountant before filing on the GST portal.");
+        return new(from, to, netSales.Sum(x => x.Taxable), netSales.Sum(x => x.Cgst), netSales.Sum(x => x.Sgst), netSales.Sum(x => x.Igst),
+            purchaseTotals.Sum(x => x.TaxableAmount) - returnedTaxable, purchaseTotals.Sum(x => x.CgstAmount) - returnedCgst,
+            purchaseTotals.Sum(x => x.SgstAmount) - returnedSgst, purchaseTotals.Sum(x => x.IgstAmount) - returnedIgst,
+            purchaseTotals.Sum(x => x.CgstAmount + x.SgstAmount + x.IgstAmount) - returnedCgst - returnedSgst - returnedIgst,
+            bySales, [], "Preparation summary only. Purchase returns reduce eligible input tax when linked to ITC-eligible invoices. Verify classifications, credit notes, ITC eligibility, and figures with your accountant before filing on the GST portal.");
     }
 
     public async Task<string> GstCsvAsync(DateOnly from, DateOnly to, CancellationToken ct)
