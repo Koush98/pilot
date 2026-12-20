@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { BootstrapResponse, ProductResponse, PurchaseCommand, PurchaseSummary, SupplierResponse, createClient } from "../lib/api";
 import { FileUp, X } from "lucide-react";
 
@@ -17,9 +17,12 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const amountDue = Math.max(0, invoiceTotal - (Number(paidAmount) || 0));
   const [pending, setPending] = useState<PurchaseCommand | null>(null); const [history, setHistory] = useState<PurchaseSummary[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
+  const [historyFrom, setHistoryFrom] = useState(""); const [historyTo, setHistoryTo] = useState(""); const [historySupplier, setHistorySupplier] = useState("");
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<{ name: string; base64: string } | null>(null);
   const key = context ? `pilot-purchase-pending-${context.tenantId}` : null;
+  const filteredHistory = useMemo(() => history.filter(item => (!historyFrom || item.invoiceDate >= historyFrom) && (!historyTo || item.invoiceDate <= historyTo) && (!historySupplier.trim() || item.supplierName.toLowerCase().includes(historySupplier.trim().toLowerCase()) || item.invoiceNumber.toLowerCase().includes(historySupplier.trim().toLowerCase()))), [history, historyFrom, historyTo, historySupplier]);
+  const historyTotals = useMemo(() => filteredHistory.reduce((total, item) => ({ invoices: total.invoices + 1, value: total.value + item.grandTotal, due: total.due + Math.max(0, item.grandTotal - item.paidAmount) }), { invoices: 0, value: 0, due: 0 }), [filteredHistory]);
   async function refresh() { if (client) { try { setHistory(await client.purchases()); } catch { setHistory([]); } } }
   useEffect(() => {
     if (!client || !key) return;
@@ -55,6 +58,8 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     if (amounts.some(value => !Number.isFinite(value) || value < 0)) { setMessage("Enter valid non-negative invoice and payment amounts."); return; }
     if (Number(paidAmount) > invoiceTotal + 0.005) { setMessage("Paid now cannot be greater than the invoice total."); return; }
     if (!supplier.trim() || !invoice.trim() || !date) { setMessage("Enter the supplier, invoice number and invoice date."); return; }
+    const duplicate = history.find(item => item.supplierName.trim().toLocaleLowerCase() === supplier.trim().toLocaleLowerCase() && item.invoiceNumber.trim().toLocaleLowerCase() === invoice.trim().toLocaleLowerCase());
+    if (duplicate) { setMessage(`This supplier invoice number already exists in purchase history (${duplicate.invoiceDate}). Open the existing record instead of receiving it again.`); return; }
     void send({ clientGeneratedId: crypto.randomUUID(), locationId: context.locationId, warehouseId: context.warehouseId, supplierName: supplier, invoiceNumber: invoice, invoiceDate: date, supplierGstin: String(data.get("supplierGstin") || ""), taxableAmount: Number(taxableAmount), cgstAmount: Number(cgstAmount), sgstAmount: Number(sgstAmount), igstAmount: Number(igstAmount), paidAmount: Number(paidAmount), inputTaxCreditEligible: data.get("inputTaxCreditEligible") === "on", paidMethod: String(data.get("paidMethod")), lines: lines.map(({ productId, quantity, unitCost }) => ({ productId, quantity, unitCost })), invoiceAttachmentName: pdf?.name ?? null, invoiceAttachmentBase64: pdf?.base64 ?? null });
   }
   async function importCsv(file?: File) {
@@ -89,7 +94,20 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
       <form className="stock-form" onSubmit={submit}><label>Supplier<input required maxLength={160} list="purchase-supplier-options" value={supplier} onChange={e => setSupplier(e.target.value)}/><datalist id="purchase-supplier-options">{suppliers.map(item => <option key={item.id} value={item.name}>{item.companyName}</option>)}</datalist></label><label>Supplier invoice number<input required maxLength={100} value={invoice} onChange={e => setInvoice(e.target.value)}/></label><label>Invoice date<input required type="date" value={date} onChange={e => setDate(e.target.value)}/></label><label>Supplier GSTIN<input name="supplierGstin" maxLength={15}/></label><label>Taxable value<input name="taxableAmount" type="number" min="0" step="0.01" value={taxableAmount} onChange={e => setTaxableAmount(e.target.value)} required/></label><label>CGST<input name="cgstAmount" type="number" min="0" step="0.01" value={cgstAmount} onChange={e => setCgstAmount(e.target.value)}/></label><label>SGST<input name="sgstAmount" type="number" min="0" step="0.01" value={sgstAmount} onChange={e => setSgstAmount(e.target.value)}/></label><label>IGST<input name="igstAmount" type="number" min="0" step="0.01" value={igstAmount} onChange={e => setIgstAmount(e.target.value)}/></label><label>Paid now<input name="paidAmount" type="number" min="0" step="0.01" value={paidAmount} onChange={e => setPaidAmount(e.target.value)}/></label><label>Payment method<select name="paidMethod"><option>Cash</option><option>UPI</option><option>Bank</option><option>Card</option></select></label><label><input name="inputTaxCreditEligible" type="checkbox" defaultChecked/> ITC eligible per invoice</label><div className="purchase-total-review"><div><span>Invoice total</span><strong>{formatPurchaseMoney(invoiceTotal)}</strong></div><div><span>Balance due</span><strong>{formatPurchaseMoney(amountDue)}</strong></div></div><button className="primary-link" disabled={!client || !context || busy || !lines.length}>Receive purchase</button></form>
     </>}
     {message && <p role="status">{message}</p>}
-    <details className="purchase-history"><summary>Recent purchases</summary><button type="button" className="secondary-link" onClick={() => void refresh()}>Refresh</button><div>{history.slice(0, 30).map(item => <article key={item.id}><span><strong>{item.supplierName}</strong><small>{item.invoiceDate} · {item.invoiceNumber} · Due {formatPurchaseMoney(Math.max(0, item.grandTotal - item.paidAmount))}</small></span>{item.invoiceAttachmentName && <button type="button" className="secondary-link" onClick={() => void downloadInvoice(item.id)}>Download PDF</button>}</article>)}</div></details>
+    <details className="purchase-history" open><summary>Purchase register ({filteredHistory.length})</summary>
+      <div className="purchase-register-filters">
+        <label>From<input type="date" value={historyFrom} onChange={e => setHistoryFrom(e.target.value)}/></label>
+        <label>To<input type="date" value={historyTo} min={historyFrom || undefined} onChange={e => setHistoryTo(e.target.value)}/></label>
+        <label>Supplier or invoice<input type="search" placeholder="Search register" value={historySupplier} onChange={e => setHistorySupplier(e.target.value)}/></label>
+        <button type="button" className="secondary-link" onClick={() => { setHistoryFrom(""); setHistoryTo(""); setHistorySupplier(""); }}>Clear filters</button>
+        <button type="button" className="secondary-link" onClick={() => void refresh()}>Refresh</button>
+      </div>
+      <div className="purchase-register-summary"><span>{historyTotals.invoices} invoices</span><strong>Value {formatPurchaseMoney(historyTotals.value)}</strong><strong>Outstanding {formatPurchaseMoney(historyTotals.due)}</strong></div>
+      <div className="purchase-register-list">{filteredHistory.map(item => <article key={item.id}>
+        <span><strong>{item.supplierName}</strong><small>{item.invoiceDate} · Invoice {item.invoiceNumber}</small><small>Total {formatPurchaseMoney(item.grandTotal)} · Paid {formatPurchaseMoney(item.paidAmount)} · Due {formatPurchaseMoney(Math.max(0, item.grandTotal - item.paidAmount))}</small></span>
+        {item.invoiceAttachmentName && <button type="button" className="secondary-link" onClick={() => void downloadInvoice(item.id)}>Download PDF</button>}
+      </article>)}{!filteredHistory.length && <p className="purchase-history-empty">No purchases match these filters.</p>}</div>
+    </details>
     </section></div>}{/* Purchase history remains available in this compact form. */}</>;
 }
 
