@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Download, RefreshCw } from "lucide-react";
-import { CustomerBalance, GstPreparation, PurchaseSummary, SupplierPaymentSummary, createClient, login } from "../../lib/api";
+import { CustomerBalance, GstPreparation, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, SupplierStatement, PurchaseReturnReportEntry, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
 
 type Client = ReturnType<typeof createClient>;
@@ -14,7 +14,7 @@ export default function AccountsPage() {
   const [tab, setTab] = useState<"customers" | "suppliers" | "gst">("customers");
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
-  const [supplierPayments, setSupplierPayments] = useState<SupplierPaymentSummary[]>([]);
+  const [supplierPayments, setSupplierPayments] = useState<SupplierPaymentSummary[]>([]);\n  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);\n  const [selectedSupplierId, setSelectedSupplierId] = useState("");\n  const [supplierStatement, setSupplierStatement] = useState<SupplierStatement | null>(null);\n  const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturnReportEntry[]>([]);
   const [gst, setGst] = useState<GstPreparation | null>(null);
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(today);
@@ -34,6 +34,28 @@ export default function AccountsPage() {
   }
   useEffect(() => { let cancelled = false; login().then(api => { if (cancelled) return; const c = createClient(api.accessToken); setClient(c); return refresh(c); }).catch(e => setError(e.message)); return () => { cancelled = true; }; }, []);
 
+  async function loadSupplierReports(id = selectedSupplierId, start = from, end = to) {
+    if (!client || !id) return;
+    setBusy(true); setError("");
+    try {
+      const [statement, returns] = await Promise.all([client.supplierStatement(id, start, end), client.purchaseReturns(start, end)]);
+      setSupplierStatement(statement); setPurchaseReturns(returns);
+    } catch (e) { setError(e instanceof Error ? e.message : "Supplier reports could not be loaded."); }
+    finally { setBusy(false); }
+  }
+  function exportSupplierStatement() {
+    if (!supplierStatement) return;
+    const rows = [["Date", "Type", "Reference", "Description", "Increase", "Decrease", "Balance"], ...supplierStatement.entries.map(x => [x.date, x.type, x.reference, x.description, x.increase, x.decrease, x.balance])];
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = `supplier-statement-${supplierStatement.supplierName.replace(/[^a-z0-9-]/gi, "-")}-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
+  }
+  function exportPurchaseReturns() {
+    const rows = [["Returned at", "Supplier", "Invoice", "Invoice date", "Reason", "Taxable", "CGST", "SGST", "IGST", "Credit total"], ...purchaseReturns.map(x => [x.returnedAtUtc, x.supplierName, x.invoiceNumber, x.invoiceDate, x.reason, x.taxableAmount, x.cgstAmount, x.sgstAmount, x.igstAmount, x.total])];
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = `purchase-returns-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
+  }
   async function collect(customerId: string) {
     if (!client) return; setBusy(true); setError(""); setMessage("");
     try { await client.customerRepayment(customerId, { clientGeneratedId: crypto.randomUUID(), amount: Number(amounts[customerId]), method: "Cash" }); setAmounts(x => ({ ...x, [customerId]: "" })); setMessage("Customer collection recorded."); await refresh(); }
@@ -65,7 +87,26 @@ export default function AccountsPage() {
     {error && <p role="alert" className="sync-error">{error}</p>}{message && <p role="status" className="success-message">{message}</p>}
     <div className="party-tabs" role="tablist" aria-label="Accounts"><button role="tab" aria-selected={tab === "customers"} className={tab === "customers" ? "active" : ""} onClick={() => setTab("customers")}>Customer dues</button><button role="tab" aria-selected={tab === "suppliers"} className={tab === "suppliers" ? "active" : ""} onClick={() => setTab("suppliers")}>Supplier dues</button><button role="tab" aria-selected={tab === "gst"} className={tab === "gst" ? "active" : ""} onClick={() => setTab("gst")}>GST</button></div>
     {tab === "customers" && <section className="history-section"><h2>Money customers owe you</h2><p>Enter the amount received and choose Record cash.</p><div className="account-list">{customers.filter(c => c.outstanding > 0).map(c => <article className="party-card" key={c.customerId}><div className="party-card-heading"><strong>{c.customerName}</strong><span className="balance-pill debit">Due {formatMoney(c.outstanding)}</span></div><div className="account-payment"><input aria-label={`Collection from ${c.customerName}`} type="number" min="0.01" max={c.outstanding} step="0.01" placeholder="Amount received" value={amounts[c.customerId] ?? ""} onChange={e => setAmounts(x => ({ ...x, [c.customerId]: e.target.value }))}/><button className="primary-link" disabled={busy || !Number(amounts[c.customerId])} onClick={() => void collect(c.customerId)}>Record cash</button></div></article>)}</div>{!customers.some(c => c.outstanding > 0) && <p className="report-empty">No customer dues right now.</p>}</section>}
-    {tab === "suppliers" && <section className="history-section"><h2>Money you owe suppliers</h2><p>Enter an amount paid against an invoice.</p><div className="account-list">{unpaid.map(p => <article className="party-card" key={p.id}><div className="party-card-heading"><div><strong>{p.supplierName}</strong><small>Invoice {p.invoiceNumber} · {p.invoiceDate}</small></div><span className="balance-pill debit">Due {formatMoney(p.grandTotal - p.paidAmount - p.returnedAmount)}</span></div><div className="account-payment supplier-payment-form">
+    {tab === "suppliers" && <section className="history-section">
+      <div className="supplier-ledger-panel">
+        <div className="panel-title"><div><h2>Supplier ledger statement</h2><p>Invoice purchases, payments and return credits with a running balance.</p></div></div>
+        <div className="toolbar supplier-ledger-filters">
+          <label>Supplier<select value={selectedSupplierId} onChange={e => { setSelectedSupplierId(e.target.value); setSupplierStatement(null); }}><option value="">Choose supplier</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}{s.companyName ? " · " + s.companyName : ""}</option>)}</select></label>
+          <label>From<input type="date" value={from} onChange={e => setFrom(e.target.value)}/></label><label>To<input type="date" min={from} value={to} onChange={e => setTo(e.target.value)}/></label>
+          <button type="button" disabled={busy || !selectedSupplierId || !from || !to || to < from} onClick={() => void loadSupplierReports()}>Update statement</button>
+          <button type="button" className="secondary-link" disabled={!supplierStatement} onClick={exportSupplierStatement}><Download size={15}/> Export statement</button>
+        </div>
+        {supplierStatement && <><div className="supplier-ledger-summary"><span>Opening balance<strong>{formatMoney(supplierStatement.openingBalance)}</strong></span><span>Closing balance<strong>{formatMoney(supplierStatement.closingBalance)}</strong></span><span>Transactions<strong>{supplierStatement.entries.length}</strong></span></div>
+          <div className="supplier-ledger-table-wrap"><table className="supplier-ledger-table"><thead><tr><th>Date</th><th>Type / Reference</th><th>Description</th><th>Increase</th><th>Decrease</th><th>Balance</th></tr></thead><tbody>{supplierStatement.entries.map((entry,index) => <tr key={index}><td>{entry.date}</td><td><strong>{entry.type}</strong><small>{entry.reference}</small></td><td>{entry.description}</td><td>{entry.increase ? formatMoney(entry.increase) : "—"}</td><td>{entry.decrease ? formatMoney(entry.decrease) : "—"}</td><td><strong>{formatMoney(entry.balance)}</strong></td></tr>)}</tbody></table></div>
+          {!supplierStatement.entries.length && <p className="report-empty">No supplier transactions in this period.</p>}</>}
+      </div>
+      <div className="supplier-return-report">
+        <div className="panel-title"><div><h2>Purchase return report</h2><p>Supplier credit notes recorded between {from} and {to}.</p></div><button type="button" className="secondary-link" disabled={!purchaseReturns.length} onClick={exportPurchaseReturns}><Download size={15}/> Export returns</button></div>
+        <div className="supplier-return-report-summary"><strong>{purchaseReturns.length} returns</strong><strong>Total credit {formatMoney(purchaseReturns.reduce((sum,x) => sum + x.total, 0))}</strong></div>
+        {purchaseReturns.map(item => <article className="supplier-return-report-row" key={item.id}><div><strong>{item.supplierName}</strong><small>Invoice {item.invoiceNumber} · {new Date(item.returnedAtUtc).toLocaleString("en-IN")}</small><small>{item.reason} · {item.lines.map(line => line.quantity + " × " + line.productId.slice(0,8)).join(", ")}</small></div><strong>{formatMoney(item.total)}</strong></article>)}
+        {!purchaseReturns.length && <p className="report-empty">No supplier returns recorded for this period.</p>}
+      </div>
+      <h2>Money you owe suppliers</h2><p>Enter an amount paid against an invoice.</p><div className="account-list">{unpaid.map(p => <article className="party-card" key={p.id}><div className="party-card-heading"><div><strong>{p.supplierName}</strong><small>Invoice {p.invoiceNumber} · {p.invoiceDate}</small></div><span className="balance-pill debit">Due {formatMoney(p.grandTotal - p.paidAmount - p.returnedAmount)}</span></div><div className="account-payment supplier-payment-form">
         <input aria-label={`Payment for ${p.invoiceNumber}`} type="number" min="0.01" max={p.grandTotal - p.paidAmount - p.returnedAmount} step="0.01" placeholder="Amount paid" value={amounts[p.id] ?? ""} onChange={e => setAmounts(x => ({ ...x, [p.id]: e.target.value }))}/>
         <select aria-label={`Payment method for ${p.invoiceNumber}`} value={paymentMethods[p.id] || "Bank"} onChange={e => setPaymentMethods(x => ({ ...x, [p.id]: e.target.value }))}><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Bank">Bank transfer</option><option value="Card">Card</option></select>
         <input aria-label={`Payment reference for ${p.invoiceNumber}`} type="text" maxLength={120} placeholder="Reference (optional)" value={paymentReferences[p.id] ?? ""} onChange={e => setPaymentReferences(x => ({ ...x, [p.id]: e.target.value }))}/>
