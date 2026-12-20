@@ -169,7 +169,7 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
         var audit = await db.AuditLogs.AsNoTracking().SingleAsync(x => x.TenantId == tenant.TenantId && x.EntityName == "PurchaseReturn" && x.EntityId == result.Id, ct);
         using var doc = System.Text.Json.JsonDocument.Parse(audit.AfterJson ?? "{}");
         var root = doc.RootElement;
-        var linesResult = root.GetProperty("Lines").Deserialize<PurchaseReturnLineRequest[]>() ?? [];
+        var linesResult = System.Text.Json.JsonSerializer.Deserialize<PurchaseReturnLineRequest[]>(root.GetProperty("Lines").GetRawText()) ?? [];
         return new(result.Id, root.GetProperty("PurchaseReceiptId").GetGuid(), root.GetProperty("TaxableAmount").GetDecimal(),
             root.GetProperty("CgstAmount").GetDecimal(), root.GetProperty("SgstAmount").GetDecimal(), root.GetProperty("IgstAmount").GetDecimal(),
             root.GetProperty("Total").GetDecimal(), root.GetProperty("Reason").GetString() ?? "", audit.OccurredAtUtc, result.Replay, linesResult);
