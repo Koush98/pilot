@@ -7,6 +7,10 @@ namespace Pos.Application.Customers;
 
 public sealed record SupplierResponse(Guid Id, string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance, decimal Outstanding);
 public sealed record CreateSupplierRequest(string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance = 0, string OpeningBalanceDirection = "Credit");
+public sealed record SupplierStatementEntry(DateOnly Date, string Type, string Reference, string Description, decimal Increase, decimal Decrease, decimal Balance);
+public sealed record SupplierStatementResponse(Guid SupplierId, string SupplierName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, SupplierStatementEntry[] Entries);
+public sealed record PurchaseReturnReportLine(Guid ProductId, decimal Quantity);
+public sealed record PurchaseReturnReportEntry(Guid Id, Guid PurchaseReceiptId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset ReturnedAtUtc, string Reason, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total, PurchaseReturnReportLine[] Lines);
 
 public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
 {
@@ -24,6 +28,67 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()) + credits.GetValueOrDefault(s.Name.ToLower()))).ToArray();
     }
 
+    public async Task<SupplierStatementResponse> StatementAsync(Guid supplierId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == default || to < from || to.DayNumber - from.DayNumber > 366)
+            throw new AppValidationException(new Dictionary<string, string[]> { ["period"] = ["Choose a valid supplier statement period of up to one year."] });
+        var supplier = await db.Suppliers.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == supplierId, ct)
+            ?? throw new NotFoundException("Supplier was not found.");
+        var name = supplier.Name.ToLower();
+        var invoices = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SupplierName.ToLower() == name)
+            .Select(x => new { x.Id, x.InvoiceNumber, x.InvoiceDate, x.GrandTotal }).ToArrayAsync(ct);
+        var payments = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SupplierName.ToLower() == name)
+            .Select(x => new { x.PurchaseReceiptId, x.Amount, x.Method, x.Reference, x.PaidAtUtc }).ToArrayAsync(ct);
+        var invoiceNumbers = invoices.ToDictionary(x => x.Id, x => x.InvoiceNumber);
+        var events = new List<(DateOnly Date, int Order, SupplierStatementEntry Entry)>();
+        foreach (var invoice in invoices)
+        {
+            var date = invoice.InvoiceDate;
+            events.Add((date, 0, new SupplierStatementEntry(date, "Purchase", invoice.InvoiceNumber, "Supplier invoice", invoice.GrandTotal, 0, 0)));
+        }
+        foreach (var payment in payments)
+        {
+            var date = DateOnly.FromDateTime(payment.PaidAtUtc.UtcDateTime);
+            var creditNote = payment.Method == "CreditNote";
+            var decrease = Math.Abs(payment.Amount);
+            var reference = invoiceNumbers.GetValueOrDefault(payment.PurchaseReceiptId) ?? "Unlinked";
+            var description = creditNote ? "Supplier credit note · " + (payment.Reference ?? "Purchase return") : "Payment · " + payment.Method + (string.IsNullOrWhiteSpace(payment.Reference) ? "" : " · " + payment.Reference);
+            events.Add((date, creditNote ? 2 : 1, new SupplierStatementEntry(date, creditNote ? "Purchase return" : "Payment", reference, description, 0, decrease, 0)));
+        }
+        events.Sort((a, b) => { var date = a.Date.CompareTo(b.Date); if (date != 0) return date; var order = a.Order.CompareTo(b.Order); return order != 0 ? order : string.Compare(a.Entry.Reference, b.Entry.Reference, StringComparison.OrdinalIgnoreCase); });
+        var balance = supplier.OpeningBalance;
+        foreach (var item in events.Where(x => x.Date < from)) balance += item.Entry.Increase - item.Entry.Decrease;
+        var opening = balance;
+        var entries = new List<SupplierStatementEntry>();
+        foreach (var item in events.Where(x => x.Date >= from && x.Date <= to))
+        {
+            balance += item.Entry.Increase - item.Entry.Decrease;
+            entries.Add(item.Entry with { Balance = balance });
+        }
+        return new SupplierStatementResponse(supplier.Id, supplier.Name, from, to, opening, balance, entries.ToArray());
+    }
+
+    public async Task<PurchaseReturnReportEntry[]> PurchaseReturnsAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == default || to < from || to.DayNumber - from.DayNumber > 366)
+            throw new AppValidationException(new Dictionary<string, string[]> { ["period"] = ["Choose a valid purchase return reporting period of up to one year."] });
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var audits = await db.AuditLogs.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.Action == "PurchaseReturned" && x.OccurredAtUtc >= start && x.OccurredAtUtc < end)
+            .OrderByDescending(x => x.OccurredAtUtc).ToArrayAsync(ct);
+        if (audits.Length == 0) return [];
+        var payloads = audits.Select(a => (Audit: a, Payload: System.Text.Json.JsonSerializer.Deserialize<Pos.Application.Inventory.PurchaseReturnAuditPayload>(a.AfterJson ?? "{}")!)).ToArray();
+        var ids = payloads.Select(x => x.Payload.PurchaseReceiptId).Distinct().ToArray();
+        var invoices = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && ids.Contains(x.Id))
+            .Select(x => new { x.Id, x.SupplierName, x.InvoiceNumber, x.InvoiceDate }).ToDictionaryAsync(x => x.Id, ct);
+        return payloads.Where(x => invoices.ContainsKey(x.Payload.PurchaseReceiptId)).Select(x =>
+        {
+            var invoice = invoices[x.Payload.PurchaseReceiptId]; var p = x.Payload;
+            return new PurchaseReturnReportEntry(x.Audit.EntityId, p.PurchaseReceiptId, invoice.SupplierName, invoice.InvoiceNumber, invoice.InvoiceDate,
+                x.Audit.OccurredAtUtc, p.Reason, p.TaxableAmount, p.CgstAmount, p.SgstAmount, p.IgstAmount, p.Total,
+                p.Lines.Select(line => new PurchaseReturnReportLine(line.ProductId, line.Quantity)).ToArray());
+        }).ToArray();
+    }
     public async Task<SupplierResponse> CreateAsync(CreateSupplierRequest request, CancellationToken ct)
     {
         var name = request.Name?.Trim() ?? "";
