@@ -2156,3 +2156,9 @@ td strong { color: var(--text); }
 .purchase-return-history article > div { display:grid; gap:4px; min-width:0; }
 .purchase-return-history article strong { font-size:11px; }
 .purchase-return-history article small { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+
+
+.purchase-return-tax-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.purchase-return-tax-grid label { display:grid; gap:5px; color:var(--muted); font-size:10px; }
+.purchase-return-tax-grid input { min-width:0; width:100%; }
+@media(max-width:520px) { .purchase-return-tax-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
