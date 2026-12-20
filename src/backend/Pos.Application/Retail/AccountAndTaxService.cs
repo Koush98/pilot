@@ -8,6 +8,8 @@ namespace Pos.Application.Retail;
 
 public sealed record CustomerBalance(Guid CustomerId, string CustomerName, string? Phone, decimal CreditLimit, decimal Outstanding, decimal AvailableCredit);
 public sealed record AccountEntryResponse(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc);
+public sealed record CustomerStatementEntry(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc, decimal Balance);
+public sealed record CustomerStatementResponse(Guid CustomerId, string CustomerName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, CustomerStatementEntry[] Entries);
 public sealed record RepaymentRequest(Guid ClientGeneratedId, decimal Amount, string Method, string? Reference);
 public sealed record SupplierPaymentRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, decimal Amount, string Method, string? Reference);
 public sealed record SupplierPaymentSummary(Guid Id, string SupplierName, string InvoiceNumber, decimal Amount, string Method, string? Reference, DateTimeOffset PaidAtUtc);
@@ -29,6 +31,27 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
         return await db.CustomerAccountEntries.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.CustomerId == customerId).OrderByDescending(x => x.OccurredAtUtc).Take(200).Select(x => new AccountEntryResponse(x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc)).ToArrayAsync(ct);
     }
 
+    public async Task<CustomerStatementResponse> CustomerStatementAsync(Guid customerId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == default || to < from || to.DayNumber - from.DayNumber > 366)
+            throw RetailTransactions.Invalid("period", "Choose a valid customer statement period of up to one year.");
+        var customer = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.TenantId == tenant.TenantId && c.Id == customerId, ct)
+            ?? throw new NotFoundException("Customer was not found.");
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var query = db.CustomerAccountEntries.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.CustomerId == customerId);
+        var opening = await query.Where(x => x.OccurredAtUtc < start).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
+        var source = await query.Where(x => x.OccurredAtUtc >= start && x.OccurredAtUtc < end)
+            .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
+            .Select(x => new { x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc }).ToArrayAsync(ct);
+        var balance = opening;
+        var entries = source.Select(x =>
+        {
+            balance += x.Amount;
+            return new CustomerStatementEntry(x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc, balance);
+        }).ToArray();
+        return new CustomerStatementResponse(customer.Id, customer.DisplayName, from, to, opening, balance, entries);
+    }
     public async Task<AccountEntryResponse> RecordRepaymentAsync(Guid customerId, RepaymentRequest r, CancellationToken ct)
     {
         if (r.ClientGeneratedId == Guid.Empty || r.Amount <= 0 || r.Amount != Money.Round(r.Amount) || r.Method is not ("Cash" or "UPI" or "Card" or "Bank")) throw RetailTransactions.Invalid("repayment", "Choose a customer, payment method, and valid amount.");
