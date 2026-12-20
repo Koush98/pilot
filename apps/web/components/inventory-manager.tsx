@@ -106,6 +106,17 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
         {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
         <div className="item-form-actions"><button className="primary-link" disabled={busy || !client || !products.length}>{busy ? "Saving…" : rows.length ? `Save ${rows.length} rows` : "Save opening stock"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
       </form></section></div>}
+    {active === "transfer" && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Transfer stock" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Transfer stock</h2><p>Move quantities between tenant warehouses. Both ledger entries are recorded together.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
+      <form className="form-panel" onSubmit={saveTransfer}>
+        <label>Item<select name="productId" required>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></label>
+        <label>From warehouse<select name="fromWarehouseId" required>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
+        <label>To warehouse<select name="toWarehouseId" required>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id} disabled={warehouse.id === warehouses[0]?.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
+        <label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required/></label>
+        <label>Unit cost (optional)<input name="unitCost" type="number" min="0" step="0.01"/></label>
+        <label>Reason<input name="reason" maxLength={200} placeholder="Branch replenishment, warehouse move…"/></label>
+        {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
+        <div className="item-form-actions"><button className="primary-link" disabled={busy || warehouses.length < 2 || !products.length}>{busy ? "Transferring…" : "Confirm transfer"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
+      </form></section></div>}
     <section className="supplier-balance-panel" aria-labelledby="supplier-balance-title">
       <div className="supplier-balance-heading"><div><h3 id="supplier-balance-title">Supplier balances</h3><p>Outstanding amounts based on recorded purchases and opening balances.</p></div><button type="button" className="secondary-link" onClick={() => void refreshSuppliers()}>Refresh</button></div>
       {suppliers.length > 0 && <label className="supplier-search">Search suppliers<input value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} placeholder="Supplier or phone"/></label>}
