@@ -100,8 +100,12 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await expect(page.getByRole("region", { name: "Correction receipt", exact: true })).toContainText("Void");
   const heldResponse = await request.post(`${api}/sales/hold`, { headers, data: { locationId: boot.locationId, terminalId: boot.terminalId, clientGeneratedId: crypto.randomUUID(), lines: [{ productId: product.id, quantity: 1, discountAmount: 0 }] } });
   expect(heldResponse.ok()).toBeTruthy(); const held = await heldResponse.json();
-  await page.goto("/pos");
+  await page.goto("/sales");
   const heldRow = page.locator(".mini-sale").filter({ hasText: held.invoiceNumber });
+  await heldRow.getByRole("link", { name: "Resume", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Resumed bill" })).toBeVisible();
+  await expect(page.getByRole("spinbutton", { name: `Quantity ${product.name}` })).toHaveValue("1");
+  await page.goto("/sales");
   await heldRow.getByRole("button", { name: "Void", exact: true }).click();
   await corrections.getByLabel("Reason", { exact: true }).fill("Abandoned cart");
   await corrections.getByRole("button", { name: "Calculate reversal", exact: true }).click();

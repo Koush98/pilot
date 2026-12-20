@@ -53,6 +53,11 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   expect(itemSearch).not.toBeNull();
   expect(liveBill).not.toBeNull();
   expect(liveBill!.x).toBeGreaterThan(itemSearch!.x + itemSearch!.width - 8);
+  const filters = await page.getByLabel("Filter items").boundingBox();
+  const searchField = await page.getByLabel("Scan barcode or search product").boundingBox();
+  expect(filters!.y + filters!.height).toBeLessThan(searchField!.y);
+  await expect(page.getByText("Find a past bill", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Held bills", { exact: true })).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileBillButton = page.getByRole("button", { name: /View bill/ });
