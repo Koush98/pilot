@@ -35,7 +35,8 @@ export function parseProductCsv(text) {
   return data.map((values, index) => {
     if (values.length !== header.length) throw new Error(`Row ${index + 2}: expected ${header.length} columns.`);
     const clean = values.map(v => v.trim());
-    const record = Object.fromEntries(headers.map((key, i) => [key, clean[i] ?? ""]));
+    const mapped = hasCategory ? clean : [clean[0], "", ...clean.slice(1)];
+    const record = Object.fromEntries(headers.map((key, i) => [key, mapped[i] ?? ""]));
     const money = /^\d+(\.\d{1,2})?$/;
     const gst = /^(\d+(\.\d{1,3})?)?$/;
     const multiple = /^\d+(\.\d{1,3})?$/;
