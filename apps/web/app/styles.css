@@ -2162,3 +2162,23 @@ td strong { color: var(--text); }
 .purchase-return-tax-grid label { display:grid; gap:5px; color:var(--muted); font-size:10px; }
 .purchase-return-tax-grid input { min-width:0; width:100%; }
 @media(max-width:520px) { .purchase-return-tax-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+
+.supplier-ledger-panel,.supplier-return-report { display:grid; gap:12px; margin:18px 0 24px; padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--surface, #fff); }
+.supplier-ledger-panel .panel-title,.supplier-return-report .panel-title { margin:0; }
+.supplier-ledger-filters { display:flex; align-items:end; flex-wrap:wrap; gap:10px; }
+.supplier-ledger-filters label { display:grid; gap:5px; min-width:130px; color:var(--muted); font-size:11px; }
+.supplier-ledger-filters select,.supplier-ledger-filters input { min-width:0; }
+.supplier-ledger-summary,.supplier-return-report-summary { display:flex; flex-wrap:wrap; gap:12px; }
+.supplier-ledger-summary span { display:grid; gap:4px; min-width:140px; padding:10px 12px; border-radius:9px; background:var(--surface-muted, #f8fafc); color:var(--muted); font-size:10px; }
+.supplier-ledger-summary strong { color:var(--text); font-size:14px; }
+.supplier-ledger-table-wrap { overflow-x:auto; width:100%; }
+.supplier-ledger-table { width:100%; border-collapse:collapse; min-width:720px; font-size:11px; }
+.supplier-ledger-table th,.supplier-ledger-table td { padding:10px 9px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+.supplier-ledger-table th { color:var(--muted); font-size:10px; font-weight:600; white-space:nowrap; }
+.supplier-ledger-table td small { display:block; margin-top:3px; color:var(--muted); }
+.supplier-return-report-row { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; padding:11px 0; border-bottom:1px solid var(--line); }
+.supplier-return-report-row > div { display:grid; gap:4px; min-width:0; }
+.supplier-return-report-row strong { font-size:12px; }
+.supplier-return-report-row small { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+@media(max-width:620px) { .supplier-ledger-panel,.supplier-return-report { padding:12px; } .supplier-ledger-filters label { flex:1 1 130px; } }
