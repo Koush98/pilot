@@ -259,7 +259,7 @@ public sealed class PostgresRetailFlowTests
         Assert.True((await replay.Content.ReadFromJsonAsync<StockTransferResponse>(JsonOptions))!.IdempotentReplay);
         var balances = await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances", JsonOptions);
         Assert.Equal(7, balances!.Single(x => x.WarehouseId == bootstrap.WarehouseId && x.ProductId == product.Id).QuantityOnHand);
-        Assert.Equal(3, balances.Single(x => x.WarehouseId == destinationId && x.ProductId == product.Id).QuantityOnHand);
+        Assert.Equal(3, balances!.Single(x => x.WarehouseId == destinationId && x.ProductId == product.Id).QuantityOnHand);
         var count = new StockCountRequest(Guid.NewGuid(), product.Id, destinationId, 4, "Cycle count");
         var counted = await client.PostAsJsonAsync("/api/v1/inventory/counts", count, JsonOptions);
         counted.EnsureSuccessStatusCode();
