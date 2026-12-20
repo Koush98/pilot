@@ -40,6 +40,7 @@ export default function PosPage() {
   const commandId = useRef("");
   const savedHeld = useRef(false);
   const [recovering, setRecovering] = useState(false);
+  const [mobileBillOpen, setMobileBillOpen] = useState(false);
   const pending = useRef<{ hold: boolean; body: Record<string, unknown>; tender: { method: string; amount: number; amountTendered: number; reference: null }[] } | null>(null);
   const [payments, setPayments] = useState([{ method: "Cash", amount: "", tendered: "" }]);
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
@@ -89,7 +90,7 @@ export default function PosPage() {
         : [...lines, { ...product, quantity: 1, discount: 0, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
     setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
-    setReceipt(null); setError(""); scanner.current?.focus();
+    setReceipt(null); setError(""); setMobileBillOpen(true); scanner.current?.focus();
   }
 
   async function scan(event: FormEvent) {
@@ -152,54 +153,44 @@ export default function PosPage() {
     })));
   }
 
-  return <main className="pos">
+  return <main className={`pos ${mobileBillOpen ? "mobile-bill-open" : ""}`}>
     <section className="pos-left">
-      <header className="pos-header"><div><p className="eyebrow">{context?.tenantName ?? "PILOT SHOP DESK"}</p><h1>Billing</h1><span className="sync-status">Scan or find items, build the bill, and take payment.</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><a className="secondary-link" href="/">Back office</a></div></header>
+      <header className="pos-header"><div><p className="eyebrow">{context?.tenantName ?? "PILOT SHOP DESK"}</p><h1>Billing</h1><span className="sync-status">Search, choose, and add items to the bill.</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><a className="secondary-link" href="/">Back office</a></div></header>
       {error && <p role="alert" className="sync-error">{error}</p>}
-      <section className="current-bill-panel" aria-label="Current bill">
-        <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? (client ? "Shop setup required · add a location and terminal in Settings." : "Loading your shop…")}</span></div>
-        <div className={`bill-entry-controls ${terminals.length <= 1 ? "single-terminal" : ""}`}>
-          <div className="bill-item-search"><label htmlFor="billing-item-query">Find item</label><form className="scan-box" onSubmit={scan}><Search size={18}/><input id="billing-item-query" ref={scanner} autoFocus value={query} onChange={e => { setQuery(e.target.value); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
-            if (!products.length) return;
-            if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, products.length - 1)); }
-            if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex(i => Math.max(i - 1, 0)); }
-          }} aria-label="Scan barcode or search product" placeholder="Scan barcode or type an item name" disabled={busy}/></form><small className="search-hint">Enter adds the first match · ↑ / ↓ chooses another</small>
-            <div className="item-search-filters" aria-label="Filter items">
-              <label><span>Category</span><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => { setItemFilters(filters => ({ ...filters, categoryId: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All categories</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-              <label><span>Unit</span><select aria-label="Filter by unit" value={itemFilters.unit} onChange={e => { setItemFilters(filters => ({ ...filters, unit: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All units</option>{productFilters.units.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
-              <label><span>Brand</span><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setItemFilters(filters => ({ ...filters, brand: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
-            </div>
-            {searchIsActive && <div className="quick-grid" aria-label="Matching items">{products.map((p, index) => <button className={`product-tile ${index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onClick={() => { add(p); setQuery(""); setProducts([]); setMatchedSearchKey(""); }}><span>{p.name}</span><small>{[p.brand, p.type, p.size, p.sku].filter(Boolean).join(" · ") || p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}{matchedSearchKey === searchKey && products.length === 0 && <p className="item-search-empty">No items match. Change a filter or search by name, SKU, brand, or barcode.</p>}</div>}
+      <section className="bill-search-panel" aria-label="Find items">
+        <div className="bill-panel-heading"><div><p className="eyebrow">ITEMS</p><h2>Find products</h2></div><span>Scan a barcode or search by name, brand, SKU</span></div>
+        <div className="bill-item-search"><label htmlFor="billing-item-query">Search items</label><form className="scan-box" onSubmit={scan}><Search size={18}/><input id="billing-item-query" ref={scanner} autoFocus value={query} onChange={e => { setQuery(e.target.value); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
+          if (!products.length) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, products.length - 1)); }
+          if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex(i => Math.max(i - 1, 0)); }
+        }} aria-label="Scan barcode or search product" placeholder="Item name, brand, SKU or barcode" disabled={busy}/></form><small className="search-hint">Press Enter to add · use ↑ / ↓ to choose</small>
+          <div className="item-search-filters" aria-label="Filter items">
+            <label><span>Category</span><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => { setItemFilters(filters => ({ ...filters, categoryId: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All categories</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+            <label><span>Unit</span><select aria-label="Filter by unit" value={itemFilters.unit} onChange={e => { setItemFilters(filters => ({ ...filters, unit: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All units</option>{productFilters.units.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
+            <label><span>Brand</span><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setItemFilters(filters => ({ ...filters, brand: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
           </div>
-          <CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>
-          {terminals.length > 1 && <label className="bill-terminal">Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
-            const terminal = terminals.find(t => t.terminalId === e.target.value);
-            if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); }
-          }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>}
+          {searchIsActive && <div className="quick-grid" aria-label="Matching items">{products.map((p, index) => <button className={`product-tile ${index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onClick={() => { add(p); setQuery(""); setProducts([]); setMatchedSearchKey(""); }}><span>{p.name}</span><small>{[p.brand, p.type, p.size, p.sku].filter(Boolean).join(" · ") || p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}{matchedSearchKey === searchKey && products.length === 0 && <p className="item-search-empty">No matching items. Try another search or filter.</p>}</div>}
         </div>
-        <div className="bill-cart-wrap">
-          <Cart lines={cart} disabled={busy || recovering} onChange={setCart} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>
-          {cart.length > 0 && <div className="bill-quickbar" role="group" aria-label="Bill total">
-            <div><small>{cart.reduce((n, l) => n + l.quantity, 0)} item{cart.reduce((n, l) => n + l.quantity, 0) === 1 ? "" : "s"}</small><strong>{formatMoney(total)}</strong></div>
-            <button type="button" className="primary-link" onClick={() => document.getElementById("bill-payment-area")?.scrollIntoView({ behavior: "smooth", block: "end" })}>Review and pay<ChevronDown size={17}/></button>
-          </div>}
-        </div>
+      </section>
+      <aside className="bill-history">
+        <section className="past-bills-panel"><h2>Find a past bill</h2><label className="history-search"><span>Bill number or customer</span><input value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search bills" aria-label="Search bills by number or customer"/></label>
+          <div className="past-bill-list">{visibleHistory.map(s => { const credit = s.payments.filter(p => p.method.toLowerCase() === "credit").reduce((sum, p) => sum + p.amount, 0); return <button type="button" className={`past-bill-row ${selectedHistory?.id === s.id ? "selected" : ""}`} key={s.id} onClick={() => { setSelectedHistory(s); setReceipt(s); setMobileBillOpen(true); }}><span><strong>{s.invoiceNumber}</strong><small>{s.receipt?.customerName || "Walk-in"}</small></span><span><strong>{formatMoney(s.grandTotal)}</strong><small>{credit > 0 ? `Credit ${formatMoney(credit)}` : "Paid"}</small></span></button>; })}{visibleHistory.length === 0 && <p className="muted history-empty">{historySearch ? "No bills match this search." : "No bills found yet."}</p>}</div>
+          {selectedHistory && <div className="selected-bill-summary"><strong>{selectedHistory.invoiceNumber}</strong><span>{selectedHistory.receipt?.customerName || "Walk-in"}</span><span>Total {formatMoney(selectedHistory.grandTotal)}</span><span>Credit sale {formatMoney(selectedHistory.payments.filter(p => p.method.toLowerCase() === "credit").reduce((sum, p) => sum + p.amount, 0))}</span></div>}
+        </section>
+        <section className="held-sales"><h2>Held bills</h2>{held.length === 0 ? <span className="muted">No held bills</span> : held.map(s => <div className="mini-sale" key={s.id}><span>{s.invoiceNumber}</span><strong>{formatMoney(s.grandTotal)}</strong><button disabled={busy || recovering || cart.length > 0} onClick={() => { resume(s); setMobileBillOpen(true); }}>Resume</button>{canVoid && <button disabled={busy || recovering} onClick={() => setVoiding(s)}>Void</button>}</div>)}</section>
+      </aside>
+    </section>
+    <section className="current-bill-panel" aria-label="Live bill preview">
+        <div className="panel-title"><div><p className="eyebrow">LIVE PREVIEW</p><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2></div><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? (client ? "Shop setup required · add a location and terminal in Settings." : "Loading your shop…")}</span></div>
+        <div className="bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>{terminals.length > 1 && <label className="bill-terminal">Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => { const terminal = terminals.find(t => t.terminalId === e.target.value); if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); } }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>}</div>
+        <div className="bill-cart-wrap"><Cart lines={cart} disabled={busy || recovering} onChange={setCart} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/></div>
         <div className="bill-summary-footer" id="bill-payment-area">
           <div className="bill-total"><small>BILL TOTAL</small><strong>{formatMoney(total)}</strong><span>GST: {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span>{!activeHeld && <details className="bill-tax-details"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)}</span><span>Discount {formatMoney(totals.discountTotal)}</span><span>Taxable value {formatMoney(totals.taxableAmount)}</span><span>GST included/added {formatMoney(totals.taxTotal)}</span></details>}</div>
           <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering}/><div className="bill-actions"><button className="secondary-link" disabled={busy || recovering || cart.length === 0} onClick={() => submit(true)}><PauseCircle size={17}/>Hold</button><button className="secondary-link" disabled={busy || recovering} onClick={clear}>Clear</button><button className="complete-sale" disabled={busy || !client || cart.length === 0} onClick={() => submit(false)}><ReceiptText size={18}/>{busy ? "Saving bill…" : "Save bill"}</button></div></div>
         </div>
         {receipt && <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div>}
       </section>
-    </section>
-    <aside className="bill-history">
-      <section className="past-bills-panel"><h2>Find a past bill</h2><label className="history-search"><span>Bill number or customer</span><input value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search bills" aria-label="Search bills by number or customer"/></label>
-        <div className="past-bill-list">{visibleHistory.map(s => { const credit = s.payments.filter(p => p.method.toLowerCase() === "credit").reduce((sum, p) => sum + p.amount, 0); return <button type="button" className={`past-bill-row ${selectedHistory?.id === s.id ? "selected" : ""}`} key={s.id} onClick={() => { setSelectedHistory(s); setReceipt(s); }}>
-          <span><strong>{s.invoiceNumber}</strong><small>{s.receipt?.customerName || "Walk-in"}</small></span><span><strong>{formatMoney(s.grandTotal)}</strong><small>{credit > 0 ? `Credit ${formatMoney(credit)}` : "Paid"}</small></span>
-        </button>; })}{visibleHistory.length === 0 && <p className="muted history-empty">{historySearch ? "No bills match this search." : "No bills found. New sales appear here."}</p>}</div>
-        {selectedHistory && <div className="selected-bill-summary"><strong>{selectedHistory.invoiceNumber}</strong><span>{selectedHistory.receipt?.customerName || "Walk-in"}</span><span>Total {formatMoney(selectedHistory.grandTotal)}</span><span>Credit sale {formatMoney(selectedHistory.payments.filter(p => p.method.toLowerCase() === "credit").reduce((sum, p) => sum + p.amount, 0))}</span></div>}
-      </section>
-      <section className="held-sales"><h2>Held bills</h2>{held.length === 0 ? <span className="muted">No held bills</span> : held.map(s => <div className="mini-sale" key={s.id}><span>{s.invoiceNumber}</span><strong>{formatMoney(s.grandTotal)}</strong><button disabled={busy || recovering || cart.length > 0} onClick={() => resume(s)}>Resume</button>{canVoid && <button disabled={busy || recovering} onClick={() => setVoiding(s)}>Void</button>}</div>)}</section>
-      {voiding && client && <section><button className="secondary-link" onClick={() => setVoiding(null)}>Close reversal</button><RetailCorrections key={voiding.id} client={client} sale={voiding} onRecorded={() => { setHeld(list => list.filter(s => s.id !== voiding.id)); if (activeHeld?.id === voiding.id) clear(); }}/></section>}
-    </aside>
+      <button className="mobile-bill-toggle" type="button" onClick={() => setMobileBillOpen(open => !open)}><span>{mobileBillOpen ? "Back to items" : "View bill"}</span><strong>{formatMoney(total)}</strong><ChevronDown size={18}/></button>
+      {voiding && client && <div className="pos-void-panel"><button className="secondary-link" onClick={() => setVoiding(null)}>Close reversal</button><RetailCorrections key={voiding.id} client={client} sale={voiding} onRecorded={() => { setHeld(list => list.filter(s => s.id !== voiding.id)); if (activeHeld?.id === voiding.id) clear(); }}/></div>}
   </main>;
 }

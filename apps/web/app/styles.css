@@ -2127,6 +2127,85 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
   .supplier-search { max-width: none; }
 }
 
+/* Billing: item finding on the left, live sale preview on the right. */
+.pos { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 0; overflow: hidden; }
+.pos-left { display: flex; min-height: 0; padding: 22px; overflow: auto; }
+.pos-header { flex: 0 0 auto; }
+.bill-search-panel { min-width: 0; padding: 18px; border: 1px solid #dce6de; border-radius: 14px; background: #fffefa; box-shadow: var(--shadow); }
+.bill-panel-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+.bill-panel-heading h2 { margin: 2px 0 0; color: #193b34; font-size: 19px; }
+.bill-panel-heading > span { max-width: 210px; color: #748078; font-size: 12px; text-align: right; }
+.bill-item-search { position: relative; z-index: 3; display: grid; gap: 7px; color: #294548; font-size: 12px; font-weight: 700; }
+.bill-item-search .scan-box { min-height: 48px; height: 48px; gap: 9px; padding-inline: 12px; border-color: #b8ccc6; border-radius: 10px; background: #fff; }
+.bill-item-search .scan-box input { min-height: 44px; font-size: 14px; }
+.bill-item-search .quick-grid { position: absolute; z-index: 20; top: calc(100% + 6px); inset-inline: 0; max-height: min(360px, 55vh); margin: 0; overflow: auto; border: 1px solid #ceded8; border-radius: 10px; background: white; box-shadow: 0 14px 34px rgba(25,50,57,.18); }
+.bill-item-search .product-tile { min-height: 48px; }
+.item-search-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.item-search-filters label { display: grid; gap: 5px; min-width: 0; color: #67766e; font-size: 11px; font-weight: 650; }
+.item-search-filters select { min-width: 0; min-height: 40px; padding-inline: 8px; border: 1px solid #d8e1db; border-radius: 8px; background: white; color: #263d34; }
+.current-bill-panel { min-height: 0; margin: 18px 18px 18px 0; padding: 18px; border-color: #dce6de; border-radius: 14px; background: #fffefa; box-shadow: var(--shadow); }
+.current-bill-panel .panel-title { gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid #e7ece6; }
+.current-bill-panel .panel-title h2 { margin: 2px 0 0; color: #193b34; font-size: 20px; }
+.current-bill-panel .panel-title > span { max-width: 45%; text-align: right; }
+.bill-customer-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: end; }
+.bill-customer-controls .customer-picker { min-width: 0; }
+.current-bill-panel .bill-cart-wrap { min-height: 120px; }
+.current-bill-panel .cart-lines { min-height: 120px; max-height: min(40vh, 430px); overflow: auto; }
+.current-bill-panel .bill-summary-footer { grid-template-columns: minmax(130px,.65fr) minmax(0,1.35fr); margin: 0 -18px -18px; padding: 15px 18px; border-radius: 0 0 14px 14px; background: #183f35; color: #fff; }
+.current-bill-panel .bill-total small { color: #b9d8c6; }
+.current-bill-panel .bill-total strong { color: #fff; font-size: 29px; }
+.current-bill-panel .bill-total span { color: #d9e8db; }
+.current-bill-panel .bill-payment { grid-template-columns: minmax(0,1fr); }
+.current-bill-panel .bill-actions { grid-template-columns: auto auto minmax(130px,1fr); }
+.current-bill-panel .bill-actions > button { min-height: 42px; }
+.bill-history { min-height: 0; padding: 0; overflow: visible; }
+.past-bills-panel { min-height: 180px; max-height: 320px; padding: 14px; }
+.past-bill-list { min-height: 70px; }
+.mobile-bill-toggle { display: none; }
+.pos-void-panel { position: fixed; z-index: 80; inset: 6vh 6vw; overflow: auto; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #fffefa; box-shadow: 0 24px 80px #10251c55; }
+@media (min-width: 1001px) {
+  .pos { grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr); }
+  .pos-left { padding: 24px; gap: 14px; }
+  .bill-history { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .current-bill-panel { margin: 18px 24px 18px 0; }
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  .pos { display: grid; min-height: 100dvh; height: auto; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start; overflow: visible; }
+  .pos-left { padding: 18px; overflow: visible; }
+  .bill-history { display: grid; grid-template-columns: 1fr; padding: 0; }
+  .current-bill-panel { position: sticky; top: 16px; margin: 18px 18px 18px 0; }
+}
+@media (max-width: 720px) {
+  .pos { display: block; height: auto; min-height: 100dvh; overflow: visible; padding-bottom: 78px; }
+  .pos-left { padding: 14px 12px 12px; overflow: visible; }
+  .pos-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  .pos-header .toolbar { display: flex; flex-wrap: wrap; justify-content: end; }
+  .pos-header .toolbar .secondary-link { min-height: 36px; padding-inline: 9px; font-size: 11px; }
+  .bill-search-panel { padding: 14px; border-radius: 12px; }
+  .bill-panel-heading { display: block; margin-bottom: 11px; }
+  .bill-panel-heading > span { display: block; max-width: none; margin-top: 5px; text-align: left; }
+  .bill-item-search .quick-grid { max-height: min(42dvh, 330px); }
+  .item-search-filters { gap: 6px; }
+  .item-search-filters select { min-height: 40px; padding-inline: 5px; font-size: 11px; }
+  .bill-history { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 0; }
+  .past-bills-panel { min-height: 0; max-height: none; }
+  .held-sales { display: none; }
+  .current-bill-panel { display: none; position: fixed; z-index: 100; inset: 0; width: 100%; height: 100dvh; min-height: 0; margin: 0; overflow: auto; padding: max(14px, env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: #f5f7f1; box-shadow: none; }
+  .mobile-bill-open .current-bill-panel { display: flex; }
+  .current-bill-panel .bill-cart-wrap { min-height: 90px; }
+  .current-bill-panel .cart-lines { min-height: 90px; max-height: 28dvh; }
+  .current-bill-panel .bill-summary-footer { grid-template-columns: 1fr; gap: 12px; margin: 0 -12px -18px; padding: 14px 12px calc(18px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; }
+  .current-bill-panel .bill-payment { grid-template-columns: minmax(0,1fr); }
+  .current-bill-panel .bill-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .current-bill-panel .bill-actions .complete-sale { grid-column: 1 / -1; min-height: 50px; font-size: 15px; }
+  .bill-customer-controls { grid-template-columns: minmax(0,1fr); }
+  .mobile-bill-toggle { position: fixed; z-index: 95; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; display: flex; min-height: 54px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border: 0; border-radius: 14px; background: #0d765a; color: white; box-shadow: 0 8px 24px #123f3044; font-weight: 700; }
+  .mobile-bill-toggle strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .mobile-bill-open .mobile-bill-toggle { position: fixed; top: 12px; right: 12px; bottom: auto; left: auto; min-height: 40px; padding: 0 12px; border: 1px solid #d6e2d9; background: white; color: #24513e; box-shadow: 0 4px 16px #123f3020; }
+  .mobile-bill-open .mobile-bill-toggle strong, .mobile-bill-open .mobile-bill-toggle svg { display: none; }
+  .pos-void-panel { inset: 2vh 3vw; padding: 12px; }
+}
+
 
 /* Purchase entry: make invoice lines and payable totals easy to review. */
 .purchase-lines-review, .purchase-total-review {
