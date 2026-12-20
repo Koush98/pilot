@@ -24,9 +24,10 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
   const [warehouses, setWarehouses] = useState<InventoryWarehouseResponse[]>([]);
   const [stockBalances, setStockBalances] = useState<StockBalanceResponse[]>([]);
   const [transferRequestId, setTransferRequestId] = useState("");
+  const [countRequestId, setCountRequestId] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [supplierLoading, setSupplierLoading] = useState(true);
-  const [active, setActive] = useState<"opening" | "purchase" | "transfer" | null>(null);
+  const [active, setActive] = useState<"opening" | "purchase" | "transfer" | "count" | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
   useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const [supplierRows, warehouseRows, balanceRows] = await Promise.all([client!.suppliers(), client!.inventoryWarehouses(), client!.inventoryBalances()]); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); setWarehouses(warehouseRows); setStockBalances(balanceRows); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
@@ -87,6 +88,27 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
     } finally { setBusy(false); }
   }
 
+  async function saveCount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!client) return;
+    const data = new FormData(event.currentTarget);
+    const productId = String(data.get("productId") || "");
+    const warehouseId = String(data.get("warehouseId") || "");
+    const countedQuantity = Number(data.get("countedQuantity"));
+    const reason = String(data.get("reason") || "").trim();
+    if (!productId || !warehouseId || !Number.isFinite(countedQuantity) || countedQuantity < 0 || !reason) {
+      setError("Choose an item and warehouse, enter the counted quantity and provide a reason."); return;
+    }
+    const requestId = countRequestId || crypto.randomUUID(); setCountRequestId(requestId);
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await client.stockCount({ clientGeneratedId: requestId, productId, warehouseId, countedQuantity, reason });
+      setMessage(result.adjustment === 0 ? "Count recorded. System quantity already matched the physical count." : "Count recorded. Stock adjusted by " + result.adjustment + ".");
+      setCountRequestId(""); setStockBalances(await client.inventoryBalances()); setActive(null);
+    } catch (e) {
+      setError((e instanceof Error ? e.message : "Stock count could not be confirmed.") + " Keep this form open and retry only after checking the stock ledger; the same request ID will be reused.");
+    } finally { setBusy(false); }
+  }
+
   async function refreshSuppliers() { if (!client) return; setSupplierLoading(true); try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } finally { setSupplierLoading(false); } }
   const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));
   function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
@@ -96,6 +118,7 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
       <button type="button" className="stock-action-card" onClick={() => { setActive("opening"); setError(""); setMessage(""); }}><span className="stock-action-icon"><PackagePlus size={21}/></span><strong>Opening stock</strong><small>Enter starting quantities or upload a CSV</small><span className="stock-action-cta">Add opening stock</span></button>
       <button type="button" className="stock-action-card" onClick={() => { setActive("purchase"); setError(""); setMessage(""); }}><span className="stock-action-icon"><ShoppingBasket size={21}/></span><strong>Purchase</strong><small>Receive items and record supplier invoice details</small><span className="stock-action-cta">Record purchase</span></button>
       <button type="button" className="stock-action-card" onClick={() => { setActive("transfer"); setError(""); setMessage(""); }}><span className="stock-action-icon"><Boxes size={21}/></span><strong>Transfer stock</strong><small>Move stock between warehouses without changing total stock</small><span className="stock-action-cta">Transfer stock</span></button>
+      <button type="button" className="stock-action-card" onClick={() => { setActive("count"); setError(""); setMessage(""); }}><span className="stock-action-icon"><ClipboardCheck size={21}/></span><strong>Stock count</strong><small>Reconcile physical quantity against the inventory ledger</small><span className="stock-action-cta">Record stock count</span></button>
     </div>
     {active === "opening" && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><section role="dialog" aria-modal="true" aria-label="Opening stock" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Opening stock</h2><p>Set the quantity currently on hand.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
       <form className="form-panel" onSubmit={saveOpening}>
@@ -109,13 +132,22 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
     {active === "transfer" && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Transfer stock" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Transfer stock</h2><p>Move quantities between tenant warehouses. Both ledger entries are recorded together.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
       <form className="form-panel" onSubmit={saveTransfer}>
         <label>Item<select name="productId" required>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></label>
-        <label>From warehouse<select name="fromWarehouseId" required>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
-        <label>To warehouse<select name="toWarehouseId" required>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id} disabled={warehouse.id === warehouses[0]?.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
+        <label>From warehouse<select name="fromWarehouseId" required defaultValue={warehouses[0]?.id}>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
+        <label>To warehouse<select name="toWarehouseId" required defaultValue={warehouses[1]?.id || ""}>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
         <label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required/></label>
         <label>Unit cost (optional)<input name="unitCost" type="number" min="0" step="0.01"/></label>
         <label>Reason<input name="reason" maxLength={200} placeholder="Branch replenishment, warehouse move…"/></label>
         {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
         <div className="item-form-actions"><button className="primary-link" disabled={busy || warehouses.length < 2 || !products.length}>{busy ? "Transferring…" : "Confirm transfer"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
+      </form></section></div>}
+    {active === "count" && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Physical stock count" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Physical stock count</h2><p>Enter the quantity physically counted. The difference will be posted as one auditable adjustment.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
+      <form className="form-panel" onSubmit={saveCount}>
+        <label>Item<select name="productId" required>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></label>
+        <label>Warehouse<select name="warehouseId" required>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
+        <label>Physically counted quantity<input name="countedQuantity" type="number" min="0" step="0.001" required/></label>
+        <label>Reason / count reference<input name="reason" minLength={3} maxLength={200} required placeholder="Monthly count, cycle count…"/></label>
+        {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
+        <div className="item-form-actions"><button className="primary-link" disabled={busy || !warehouses.length || !products.length}>{busy ? "Saving count…" : "Confirm stock count"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
       </form></section></div>}
     <section className="supplier-balance-panel" aria-labelledby="supplier-balance-title">
       <div className="supplier-balance-heading"><div><h3 id="supplier-balance-title">Supplier balances</h3><p>Outstanding amounts based on recorded purchases and opening balances.</p></div><button type="button" className="secondary-link" onClick={() => void refreshSuppliers()}>Refresh</button></div>
