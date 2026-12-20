@@ -58,7 +58,7 @@ export default function AccountsPage() {
     const a = document.createElement("a"); a.href = url; a.download = `supplier-statement-${supplierStatement.supplierName.replace(/[^a-z0-9-]/gi, "-")}-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
   }
   function exportPurchaseReturns() {
-    const rows = [["Returned at", "Supplier", "Invoice", "Invoice date", "Reason", "Taxable", "CGST", "SGST", "IGST", "Credit total"], ...purchaseReturns.map(x => [x.returnedAtUtc, x.supplierName, x.invoiceNumber, x.invoiceDate, x.reason, x.taxableAmount, x.cgstAmount, x.sgstAmount, x.igstAmount, x.total])];
+    const rows = [["Returned at", "Supplier", "Invoice", "Invoice date", "Reason", "Returned items", "Taxable", "CGST", "SGST", "IGST", "Credit total"], ...purchaseReturns.map(x => [x.returnedAtUtc, x.supplierName, x.invoiceNumber, x.invoiceDate, x.reason, x.lines.map(line => line.productName + " (" + line.sku + ") × " + line.quantity).join("; "), x.taxableAmount, x.cgstAmount, x.sgstAmount, x.igstAmount, x.total])];
     const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `purchase-returns-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
