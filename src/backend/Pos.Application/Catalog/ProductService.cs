@@ -35,16 +35,21 @@ public sealed class ProductService
             query = query.Where(p => p.Sku == exactSku);
         }
 
-        if (!string.IsNullOrWhiteSpace(q))
+        var searchNeedle = string.IsNullOrWhiteSpace(q) ? null : q.Trim().ToLowerInvariant();
+        if (searchNeedle is not null)
         {
-            var needle = q.Trim().ToLowerInvariant();
+            var needle = searchNeedle;
             query = query.Where(p => p.Name.ToLower().Contains(needle) || p.Sku.ToLower().Contains(needle) || p.Brand.ToLower().Contains(needle) || p.Size.ToLower().Contains(needle) || p.ItemType.ToLower().Contains(needle) || p.Description.ToLower().Contains(needle) || (p.HsnSac != null && p.HsnSac.ToLower().Contains(needle)) || (p.Barcode != null && p.Barcode.ToLower().Contains(needle)) ||
                 _db.Categories.Any(category => category.TenantId == p.TenantId && category.Id == p.CategoryId && category.Name.ToLower().Contains(needle)));
         }
 
         var total = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderBy(p => p.Name)
+        var ordered = searchNeedle is null
+            ? query.OrderBy(p => p.Name)
+            : query.OrderByDescending(p => p.Name.ToLower() == searchNeedle || p.Sku.ToLower() == searchNeedle || (p.Barcode != null && p.Barcode.ToLower() == searchNeedle))
+                .ThenByDescending(p => p.Name.ToLower().StartsWith(searchNeedle) || p.Sku.ToLower().StartsWith(searchNeedle) || p.Brand.ToLower().StartsWith(searchNeedle))
+                .ThenBy(p => p.Name);
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(p => ToResponse(p))

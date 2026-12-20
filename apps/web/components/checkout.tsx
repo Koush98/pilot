@@ -1,7 +1,7 @@
 "use client";
 
-import { Minus, Plus, Printer, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Plus, Printer, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ProductResponse, SaleResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { printReceipt } from "../lib/print-receipt";
@@ -9,7 +9,13 @@ import { printReceipt } from "../lib/print-receipt";
 export type CartLine = ProductResponse & { quantity: number; discount: number; taxRate: number; taxBehavior: "Inclusive" | "Exclusive" };
 type Tender = { method: string; amount: string; tendered: string };
 
-export function Cart({ lines, disabled, onChange }: { lines: CartLine[]; disabled: boolean; onChange: (lines: CartLine[]) => void }) {
+export function Cart({ lines, disabled, onChange, focusProductId, focusRequest, onNext }: { lines: CartLine[]; disabled: boolean; onChange: (lines: CartLine[]) => void; focusProductId?: string; focusRequest?: number; onNext?: () => void }) {
+  const quantityInputs = useRef(new Map<string, HTMLInputElement>());
+  useEffect(() => {
+    if (!focusProductId) return;
+    const input = quantityInputs.current.get(focusProductId);
+    input?.focus(); input?.select();
+  }, [focusRequest]);
   function update(id: string, change: Partial<CartLine>) {
     onChange(lines.map(line => {
       if (line.id !== id) return line;
@@ -19,7 +25,7 @@ export function Cart({ lines, disabled, onChange }: { lines: CartLine[]; disable
   }
   return <div className="cart-lines">{lines.length === 0 ? <div className="empty-state">Ready for scanning</div> : lines.map(l => <div className="cart-line" key={l.id}>
     <div><strong>{l.name}</strong><span>{l.sku}</span><label>Discount<input aria-label={`Discount ${l.name}`} type="number" min="0" max={l.price * l.quantity} step="0.01" value={l.discount} disabled={disabled} onChange={e => update(l.id, { discount: Number(e.target.value) })}/></label></div>
-    <div className="qty-stepper"><button disabled={disabled || l.quantity <= 1} title="Decrease quantity" aria-label={`Decrease ${l.name}`} onClick={() => update(l.id, { quantity: l.quantity - 1 })}><Minus size={16}/></button><span>{l.quantity}</span><button disabled={disabled} title="Increase quantity" aria-label={`Increase ${l.name}`} onClick={() => update(l.id, { quantity: l.quantity + 1 })}><Plus size={16}/></button></div>
+    <label className="cart-quantity"><span>Qty</span><input ref={element => { if (element) quantityInputs.current.set(l.id, element); else quantityInputs.current.delete(l.id); }} aria-label={`Quantity ${l.name}`} type="number" min="0.001" step="any" value={l.quantity || ""} disabled={disabled} onChange={e => { if (e.target.value === "") update(l.id, { quantity: 0 }); else { const quantity = Number(e.target.value); if (Number.isFinite(quantity) && quantity > 0) update(l.id, { quantity }); } }} onBlur={() => { if (l.quantity <= 0) update(l.id, { quantity: 1 }); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); onNext?.(); } }}/></label>
     <span>{formatMoney(l.price * l.quantity - l.discount)}</span><button disabled={disabled} className="ghost-danger" title="Remove item" aria-label={`Remove ${l.name}`} onClick={() => onChange(lines.filter(x => x.id !== l.id))}><Trash2 size={16}/></button>
   </div>)}</div>;
 }

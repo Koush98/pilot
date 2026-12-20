@@ -1013,7 +1013,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .current-bill-panel .product-tile em { padding: 3px 7px; border-radius: 5px; background: #eaf5f1; color: #176e65; font-size: 10px; font-style: normal; font-weight: 700; }
 .current-bill-panel .product-tile:focus-visible { position: relative; z-index: 1; outline: 2px solid #14796e; outline-offset: -2px; background: #f1f8f5; }
 .current-bill-panel > .empty-state { display: grid; place-items: center; min-height: 58px; padding: 12px; color: #71817f; text-align: center; }
+.bill-entry-controls.single-terminal { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+.bill-entry-controls.single-terminal > .bill-item-search { grid-column: 1; grid-row: 1; }
+.bill-entry-controls.single-terminal > .customer-picker { grid-column: 1; grid-row: 2; grid-template-columns: minmax(0, 1fr) 42px; }
+.customer-picker-select > span { color: #294548; font-size: 12px; font-weight: 700; }
+.customer-picker-select > select { min-height: 42px; border-radius: 8px; }
+.customer-picker-add { min-height: 42px; min-width: 42px; border-radius: 8px; }
+.cart-quantity { display: grid; justify-items: center; gap: 3px; color: #6a7d79; font-size: 10px; font-weight: 650; }
+.cart-quantity input { width: 64px; min-height: 38px; border: 1px solid #cbd8d5; border-radius: 7px; padding: 5px 6px; color: #193239; text-align: center; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cart-quantity input:focus { border-color: #14796e; outline: 3px solid rgba(20,121,110,.13); }
+.current-bill-panel .product-tile.active { background: #edf6f2; box-shadow: inset 3px 0 #14796e; }
 @media (max-width: 720px) {
+  .bill-entry-controls.single-terminal > .customer-picker { grid-template-columns: minmax(0, 1fr) 42px; }
   .current-bill-panel .product-tile { grid-template-columns: minmax(0, 1fr) auto; min-height: 48px; }
   .current-bill-panel .product-tile > small { display: block; grid-column: 1; grid-row: 2; }
   .current-bill-panel .product-tile > strong { grid-column: 2; grid-row: 1 / span 2; }

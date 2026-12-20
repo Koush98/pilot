@@ -27,6 +27,9 @@ export default function PosPage() {
   const [activeHeld, setActiveHeld] = useState<SaleResponse | null>(null);
   const [receipt, setReceipt] = useState<SaleResponse | null>(null);
   const [query, setQuery] = useState("");
+  const [matchedQuery, setMatchedQuery] = useState("");
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [focusQuantity, setFocusQuantity] = useState({ id: "", token: 0 });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const scanner = useRef<HTMLInputElement>(null);
@@ -52,7 +55,7 @@ export default function PosPage() {
       if (cancelled) return;
       const savedId = localStorage.getItem("pilot-terminal:" + auth.tenantId);
       const selected = available.find(t => t.terminalId === savedId) ?? available[0];
-      setClient(api); setCanVoid(auth.permissions.includes("VoidSales")); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts(items); setTaxes(taxList); setHeld(holds);
+      setClient(api); setCanVoid(auth.permissions.includes("VoidSales")); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setTaxes(taxList); setHeld(holds);
       setCustomerId(people.find(c => c.isWalkIn)?.id ?? "");
       setHistory(pastSales.items);
     }).catch(e => setError(e.message));
@@ -61,8 +64,9 @@ export default function PosPage() {
 
   useEffect(() => {
     if (!client) return;
+    if (!query.trim()) { setProducts([]); setMatchedQuery(""); setHighlightedIndex(0); return; }
     let cancelled = false;
-    const timer = setTimeout(() => client.products(query).then(items => { if (!cancelled) setProducts(items); }).catch(e => { if (!cancelled) setError(e.message); }), 200);
+    const timer = setTimeout(() => client.products(query.trim()).then(items => { if (!cancelled) { setProducts(items); setMatchedQuery(query.trim()); setHighlightedIndex(0); } }).catch(e => { if (!cancelled) setError(e.message); }), 120);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [client, query]);
 
@@ -74,6 +78,7 @@ export default function PosPage() {
       return found ? lines.map(l => l.id === product.id ? { ...l, quantity: l.quantity + 1 } : l)
         : [...lines, { ...product, quantity: 1, discount: 0, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
+    setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
     setReceipt(null); setError(""); scanner.current?.focus();
   }
 
@@ -82,13 +87,12 @@ export default function PosPage() {
     if (!client || !query.trim()) return;
     try {
       const code = query.trim();
-      const results = await client.products(code);
+      const results = matchedQuery.toLocaleLowerCase() === code.toLocaleLowerCase() ? products : await client.products(code);
       const normalized = code.toLocaleLowerCase();
       const exact = results.filter(item => [item.name, item.sku, item.brand, item.size, item.type, item.description, item.hsnSac ?? "", item.barcode ?? ""]
         .some(value => value.trim().toLocaleLowerCase() === normalized));
-      const match = exact.length === 1 ? exact[0] : exact.length === 0 && results.length === 1 ? results[0] : null;
-      if (match) { add(match); setQuery(""); }
-      else if (results.length > 0) { setProducts(results); setError("More than one item matches. Choose the correct item from the list."); }
+      const match = exact.length === 1 ? exact[0] : results[highlightedIndex] ?? results[0];
+      if (match) { add(match); setQuery(""); setProducts([]); setMatchedQuery(""); }
       else setError("No items match. Try the item name, brand, type, size, SKU, or barcode.");
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed"); }
     finally { scanner.current?.focus(); }
@@ -143,18 +147,21 @@ export default function PosPage() {
       {error && <p role="alert" className="sync-error">{error}</p>}
       <section className="current-bill-panel" aria-label="Current bill">
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? "Connecting to shop…"}</span></div>
-        <div className="bill-entry-controls">
-          <label className="bill-item-search">Find an item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => setQuery(e.target.value)} aria-label="Scan barcode or search product" placeholder="Type name, brand, size, type, SKU, or scan barcode" disabled={busy}/></form><small className="search-hint">Type to see matches · press Enter for an exact match</small></label>
+        <div className={`bill-entry-controls ${terminals.length <= 1 ? "single-terminal" : ""}`}>
+          <label className="bill-item-search">Find an item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => { setQuery(e.target.value); setProducts([]); setMatchedQuery(""); setHighlightedIndex(0); }} onKeyDown={e => {
+            if (!products.length) return;
+            if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, products.length - 1)); }
+            if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex(i => Math.max(i - 1, 0)); }
+          }} aria-label="Scan barcode or search product" placeholder="Scan barcode or type an item name" disabled={busy}/></form><small className="search-hint">Enter adds the first match · ↑ / ↓ chooses another</small></label>
           <CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>
-          <label className="bill-terminal">Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
+          {terminals.length > 1 && <label className="bill-terminal">Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
             const terminal = terminals.find(t => t.terminalId === e.target.value);
             if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); }
-          }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>
+          }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>}
         </div>
-        <div className="quick-grid" aria-label="Matching items">{products.map(p => <button className="product-tile" key={p.id} disabled={busy || recovering} onClick={() => add(p)}><span>{p.name}</span><small>{[p.brand, p.type, p.size, p.sku].filter(Boolean).join(" · ") || p.sku}</small><strong>{formatMoney(p.price)} <em>Add</em></strong></button>)}</div>
-        {products.length === 0 && <p className="empty-state">{query ? "No items match this search. Try another name, brand, size, type, SKU, or barcode." : "Start typing to find an item, or scan its barcode."}</p>}
+        {query.trim() && <>{products.length > 0 && <div className="quick-grid" aria-label="Matching items">{products.map((p, index) => <button className={`product-tile ${index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onClick={() => { add(p); setQuery(""); setProducts([]); setMatchedQuery(""); }}><span>{p.name}</span><small>{[p.brand, p.type, p.size, p.sku].filter(Boolean).join(" · ") || p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}</div>}{matchedQuery.toLocaleLowerCase() === query.trim().toLocaleLowerCase() && products.length === 0 && <p className="empty-state">No matching item. Try a name, brand, size, type, SKU, or barcode.</p>}</>}
         <div className="bill-cart-wrap">
-          <Cart lines={cart} disabled={busy || recovering} onChange={setCart}/>
+          <Cart lines={cart} disabled={busy || recovering} onChange={setCart} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>
           {cart.length > 0 && <div className="bill-quickbar" role="group" aria-label="Bill total">
             <div><small>{cart.reduce((n, l) => n + l.quantity, 0)} item{cart.reduce((n, l) => n + l.quantity, 0) === 1 ? "" : "s"}</small><strong>{formatMoney(total)}</strong></div>
             <button type="button" className="primary-link" onClick={() => document.getElementById("bill-payment-area")?.scrollIntoView({ behavior: "smooth", block: "end" })}>Review and pay<ChevronDown size={17}/></button>
