@@ -67,7 +67,7 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             balance += item.Entry.Increase - item.Entry.Decrease;
             entries.Add(item.Entry with { Balance = balance });
         }
-        return new SupplierStatementResponse(supplier?.Id, supplier?.Name ?? supplierName.Trim(), from, to, opening, balance, entries.ToArray());
+        return new SupplierStatementResponse(supplier?.Id, supplier?.Name ?? name, from, to, opening, balance, entries.ToArray());
     }
 
     public async Task<PurchaseReturnReportEntry[]> PurchaseReturnsAsync(DateOnly from, DateOnly to, CancellationToken ct)
