@@ -48,9 +48,18 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
 
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/pos");
-  const currentBill = await page.getByRole("region", { name: "Current bill" }).boundingBox();
-  const pastBills = await page.getByRole("heading", { name: "Find a past bill" }).boundingBox();
-  expect(currentBill).not.toBeNull();
-  expect(pastBills).not.toBeNull();
-  expect(pastBills!.x).toBeGreaterThan(currentBill!.x + currentBill!.width - 8);
+  const itemSearch = await page.getByRole("region", { name: "Find items" }).boundingBox();
+  const liveBill = await page.getByRole("region", { name: "Live bill preview" }).boundingBox();
+  expect(itemSearch).not.toBeNull();
+  expect(liveBill).not.toBeNull();
+  expect(liveBill!.x).toBeGreaterThan(itemSearch!.x + itemSearch!.width - 8);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileBillButton = page.getByRole("button", { name: /View bill/ });
+  await expect(mobileBillButton).toBeVisible();
+  await expect(page.getByRole("region", { name: "Live bill preview" })).toBeHidden();
+  await mobileBillButton.click();
+  await expect(page.getByRole("region", { name: "Live bill preview" })).toBeVisible();
+  await page.getByRole("button", { name: /Back to items/ }).click();
+  await expect(page.getByRole("region", { name: "Live bill preview" })).toBeHidden();
 });

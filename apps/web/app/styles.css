@@ -2158,6 +2158,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 .current-bill-panel .bill-payment { grid-template-columns: minmax(0,1fr); }
 .current-bill-panel .bill-actions { grid-template-columns: auto auto minmax(130px,1fr); }
 .current-bill-panel .bill-actions > button { min-height: 42px; }
+.current-bill-panel, .current-bill-panel > *, .bill-summary-footer, .bill-payment, .bill-payment .payment-panel, .bill-payment .payment-row, .bill-actions { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.bill-payment, .bill-payment .payment-panel, .bill-payment .payment-row { width: 100%; }
+.bill-payment .payment-row > *, .bill-payment .payment-row input, .bill-payment .payment-row select { min-width: 0; }
 .bill-history { min-height: 0; padding: 0; overflow: visible; }
 .past-bills-panel { min-height: 180px; max-height: 320px; padding: 14px; }
 .past-bill-list { min-height: 70px; }
@@ -2170,10 +2173,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
   .current-bill-panel { margin: 18px 24px 18px 0; }
 }
 @media (min-width: 721px) and (max-width: 1000px) {
-  .pos { display: grid; min-height: 100dvh; height: auto; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start; overflow: visible; }
+  .pos { display: grid; min-height: 100dvh; height: auto; grid-template-columns: minmax(0,1fr); align-items: start; overflow: visible; }
   .pos-left { padding: 18px; overflow: visible; }
   .bill-history { display: grid; grid-template-columns: 1fr; padding: 0; }
-  .current-bill-panel { position: sticky; top: 16px; margin: 18px 18px 18px 0; }
+  .current-bill-panel { position: static; margin: 0 18px 18px; }
+  .bill-payment .payment-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .bill-payment .payment-row > select { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
   .pos { display: block; height: auto; min-height: 100dvh; overflow: visible; padding-bottom: 78px; }
@@ -2201,7 +2206,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
   .bill-customer-controls { grid-template-columns: minmax(0,1fr); }
   .mobile-bill-toggle { position: fixed; z-index: 95; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; display: flex; min-height: 54px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border: 0; border-radius: 14px; background: #0d765a; color: white; box-shadow: 0 8px 24px #123f3044; font-weight: 700; }
   .mobile-bill-toggle strong { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .mobile-bill-open .mobile-bill-toggle { position: fixed; top: 12px; right: 12px; bottom: auto; left: auto; min-height: 40px; padding: 0 12px; border: 1px solid #d6e2d9; background: white; color: #24513e; box-shadow: 0 4px 16px #123f3020; }
+  .mobile-bill-open .mobile-bill-toggle { position: fixed; z-index: 110; top: 12px; right: 12px; bottom: auto; left: auto; min-height: 40px; padding: 0 12px; border: 1px solid #d6e2d9; background: white; color: #24513e; box-shadow: 0 4px 16px #123f3020; }
   .mobile-bill-open .mobile-bill-toggle strong, .mobile-bill-open .mobile-bill-toggle svg { display: none; }
   .pos-void-panel { inset: 2vh 3vw; padding: 12px; }
 }
