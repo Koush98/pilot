@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { BootstrapResponse, ProductResponse, PurchaseCommand, PurchaseSummary, SupplierResponse, createClient } from "../lib/api";
+import { BootstrapResponse, ProductResponse, PurchaseCommand, PurchaseDetail, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, createClient } from "../lib/api";
 import { FileUp, X } from "lucide-react";
 
 export function PurchaseManager({ client, context, products, open, onClose, onReceived }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null; products: ProductResponse[]; open: boolean; onClose: () => void; onReceived: () => void }) {
@@ -17,6 +17,9 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const amountDue = Math.max(0, invoiceTotal - (Number(paidAmount) || 0));
   const [pending, setPending] = useState<PurchaseCommand | null>(null); const [history, setHistory] = useState<PurchaseSummary[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
+  const [selectedPurchase, setSelectedPurchase] = useState<PurchaseDetail | null>(null);
+  const [purchasePayments, setPurchasePayments] = useState<SupplierPaymentSummary[]>([]);
+  const [detailBusy, setDetailBusy] = useState(false);
   const [historyFrom, setHistoryFrom] = useState(""); const [historyTo, setHistoryTo] = useState(""); const [historySupplier, setHistorySupplier] = useState("");
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<{ name: string; base64: string } | null>(null);
@@ -80,6 +83,16 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     try { const data = await file.arrayBuffer(); const bytes = new Uint8Array(data); const prefix = String.fromCharCode(...bytes.slice(0, 5)); if (prefix !== "%PDF-") throw new Error("The selected file is not a valid PDF."); let binary = ""; bytes.forEach(byte => { binary += String.fromCharCode(byte); }); setPdf({ name: file.name, base64: btoa(binary) }); setMessage("PDF invoice attached. Text extraction is not enabled."); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not attach PDF."); }
   }
+  async function viewPurchase(id: string) {
+    if (!client) return;
+    setDetailBusy(true); setMessage("");
+    try {
+      const [detail, payments] = await Promise.all([client.purchase(id), client.supplierPayments()]);
+      setSelectedPurchase(detail);
+      setPurchasePayments(payments.filter(payment => payment.invoiceNumber.trim().toLowerCase() === detail.invoiceNumber.trim().toLowerCase() && payment.supplierName.trim().toLowerCase() === detail.supplierName.trim().toLowerCase()));
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load purchase details."); }
+    finally { setDetailBusy(false); }
+  }
   async function downloadInvoice(id: string) {
     if (!client) return;
     try { const blob = await client.purchaseInvoice(id); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `pilot-purchase-${id}.pdf`; link.click(); URL.revokeObjectURL(url); }
@@ -105,8 +118,17 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
       <div className="purchase-register-summary"><span>{historyTotals.invoices} invoices</span><strong>Value {formatPurchaseMoney(historyTotals.value)}</strong><strong>Outstanding {formatPurchaseMoney(historyTotals.due)}</strong></div>
       <div className="purchase-register-list">{filteredHistory.map(item => <article key={item.id}>
         <span><strong>{item.supplierName}</strong><small>{item.invoiceDate} · Invoice {item.invoiceNumber}</small><small>Total {formatPurchaseMoney(item.grandTotal)} · Paid {formatPurchaseMoney(item.paidAmount)} · Due {formatPurchaseMoney(Math.max(0, item.grandTotal - item.paidAmount))}</small></span>
-        {item.invoiceAttachmentName && <button type="button" className="secondary-link" onClick={() => void downloadInvoice(item.id)}>Download PDF</button>}
+        <div className="purchase-register-actions"><button type="button" className="secondary-link" disabled={detailBusy} onClick={() => void viewPurchase(item.id)}>View details</button>{item.invoiceAttachmentName && <button type="button" className="secondary-link" onClick={() => void downloadInvoice(item.id)}>Download PDF</button>}</div>
       </article>)}{!filteredHistory.length && <p className="purchase-history-empty">No purchases match these filters.</p>}</div>
+      {selectedPurchase && <section className="purchase-detail-panel" aria-label={`Purchase invoice ${selectedPurchase.invoiceNumber} details`}>
+        <div className="purchase-detail-heading"><div><p className="eyebrow">PURCHASE INVOICE</p><h3>{selectedPurchase.invoiceNumber}</h3><p>{selectedPurchase.supplierName} · {selectedPurchase.invoiceDate}</p></div><button type="button" className="secondary-link" onClick={() => setSelectedPurchase(null)}>Close details</button></div>
+        <div className="purchase-detail-meta"><span>Supplier GSTIN<strong>{selectedPurchase.supplierGstin || "Not provided"}</strong></span><span>ITC eligibility<strong>{selectedPurchase.inputTaxCreditEligible ? "Eligible (as recorded)" : "Not eligible"}</strong></span><span>Location<strong>{selectedPurchase.locationId.slice(0, 8)}…</strong></span><span>Warehouse<strong>{selectedPurchase.warehouseId.slice(0, 8)}…</strong></span></div>
+        <h4>Received items</h4><div className="purchase-detail-lines">{selectedPurchase.lines.map(line => { const product = products.find(p => p.id === line.productId); return <article key={line.productId}><span><strong>{product?.name || "Product no longer in current catalogue"}</strong><small>{product?.sku || line.productId.slice(0, 8)} · {line.quantity} × {formatPurchaseMoney(line.unitCost)}</small></span><strong>{formatPurchaseMoney(line.quantity * line.unitCost)}</strong></article>; })}</div>
+        <div className="purchase-detail-totals"><span>Taxable value<strong>{formatPurchaseMoney(selectedPurchase.taxableAmount)}</strong></span><span>CGST<strong>{formatPurchaseMoney(selectedPurchase.cgstAmount)}</strong></span><span>SGST<strong>{formatPurchaseMoney(selectedPurchase.sgstAmount)}</strong></span><span>IGST<strong>{formatPurchaseMoney(selectedPurchase.igstAmount)}</strong></span><span>Invoice total<strong>{formatPurchaseMoney(selectedPurchase.grandTotal)}</strong></span><span>Paid<strong>{formatPurchaseMoney(selectedPurchase.paidAmount)}</strong></span><span>Outstanding<strong>{formatPurchaseMoney(Math.max(0, selectedPurchase.grandTotal - selectedPurchase.paidAmount))}</strong></span></div>
+        <div className="purchase-detail-heading"><h4>Payment history</h4><span>{purchasePayments.length} entries</span></div>
+        {purchasePayments.length ? purchasePayments.map(payment => <article className="purchase-detail-payment" key={payment.id}><span>{new Date(payment.paidAtUtc).toLocaleString("en-IN")} · {payment.method}{payment.reference ? ` · ${payment.reference}` : ""}</span><strong>{formatPurchaseMoney(payment.amount)}</strong></article>) : <p className="purchase-history-empty">No separate payment entries found for this invoice.</p>}
+        <div className="purchase-detail-footer"><span>Recorded {new Date(selectedPurchase.createdAtUtc).toLocaleString("en-IN")}</span><button type="button" className="secondary-link" onClick={() => void downloadInvoice(selectedPurchase.id)}>Download attached invoice PDF</button></div>
+      </section>}
     </details>
     </section></div>}{/* Purchase history remains available in this compact form. */}</>;
 }
