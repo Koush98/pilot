@@ -86,9 +86,19 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
                              select new { Rate = saleLine.TaxRate, Taxable = -line.TaxableAmount, Cgst = -line.CgstAmount, Sgst = -line.SgstAmount, Igst = -line.IgstAmount }).ToArrayAsync(ct);
         var purchases = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.InvoiceDate >= from && x.InvoiceDate <= to).ToArrayAsync(ct);
         var purchaseTotals = purchases.Where(p => p.InputTaxCreditEligible).ToArray();
+        var eligiblePurchaseIds = purchaseTotals.Select(p => p.Id).ToHashSet();
+        var purchaseReturnAudits = await db.AuditLogs.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.Action == "PurchaseReturned" && x.OccurredAtUtc >= start && x.OccurredAtUtc < end).Select(x => x.AfterJson).ToArrayAsync(ct);
+        var purchaseReturns = purchaseReturnAudits.Select(json => System.Text.Json.JsonSerializer.Deserialize<Pos.Application.Inventory.PurchaseReturnAuditPayload>(json ?? "{}")!)
+            .Where(x => eligiblePurchaseIds.Contains(x.PurchaseReceiptId)).ToArray();
+        var returnedTaxable = purchaseReturns.Sum(x => x.TaxableAmount); var returnedCgst = purchaseReturns.Sum(x => x.CgstAmount);
+        var returnedSgst = purchaseReturns.Sum(x => x.SgstAmount); var returnedIgst = purchaseReturns.Sum(x => x.IgstAmount);
         var bySales = sales.Concat(refunds).GroupBy(x => x.Rate).Select(g => new GstRateSummary(g.Key, g.Sum(x => x.Taxable), g.Sum(x => x.Cgst), g.Sum(x => x.Sgst), g.Sum(x => x.Igst))).ToArray();
         var netSales = sales.Concat(refunds).ToArray();
-        return new(from, to, netSales.Sum(x => x.Taxable), netSales.Sum(x => x.Cgst), netSales.Sum(x => x.Sgst), netSales.Sum(x => x.Igst), purchaseTotals.Sum(x => x.TaxableAmount), purchaseTotals.Sum(x => x.CgstAmount), purchaseTotals.Sum(x => x.SgstAmount), purchaseTotals.Sum(x => x.IgstAmount), purchaseTotals.Sum(x => x.CgstAmount + x.SgstAmount + x.IgstAmount), bySales, [], "Preparation summary only. Verify classifications, credit notes, ITC eligibility, and figures with your accountant before filing on the GST portal.");
+        return new(from, to, netSales.Sum(x => x.Taxable), netSales.Sum(x => x.Cgst), netSales.Sum(x => x.Sgst), netSales.Sum(x => x.Igst),
+            purchaseTotals.Sum(x => x.TaxableAmount) - returnedTaxable, purchaseTotals.Sum(x => x.CgstAmount) - returnedCgst,
+            purchaseTotals.Sum(x => x.SgstAmount) - returnedSgst, purchaseTotals.Sum(x => x.IgstAmount) - returnedIgst,
+            purchaseTotals.Sum(x => x.CgstAmount + x.SgstAmount + x.IgstAmount) - returnedCgst - returnedSgst - returnedIgst,
+            bySales, [], "Preparation summary only. Purchase returns reduce eligible input tax when linked to ITC-eligible invoices. Verify classifications, credit notes, ITC eligibility, and figures with your accountant before filing on the GST portal.");
     }
 
     public async Task<string> GstCsvAsync(DateOnly from, DateOnly to, CancellationToken ct)
