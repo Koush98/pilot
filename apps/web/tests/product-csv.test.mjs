@@ -46,7 +46,7 @@ test("item CSV remains compatible when SKU and barcode columns are omitted", () 
 });
 
 test("legacy category-free item CSV can include an optional SKU column", () => {
-  const rows = parseProductCsv("name,brand,size,type,description,buying_price,selling_price,gst,unit,unit_multiple,sku\\nFuse,Anchor,10A,Electrical,,5,10,18,pc,1,FUSE-10A");
+  const rows = parseProductCsv("name,brand,size,type,description,buying_price,selling_price,gst,unit,unit_multiple,sku\nFuse,Anchor,10A,Electrical,,5,10,18,pc,1,FUSE-10A");
   assert.equal(rows[0].sku, "FUSE-10A");
   assert.equal(rows[0].category, "");
 });
