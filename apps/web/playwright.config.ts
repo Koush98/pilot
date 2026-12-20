@@ -15,6 +15,7 @@ export default defineConfig({
         ASPNETCORE_ENVIRONMENT: "Development",
         POSTGRES_CONNECTION_STRING: process.env.POSTGRES_CONNECTION_STRING ?? "Host=localhost;Port=5432;Database=universal_commerce;Username=commerce;Password=commerce_dev_password",
         AUTH_SIGNING_KEY: process.env.AUTH_SIGNING_KEY ?? "local-e2e-signing-key-at-least-32-bytes",
+        AUTH_LOGIN_RATE_LIMIT: process.env.AUTH_LOGIN_RATE_LIMIT ?? "25",
         DEMO_ADMIN_PASSWORD: "ChangeMe123!"
       }
     },

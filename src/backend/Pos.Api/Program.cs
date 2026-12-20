@@ -32,6 +32,10 @@ using Pos.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var loginPermitLimit = builder.Configuration.GetValue<int?>("AUTH_LOGIN_RATE_LIMIT") ?? 10;
+if (loginPermitLimit is < 1 or > 100)
+    throw new InvalidOperationException("AUTH_LOGIN_RATE_LIMIT must be between 1 and 100.");
+
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 builder.Services.AddProblemDetails();
@@ -40,7 +44,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = loginPermitLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("registration", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));

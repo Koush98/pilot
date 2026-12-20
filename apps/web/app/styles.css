@@ -1186,10 +1186,10 @@ td { color: #263b3e; }
 .item-category-form input { flex: 1 1 150px; min-width: 0; }
 .item-category-form button { min-height: 38px; }
 /* Simple item register: the visible columns match the shop's day-to-day item ledger. */
-.items-workspace { max-width: 1600px; margin: 0 auto; }
+.items-workspace { width: 100%; max-width: 1600px; min-width: 0; margin: 0 auto; }
 .items-workspace > .topbar { margin-bottom: 18px; }
 .items-workspace > .topbar p:last-child { margin: 6px 0 0; color: #687879; }
-.item-catalog { padding: 22px; }
+.item-catalog { min-width: 0; max-width: 100%; padding: 22px; }
 .item-catalog > .panel-title { align-items: center; margin-bottom: 14px; }
 .item-catalog > .panel-title h2 { margin: 0; }
 .item-catalog > .panel-title p { margin: 5px 0 0; color: #687879; font-size: 13px; }

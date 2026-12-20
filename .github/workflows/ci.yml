@@ -70,6 +70,7 @@ jobs:
         env:
           POSTGRES_CONNECTION_STRING: Host=localhost;Port=5432;Database=postgres;Username=postgres
           AUTH_SIGNING_KEY: ci-only-signing-key-at-least-32-bytes
+          AUTH_LOGIN_RATE_LIMIT: 25
 
       - name: Package deployment candidate
         env:
