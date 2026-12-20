@@ -20,7 +20,10 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const [selectedPurchase, setSelectedPurchase] = useState<PurchaseDetail | null>(null);
   const [purchasePayments, setPurchasePayments] = useState<SupplierPaymentSummary[]>([]);
   const [detailBusy, setDetailBusy] = useState(false);
-  const [returnReason, setReturnReason] = useState("");\n  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});\n  const [returnTaxable, setReturnTaxable] = useState("0"); const [returnCgst, setReturnCgst] = useState("0"); const [returnSgst, setReturnSgst] = useState("0"); const [returnIgst, setReturnIgst] = useState("0");\n  const [returnBusy, setReturnBusy] = useState(false);
+  const [returnReason, setReturnReason] = useState("");
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
+  const [returnTaxable, setReturnTaxable] = useState("0"); const [returnCgst, setReturnCgst] = useState("0"); const [returnSgst, setReturnSgst] = useState("0"); const [returnIgst, setReturnIgst] = useState("0");
+  const [returnBusy, setReturnBusy] = useState(false);
   const [historyFrom, setHistoryFrom] = useState(""); const [historyTo, setHistoryTo] = useState(""); const [historySupplier, setHistorySupplier] = useState("");
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<{ name: string; base64: string } | null>(null);
