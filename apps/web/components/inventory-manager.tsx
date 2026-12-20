@@ -65,6 +65,28 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
     } catch (e) { setRows([]); setFileName(""); setError(`${completed} entries were saved. ${e instanceof Error ? e.message : "Could not save opening stock."} Check stock balances before trying again; the last entry may have been saved.`); }
     finally { setBusy(false); }
   }
+  async function saveTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!client) return;
+    const data = new FormData(event.currentTarget);
+    const productId = String(data.get("productId") || "");
+    const fromWarehouseId = String(data.get("fromWarehouseId") || "");
+    const toWarehouseId = String(data.get("toWarehouseId") || "");
+    const quantity = Number(data.get("quantity"));
+    const unitCostValue = String(data.get("unitCost") || "");
+    if (!productId || !fromWarehouseId || !toWarehouseId || fromWarehouseId === toWarehouseId || !Number.isFinite(quantity) || quantity <= 0) {
+      setError("Choose an item, two different warehouses and a positive quantity."); return;
+    }
+    const requestId = transferRequestId || crypto.randomUUID(); setTransferRequestId(requestId);
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await client.stockTransfer({ clientGeneratedId: requestId, productId, fromWarehouseId, toWarehouseId, quantity, unitCost: unitCostValue ? Number(unitCostValue) : null, reason: String(data.get("reason") || "").trim() || null });
+      setMessage("Stock transfer recorded. Source and destination balances updated."); setTransferRequestId("");
+      setStockBalances(await client.inventoryBalances()); setActive(null);
+    } catch (e) {
+      setError((e instanceof Error ? e.message : "Stock transfer could not be confirmed.") + " Keep this form open and retry only after checking the stock ledger; the same request ID will be reused.");
+    } finally { setBusy(false); }
+  }
+
   async function refreshSuppliers() { if (!client) return; setSupplierLoading(true); try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } finally { setSupplierLoading(false); } }
   const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));
   function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
