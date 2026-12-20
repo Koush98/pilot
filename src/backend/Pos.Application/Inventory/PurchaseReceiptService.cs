@@ -154,7 +154,7 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
             foreach (var line in ordered)
             {
                 var original = originalLines.Single(x => x.ProductId == line.ProductId);
-                db.InventoryTransactions.Add(new InventoryTransaction { Id = Guid.NewGuid(), TenantId = tenant.TenantId, LocationId = purchase.LocationId,
+                db.InventoryTransactions.Add(new Pos.Infrastructure.Persistence.InventoryTransaction { Id = Guid.NewGuid(), TenantId = tenant.TenantId, LocationId = purchase.LocationId,
                     WarehouseId = purchase.WarehouseId, ProductId = line.ProductId, Type = InventoryTransactionType.PurchaseReturn,
                     QuantityDelta = -line.Quantity, UnitCost = original.UnitCost, SourceDocumentType = $"PurchaseReturn:{returnId:N}",
                     SourceDocumentId = purchase.Id, OccurredAtUtc = now, CreatedByUserId = tenant.UserId });
