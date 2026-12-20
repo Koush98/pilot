@@ -54,7 +54,8 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
         await TransactionLocks.LockAsync(db, $"supplier-payment:{tenant.TenantId}:{r.ClientGeneratedId}", ct);
         var existing = await db.SupplierPayments.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.ClientGeneratedId == r.ClientGeneratedId, ct);
         if (existing is not null) { if (existing.PurchaseReceiptId != purchase.Id || existing.Amount != r.Amount || existing.Method != r.Method || existing.Reference != r.Reference?.Trim()) throw new ConflictException("Supplier payment request ID was already used with different details."); await tx.CommitAsync(ct); return; }
-        if (r.Amount > purchase.GrandTotal - purchase.PaidAmount) throw RetailTransactions.Invalid("amount", "Payment exceeds this supplier invoice balance.");
+        var creditNotes = await db.SupplierPayments.Where(x => x.TenantId == tenant.TenantId && x.PurchaseReceiptId == purchase.Id && x.Method == "CreditNote").SumAsync(x => (decimal?)-x.Amount, ct) ?? 0;
+        if (r.Amount > purchase.GrandTotal - purchase.PaidAmount - creditNotes) throw RetailTransactions.Invalid("amount", "Payment exceeds this supplier invoice balance after purchase returns.");
         var payment = new SupplierPayment { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, PurchaseReceiptId = purchase.Id, SupplierName = purchase.SupplierName, Amount = r.Amount, Method = r.Method, Reference = r.Reference?.Trim(), PaidAtUtc = DateTimeOffset.UtcNow, CreatedByUserId = tenant.UserId };
         purchase.PaidAmount = Money.Round(purchase.PaidAmount + r.Amount); db.SupplierPayments.Add(payment);
         RetailTransactions.Audit(db, tenant, "SupplierPaymentRecorded", "PurchaseReceipt", purchase.Id, Guid.Empty, new { payment.Amount, payment.Method, payment.Reference });
