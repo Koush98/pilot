@@ -86,7 +86,7 @@ public sealed class ProductCsv(LocalCatalog catalog)
                     throw new FormatException("Opening stock must be zero or a positive quantity with up to three decimals.");
                 var openingQuantity = openingText.Length == 0 ? 0m : decimal.Parse(openingText, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 
-                var gstRate = Get(cells, "gst_rate", "gst");
+                var unit = Optional("unit", "piece");\n                if (unit.Length == 0) unit = "pc";\n\n                var gstRate = Get(cells, "gst_rate", "gst");
                 var rateBasisPoints = gstRate.Length == 0 ? 0 :
                     GstCalculator.ToBasisPoints(decimal.Parse(gstRate.TrimEnd('%'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture));
 
@@ -96,7 +96,7 @@ public sealed class ProductCsv(LocalCatalog catalog)
                     throw new FormatException("price_includes_tax must be true or false.");
 
                 catalog.Save(null, name, sku, selling, buying, brand, type, specification,
-                    Optional("size"), Optional("unit", "pc"), Optional("barcode"), Optional("hsn_code"), "",
+                    Optional("size"), unit, Optional("barcode"), Optional("hsn_code"), "",
                     Optional("description"), category, Optional("subcategory"), rateBasisPoints, includesTax);
                 imported++;
 
