@@ -86,10 +86,12 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
                              select new { Rate = saleLine.TaxRate, Taxable = -line.TaxableAmount, Cgst = -line.CgstAmount, Sgst = -line.SgstAmount, Igst = -line.IgstAmount }).ToArrayAsync(ct);
         var purchases = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.InvoiceDate >= from && x.InvoiceDate <= to).ToArrayAsync(ct);
         var purchaseTotals = purchases.Where(p => p.InputTaxCreditEligible).ToArray();
-        var eligiblePurchaseIds = purchaseTotals.Select(p => p.Id).ToHashSet();
         var purchaseReturnAudits = await db.AuditLogs.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.Action == "PurchaseReturned" && x.OccurredAtUtc >= start && x.OccurredAtUtc < end).Select(x => x.AfterJson).ToArrayAsync(ct);
-        var purchaseReturns = purchaseReturnAudits.Select(json => System.Text.Json.JsonSerializer.Deserialize<Pos.Application.Inventory.PurchaseReturnAuditPayload>(json ?? "{}")!)
-            .Where(x => eligiblePurchaseIds.Contains(x.PurchaseReceiptId)).ToArray();
+        var purchaseReturnCandidates = purchaseReturnAudits.Select(json => System.Text.Json.JsonSerializer.Deserialize<Pos.Application.Inventory.PurchaseReturnAuditPayload>(json ?? "{}")!).ToArray();
+        var returnInvoiceIds = purchaseReturnCandidates.Select(x => x.PurchaseReceiptId).Distinct().ToArray();
+        var eligibleReturnInvoiceIds = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.InputTaxCreditEligible && returnInvoiceIds.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct);
+        var eligibleReturnIds = eligibleReturnInvoiceIds.ToHashSet();
+        var purchaseReturns = purchaseReturnCandidates.Where(x => eligibleReturnIds.Contains(x.PurchaseReceiptId)).ToArray();
         var returnedTaxable = purchaseReturns.Sum(x => x.TaxableAmount); var returnedCgst = purchaseReturns.Sum(x => x.CgstAmount);
         var returnedSgst = purchaseReturns.Sum(x => x.SgstAmount); var returnedIgst = purchaseReturns.Sum(x => x.IgstAmount);
         var bySales = sales.Concat(refunds).GroupBy(x => x.Rate).Select(g => new GstRateSummary(g.Key, g.Sum(x => x.Taxable), g.Sum(x => x.Cgst), g.Sum(x => x.Sgst), g.Sum(x => x.Igst))).ToArray();
