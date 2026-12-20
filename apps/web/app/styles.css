@@ -997,6 +997,28 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   .party-section > .panel-title .primary-link { width: 100%; justify-content: center; }
   .party-card-heading { align-items: flex-start; }
 }
+
+/* Billing item lookup: a clear scan/search field with compact, readable matches. */
+.current-bill-panel .bill-item-search { display: grid; align-content: start; gap: 6px; color: #294548; font-size: 12px; font-weight: 700; }
+.current-bill-panel .bill-item-search .scan-box { min-height: 46px; height: 46px; gap: 9px; padding-inline: 12px; border-color: #b8ccc6; border-radius: 9px; background: #fbfdfc; }
+.current-bill-panel .bill-item-search .scan-box:focus-within { border-color: #14796e; background: #fff; box-shadow: 0 0 0 3px rgba(20,121,110,.12); }
+.current-bill-panel .bill-item-search .scan-box > svg { flex: 0 0 auto; color: #53736d; }
+.current-bill-panel .bill-item-search .scan-box input { min-height: 42px; font-size: 14px; }
+.search-hint { color: #728581; font-size: 11px; font-weight: 450; line-height: 1.35; }
+.current-bill-panel .quick-grid { max-height: 190px; border-color: #dce8e4; border-radius: 9px; }
+.current-bill-panel .product-tile { min-height: 48px; grid-template-columns: minmax(0, 1fr) minmax(90px, .8fr) auto; gap: 10px; padding: 7px 11px; text-align: left; }
+.current-bill-panel .product-tile > span { color: #233b3e; font-size: 12px; font-weight: 650; }
+.current-bill-panel .product-tile > small { color: #71817f; font-size: 11px; font-weight: 450; }
+.current-bill-panel .product-tile > strong { display: flex; align-items: center; gap: 8px; color: #183c38; font-size: 12px; font-variant-numeric: tabular-nums; }
+.current-bill-panel .product-tile em { padding: 3px 7px; border-radius: 5px; background: #eaf5f1; color: #176e65; font-size: 10px; font-style: normal; font-weight: 700; }
+.current-bill-panel .product-tile:focus-visible { position: relative; z-index: 1; outline: 2px solid #14796e; outline-offset: -2px; background: #f1f8f5; }
+.current-bill-panel > .empty-state { display: grid; place-items: center; min-height: 58px; padding: 12px; color: #71817f; text-align: center; }
+@media (max-width: 720px) {
+  .current-bill-panel .product-tile { grid-template-columns: minmax(0, 1fr) auto; min-height: 48px; }
+  .current-bill-panel .product-tile > small { display: block; grid-column: 1; grid-row: 2; }
+  .current-bill-panel .product-tile > strong { grid-column: 2; grid-row: 1 / span 2; }
+  .current-bill-panel .quick-grid { max-height: 210px; }
+}
 .history-section { margin: 16px 0; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
 .history-section > .panel-title { margin-bottom: 14px; }
 .history-section > input, .history-section > .customer-picker > label input { min-height: 40px; }

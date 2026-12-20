@@ -38,7 +38,7 @@ public sealed class ProductService
         if (!string.IsNullOrWhiteSpace(q))
         {
             var needle = q.Trim().ToLowerInvariant();
-            query = query.Where(p => p.Name.ToLower().Contains(needle) || p.Sku.ToLower().Contains(needle) || p.Brand.ToLower().Contains(needle) || p.Size.ToLower().Contains(needle) || p.ItemType.ToLower().Contains(needle) || (p.Barcode != null && p.Barcode.Contains(needle)) ||
+            query = query.Where(p => p.Name.ToLower().Contains(needle) || p.Sku.ToLower().Contains(needle) || p.Brand.ToLower().Contains(needle) || p.Size.ToLower().Contains(needle) || p.ItemType.ToLower().Contains(needle) || p.Description.ToLower().Contains(needle) || (p.HsnSac != null && p.HsnSac.ToLower().Contains(needle)) || (p.Barcode != null && p.Barcode.ToLower().Contains(needle)) ||
                 _db.Categories.Any(category => category.TenantId == p.TenantId && category.Id == p.CategoryId && category.Name.ToLower().Contains(needle)));
         }
 

@@ -82,9 +82,14 @@ export default function PosPage() {
     if (!client || !query.trim()) return;
     try {
       const code = query.trim();
-      const product = await client.productByBarcode(code) ?? await client.productBySku(code);
-      if (product) { add(product); setQuery(""); }
-      else setError("No matching barcode or SKU.");
+      const results = await client.products(code);
+      const normalized = code.toLocaleLowerCase();
+      const exact = results.filter(item => [item.name, item.sku, item.brand, item.size, item.type, item.description, item.hsnSac ?? "", item.barcode ?? ""]
+        .some(value => value.trim().toLocaleLowerCase() === normalized));
+      const match = exact.length === 1 ? exact[0] : exact.length === 0 && results.length === 1 ? results[0] : null;
+      if (match) { add(match); setQuery(""); }
+      else if (results.length > 0) { setProducts(results); setError("More than one item matches. Choose the correct item from the list."); }
+      else setError("No items match. Try the item name, brand, type, size, SKU, or barcode.");
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed"); }
     finally { scanner.current?.focus(); }
   }
@@ -139,15 +144,15 @@ export default function PosPage() {
       <section className="current-bill-panel" aria-label="Current bill">
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? "Connecting to shop…"}</span></div>
         <div className="bill-entry-controls">
-          <label className="bill-item-search">Scan or search item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => setQuery(e.target.value)} aria-label="Scan barcode or search product" placeholder="Code, name, brand, type, or barcode" disabled={busy}/></form></label>
+          <label className="bill-item-search">Find an item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => setQuery(e.target.value)} aria-label="Scan barcode or search product" placeholder="Type name, brand, size, type, SKU, or scan barcode" disabled={busy}/></form><small className="search-hint">Type to see matches · press Enter for an exact match</small></label>
           <CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>
           <label className="bill-terminal">Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
             const terminal = terminals.find(t => t.terminalId === e.target.value);
             if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); }
           }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>
         </div>
-        <div className="quick-grid" aria-label="Matching items">{products.map(p => <button className="product-tile" key={p.id} disabled={busy || recovering} onClick={() => add(p)}><span>{p.name}</span><small>{p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}</div>
-        {products.length === 0 && <p className="empty-state">No matching products</p>}
+        <div className="quick-grid" aria-label="Matching items">{products.map(p => <button className="product-tile" key={p.id} disabled={busy || recovering} onClick={() => add(p)}><span>{p.name}</span><small>{[p.brand, p.type, p.size, p.sku].filter(Boolean).join(" · ") || p.sku}</small><strong>{formatMoney(p.price)} <em>Add</em></strong></button>)}</div>
+        {products.length === 0 && <p className="empty-state">{query ? "No items match this search. Try another name, brand, size, type, SKU, or barcode." : "Start typing to find an item, or scan its barcode."}</p>}
         <div className="bill-cart-wrap">
           <Cart lines={cart} disabled={busy || recovering} onChange={setCart}/>
           {cart.length > 0 && <div className="bill-quickbar" role="group" aria-label="Bill total">

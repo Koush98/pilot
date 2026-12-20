@@ -207,7 +207,7 @@ export function createClient(token: string) {
     bootstrap: () => request<BootstrapResponse>("/api/v1/tenancy/bootstrap", {}, token),
     terminals: () => request<TerminalContextResponse[]>("/api/v1/tenancy/terminals", {}, token),
     productPage: (q = "", page = 1, pageSize = 50, includeInactive = false) => request<PagedResponse<ProductResponse>>(`/api/v1/products?page=${page}&pageSize=${pageSize}&includeInactive=${includeInactive}${q ? `&q=${encodeURIComponent(q)}` : ""}`, {}, token),
-    products: async (q = "") => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?page=1&pageSize=50${q ? `&q=${encodeURIComponent(q)}` : ""}`, {}, token)).items,
+    products: async (q = "") => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?page=1&pageSize=100${q ? `&q=${encodeURIComponent(q)}` : ""}`, {}, token)).items,
     productByBarcode: async (barcode: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?barcode=${encodeURIComponent(barcode)}&pageSize=1`, {}, token)).items[0] ?? null,
     productBySku: async (sku: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?sku=${encodeURIComponent(sku)}&pageSize=1`, {}, token)).items[0] ?? null,
     categories: () => request<CategoryResponse[]>("/api/v1/categories", {}, token),
