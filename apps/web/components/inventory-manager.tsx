@@ -19,7 +19,8 @@ function csvCells(line: string) {
 }
 
 export function InventoryManager({ client, context }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null }) {
-  const [products, setProducts] = useState<ProductResponse[]>([]);\n  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);\n  const [supplierSearch, setSupplierSearch] = useState("");
+  const [products, setProducts] = useState<ProductResponse[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);\n  const [supplierSearch, setSupplierSearch] = useState("");
   const [active, setActive] = useState<"opening" | "purchase" | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
@@ -59,7 +60,9 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
     } catch (e) { setRows([]); setFileName(""); setError(`${completed} entries were saved. ${e instanceof Error ? e.message : "Could not save opening stock."} Check stock balances before trying again; the last entry may have been saved.`); }
     finally { setBusy(false); }
   }
-  async function refreshSuppliers() { if (!client) return; try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } }\n  const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));\n  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
+  async function refreshSuppliers() { if (!client) return; try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } }
+  const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));
+  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
   return <section id="inventory" className="history-section stock-workspace">
     <div className="panel-title"><div><h2>Stock &amp; purchases</h2><p>Record starting quantities or receive a supplier invoice.</p></div></div>
     <div className="stock-action-grid">
@@ -85,4 +88,4 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
   </section>;
 }
 
-function formatSupplierMoney(value: number) { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value); }\n
+function formatSupplierMoney(value: number) { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value); }
