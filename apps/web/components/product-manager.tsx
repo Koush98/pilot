@@ -133,7 +133,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     finally { setBusy(false); setRevision(r => r + 1); }
   }
   return <section id="products" className="history-section item-catalog">
-    <div className="panel-title"><div><h2>Items</h2><p>Add items one at a time or upload a spreadsheet.</p></div><button className="primary-link" disabled={!client} onClick={openNewItem}><Plus size={18}/>Add item</button></div>
+    <div className="panel-title"><h2>Items</h2><button className="primary-link" disabled={!client} onClick={openNewItem}><Plus size={18}/>Add item</button></div>
     <ProductImport client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
     <label className="item-search">Find item<input aria-label="Find an item" placeholder="Type an item name, brand, size or type" value={query} onChange={e => setQuery(e.target.value)}/></label>
     <div className="item-mobile-filters"><span>Filter items</span>{columnFilter("category", "Category")}{columnFilter("brand", "Brand")}{columnFilter("size", "Size")}{columnFilter("type", "Type")}{columnFilter("unit", "Unit")}{columnFilter("gst", "GST")}</div>

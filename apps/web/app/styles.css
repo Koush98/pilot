@@ -2462,3 +2462,50 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
   .current-bill-panel .bill-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .current-bill-panel .bill-actions > .complete-sale { grid-column: 1 / -1; grid-row: 1; }
 }
+
+/* Reports: use equal-sized choices regardless of label length. */
+.reports-workspace .report-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.reports-workspace .report-tabs button { box-sizing: border-box; width: 100%; min-width: 0; height: 48px; min-height: 48px; padding: 5px 6px; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; white-space: normal; }
+.reports-workspace .report-filter-panel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; }
+.reports-workspace .report-filter-panel label { min-width: 0; }
+.reports-workspace .report-filter-panel input, .reports-workspace .report-filter-panel select, .reports-workspace .report-filter-panel > button { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; }
+@media (max-width: 1100px) {
+  .reports-workspace .report-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .reports-workspace .report-filter-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .reports-workspace .report-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reports-workspace .report-filter-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reports-workspace .report-filter-panel label:nth-child(3) { grid-column: auto; }
+  .reports-workspace .report-filter-panel > button { grid-column: 1 / -1; }
+}
+
+/* Keep ledger pages aligned to the available app canvas without stretching their content vertically. */
+.items-workspace,
+.stock-page-workspace,
+.parties-workspace,
+.accounts-workspace {
+  width: 100%;
+  max-width: 1680px;
+  min-width: 0;
+  min-height: 0;
+  margin-inline: auto;
+}
+.items-workspace { padding-top: 20px; }
+.items-workspace > .topbar { margin-bottom: 12px; }
+.items-workspace > .topbar h1,
+.stock-page-workspace > .topbar h1,
+.parties-workspace > .topbar h1,
+.accounts-workspace > .topbar h1 { margin: 0; }
+.item-catalog { padding: 18px; }
+.item-catalog > .panel-title { margin-bottom: 10px; }
+.stock-workspace,
+.party-section,
+.accounts-workspace > .history-section { width: 100%; max-width: none; }
+.stock-action-card { min-height: 156px; padding: 17px; }
+
+@media (max-width: 720px) {
+  .items-workspace { padding-top: 14px; }
+  .item-catalog { padding: 13px; }
+  .stock-action-card { min-height: 132px; }
+}

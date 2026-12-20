@@ -43,6 +43,14 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
       await page.setViewportSize({ width, height: 900 });
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
+      if (route === "/reports") {
+        const sizes = await page.getByRole("navigation", { name: "Report type" }).getByRole("button").evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
+        expect(sizes).toHaveLength(7);
+        for (const size of sizes) {
+          expect(Math.abs(size.width - sizes[0].width)).toBeLessThan(1);
+          expect(Math.abs(size.height - sizes[0].height)).toBeLessThan(1);
+        }
+      }
     }
   }
 
