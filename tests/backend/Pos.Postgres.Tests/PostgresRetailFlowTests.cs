@@ -270,6 +270,11 @@ public sealed class PostgresRetailFlowTests
         Assert.True((await countReplay.Content.ReadFromJsonAsync<StockCountResponse>(JsonOptions))!.IdempotentReplay);
         balances = await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances", JsonOptions);
         Assert.Equal(4, balances!.Single(x => x.WarehouseId == destinationId && x.ProductId == product.Id).QuantityOnHand);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var movements = await client.GetFromJsonAsync<InventoryMovementReportEntry[]>("/api/v1/inventory/movements?from=" + today + "&to=" + today, JsonOptions);
+        Assert.Contains(movements!, x => x.Type == Pos.Domain.Inventory.InventoryTransactionType.TransferOut);
+        Assert.Contains(movements!, x => x.Type == Pos.Domain.Inventory.InventoryTransactionType.TransferIn);
+        Assert.Contains(movements!, x => x.Type == Pos.Domain.Inventory.InventoryTransactionType.AdjustmentIncrease);
         await using var verify = factory.Services.CreateAsyncScope();
         var verifyDb = verify.ServiceProvider.GetRequiredService<CommerceDbContext>();
         Assert.Equal(2, await verifyDb.InventoryTransactions.CountAsync(x => x.TenantId == bootstrap.TenantId && x.SourceDocumentId == transfer.ClientGeneratedId));
