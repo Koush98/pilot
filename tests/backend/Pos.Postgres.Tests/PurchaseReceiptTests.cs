@@ -73,6 +73,7 @@ public sealed class PurchaseReceiptTests
         var returnReport = await client.GetFromJsonAsync<JsonElement[]>("/api/v1/reports/purchase-returns?from=" + reportDate + "&to=" + reportDate);
         Assert.Single(returnReport!);
         Assert.Equal(80m, returnReport![0].GetProperty("total").GetDecimal());
+        Assert.Equal(milk.Name, returnReport[0].GetProperty("lines")[0].GetProperty("productName").GetString());
         var valid = request with { ClientGeneratedId = Guid.NewGuid(), InvoiceNumber = "INV-02" };
         var invalid = request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 0, 40)] };
         var batch = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, invalid });
