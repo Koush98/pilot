@@ -98,7 +98,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     const lines = selectedPurchase.lines.map(line => ({ productId: line.productId, quantity: Number(returnQuantities[line.productId] || 0) })).filter(line => line.quantity > 0);
     if (!returnReason.trim() || !lines.length) { setMessage("Enter a return reason and at least one return quantity."); return; }
     setReturnBusy(true); setMessage("");
-    try { const result = await client.returnPurchase({ clientGeneratedId: crypto.randomUUID(), purchaseReceiptId: selectedPurchase.id, reason: returnReason.trim(), lines, taxableAmount: Number(returnTaxable), cgstAmount: Number(returnCgst), sgstAmount: Number(returnSgst), igstAmount: Number(returnIgst) }); setMessage(`Supplier credit note recorded: ${formatPurchaseMoney(result.total)}. Returned stock has been deducted.`); await refresh(); await viewPurchase(selectedPurchase.id); onReceived(); }
+    try { const result = await client.returnPurchase({ clientGeneratedId: crypto.randomUUID(), purchaseReceiptId: selectedPurchase.id, reason: returnReason.trim(), lines, taxableAmount: Number(returnTaxable), cgstAmount: Number(returnCgst), sgstAmount: Number(returnSgst), igstAmount: Number(returnIgst) }); await refresh(); await viewPurchase(selectedPurchase.id); setMessage(`Supplier credit note recorded: ${formatPurchaseMoney(result.total)}. Returned stock has been deducted.`); onReceived(); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not record purchase return."); }
     finally { setReturnBusy(false); }
   }
