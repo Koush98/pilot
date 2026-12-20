@@ -8,7 +8,7 @@ namespace Pos.Application.Customers;
 public sealed record SupplierResponse(Guid Id, string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance, decimal Outstanding);
 public sealed record CreateSupplierRequest(string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance = 0, string OpeningBalanceDirection = "Credit");
 public sealed record SupplierStatementEntry(DateOnly Date, string Type, string Reference, string Description, decimal Increase, decimal Decrease, decimal Balance);
-public sealed record SupplierStatementResponse(Guid SupplierId, string SupplierName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, SupplierStatementEntry[] Entries);
+public sealed record SupplierStatementResponse(Guid? SupplierId, string SupplierName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, SupplierStatementEntry[] Entries);
 public sealed record PurchaseReturnReportLine(Guid ProductId, decimal Quantity);
 public sealed record PurchaseReturnReportEntry(Guid Id, Guid PurchaseReceiptId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset ReturnedAtUtc, string Reason, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total, PurchaseReturnReportLine[] Lines);
 
@@ -28,13 +28,15 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()) + credits.GetValueOrDefault(s.Name.ToLower()))).ToArray();
     }
 
-    public async Task<SupplierStatementResponse> StatementAsync(Guid supplierId, DateOnly from, DateOnly to, CancellationToken ct)
+    public async Task<SupplierStatementResponse> StatementAsync(string supplierName, DateOnly from, DateOnly to, CancellationToken ct)
     {
         if (from == default || to < from || to.DayNumber - from.DayNumber > 366)
             throw new AppValidationException(new Dictionary<string, string[]> { ["period"] = ["Choose a valid supplier statement period of up to one year."] });
-        var supplier = await db.Suppliers.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == supplierId, ct)
-            ?? throw new NotFoundException("Supplier was not found.");
-        var name = supplier.Name.ToLower();
+        var name = supplierName?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 160)
+            throw new AppValidationException(new Dictionary<string, string[]> { ["supplier"] = ["Choose a valid supplier name."] });
+        var supplier = await db.Suppliers.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Name.ToLower() == name.ToLower(), ct);
+        name = name.ToLower();
         var invoices = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SupplierName.ToLower() == name)
             .Select(x => new { x.Id, x.InvoiceNumber, x.InvoiceDate, x.GrandTotal }).ToArrayAsync(ct);
         var payments = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SupplierName.ToLower() == name)
@@ -56,7 +58,7 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             events.Add((date, creditNote ? 2 : 1, new SupplierStatementEntry(date, creditNote ? "Purchase return" : "Payment", reference, description, 0, decrease, 0)));
         }
         events.Sort((a, b) => { var date = a.Date.CompareTo(b.Date); if (date != 0) return date; var order = a.Order.CompareTo(b.Order); return order != 0 ? order : string.Compare(a.Entry.Reference, b.Entry.Reference, StringComparison.OrdinalIgnoreCase); });
-        var balance = supplier.OpeningBalance;
+        var balance = supplier?.OpeningBalance ?? 0m;
         foreach (var item in events.Where(x => x.Date < from)) balance += item.Entry.Increase - item.Entry.Decrease;
         var opening = balance;
         var entries = new List<SupplierStatementEntry>();
@@ -65,7 +67,7 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             balance += item.Entry.Increase - item.Entry.Decrease;
             entries.Add(item.Entry with { Balance = balance });
         }
-        return new SupplierStatementResponse(supplier.Id, supplier.Name, from, to, opening, balance, entries.ToArray());
+        return new SupplierStatementResponse(supplier?.Id, supplier?.Name ?? supplierName.Trim(), from, to, opening, balance, entries.ToArray());
     }
 
     public async Task<PurchaseReturnReportEntry[]> PurchaseReturnsAsync(DateOnly from, DateOnly to, CancellationToken ct)
