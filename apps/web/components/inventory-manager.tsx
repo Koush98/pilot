@@ -2,7 +2,7 @@
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { Boxes, FileUp, PackagePlus, ShoppingBasket, X } from "lucide-react";
-import { BootstrapResponse, ProductResponse, SupplierResponse, createClient } from "../lib/api";
+import { BootstrapResponse, InventoryWarehouseResponse, ProductResponse, StockBalanceResponse, SupplierResponse, createClient } from "../lib/api";
 import { PurchaseManager } from "./purchase-manager";
 
 type OpeningRow = { productId: string; quantity: number; unitCost: number };
@@ -21,12 +21,15 @@ function csvCells(line: string) {
 export function InventoryManager({ client, context }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null }) {
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
+  const [warehouses, setWarehouses] = useState<InventoryWarehouseResponse[]>([]);
+  const [stockBalances, setStockBalances] = useState<StockBalanceResponse[]>([]);
+  const [transferRequestId, setTransferRequestId] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [supplierLoading, setSupplierLoading] = useState(true);
-  const [active, setActive] = useState<"opening" | "purchase" | null>(null);
+  const [active, setActive] = useState<"opening" | "purchase" | "transfer" | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
-  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const supplierRows = await client!.suppliers(); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
+  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const [supplierRows, warehouseRows, balanceRows] = await Promise.all([client!.suppliers(), client!.inventoryWarehouses(), client!.inventoryBalances()]); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); setWarehouses(warehouseRows); setStockBalances(balanceRows); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
   async function chooseCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; setRows([]); setFileName(""); setMessage("");
     if (!file || !client) return;
