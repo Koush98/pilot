@@ -51,7 +51,7 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             var date = DateOnly.FromDateTime(payment.PaidAtUtc.UtcDateTime);
             var creditNote = payment.Method == "CreditNote";
             var decrease = Math.Abs(payment.Amount);
-            var reference = invoiceNumbers.GetValueOrDefault(payment.PurchaseReceiptId) ?? "Unlinked";
+            var reference = payment.PurchaseReceiptId is Guid purchaseId ? invoiceNumbers.GetValueOrDefault(purchaseId) ?? "Unlinked" : "Unlinked";
             var description = creditNote ? "Supplier credit note · " + (payment.Reference ?? "Purchase return") : "Payment · " + payment.Method + (string.IsNullOrWhiteSpace(payment.Reference) ? "" : " · " + payment.Reference);
             events.Add((date, creditNote ? 2 : 1, new SupplierStatementEntry(date, creditNote ? "Purchase return" : "Payment", reference, description, 0, decrease, 0)));
         }
