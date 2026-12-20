@@ -15,10 +15,13 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
         var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.TenantId == tenant.TenantId).OrderBy(s => s.Name).ToArrayAsync(ct);
         var balances = await db.PurchaseReceipts.AsNoTracking().Where(p => p.TenantId == tenant.TenantId)
             .GroupBy(p => p.SupplierName.ToLower())
-            .Select(g => new { Name = g.Key, Balance = g.Sum(p => p.GrandTotal - p.PaidAmount - (db.SupplierPayments.Where(sp => sp.TenantId == tenant.TenantId && sp.PurchaseReceiptId == p.Id && sp.Method == "CreditNote").Sum(sp => (decimal?)-sp.Amount) ?? 0)) })
+            .Select(g => new { Name = g.Key, Balance = g.Sum(p => p.GrandTotal - p.PaidAmount) })
             .ToDictionaryAsync(x => x.Name, x => x.Balance, ct);
+        var credits = await db.SupplierPayments.AsNoTracking().Where(p => p.TenantId == tenant.TenantId && p.Method == "CreditNote")
+            .GroupBy(p => p.SupplierName.ToLower()).Select(g => new { Name = g.Key, Amount = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.Name, x => x.Amount, ct);
         return suppliers.Select(s => new SupplierResponse(s.Id, s.Name, s.CompanyName, s.Phone, s.Address, s.OpeningBalance,
-            s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()))).ToArray();
+            s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()) + credits.GetValueOrDefault(s.Name.ToLower()))).ToArray();
     }
 
     public async Task<SupplierResponse> CreateAsync(CreateSupplierRequest request, CancellationToken ct)
