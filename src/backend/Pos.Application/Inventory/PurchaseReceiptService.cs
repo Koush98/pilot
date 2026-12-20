@@ -9,7 +9,7 @@ namespace Pos.Application.Inventory;
 
 public sealed record PurchaseReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost);
 public sealed record PurchaseReturnLineRequest(Guid ProductId, decimal Quantity);
-public sealed record PurchaseReturnRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, string Reason, PurchaseReturnLineRequest[] Lines);
+public sealed record PurchaseReturnRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, string Reason, PurchaseReturnLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount);
 public sealed record PurchaseReturnResponse(Guid Id, Guid PurchaseReceiptId, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total, string Reason, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReturnLineRequest[] Lines);
 public sealed record PurchaseReturnLineSummary(Guid ProductId, decimal Quantity);
 public sealed record PurchaseReturnAuditPayload(Guid PurchaseReceiptId, string RequestHash, string Reason, PurchaseReturnLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total);
@@ -100,11 +100,11 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
         var reason = request.Reason?.Trim() ?? "";
         if (request.ClientGeneratedId == Guid.Empty || request.PurchaseReceiptId == Guid.Empty || reason.Length is < 3 or > 150 ||
             request.Lines is null || request.Lines.Length is < 1 or > 100 ||
-            request.Lines.Any(x => x is null || x.ProductId == Guid.Empty || x.Quantity <= 0 || x.Quantity != decimal.Round(x.Quantity, 3)) ||
-            request.Lines.Select(x => x.ProductId).Distinct().Count() != request.Lines.Length)
+            request.Lines.Any(x => x is null || x.ProductId == Guid.Empty || x.Quantity <= 0 || x.Quantity > 999999999999999.999m || x.Quantity != decimal.Round(x.Quantity, 3)) ||
+            request.Lines.Select(x => x.ProductId).Distinct().Count() != request.Lines.Length || request.TaxableAmount < 0 || request.CgstAmount < 0 || request.SgstAmount < 0 || request.IgstAmount < 0 || request.TaxableAmount != decimal.Round(request.TaxableAmount, 2) || request.CgstAmount != decimal.Round(request.CgstAmount, 2) || request.SgstAmount != decimal.Round(request.SgstAmount, 2) || request.IgstAmount != decimal.Round(request.IgstAmount, 2) || (request.IgstAmount > 0 && request.CgstAmount + request.SgstAmount > 0))
             throw RetailTransactions.Invalid("purchaseReturn", "Provide a reason (3–150 characters) and 1–100 unique invoice items with valid return quantities.");
         var ordered = request.Lines.OrderBy(x => x.ProductId).ToArray();
-        var hash = RetailTransactions.Hash(new { request.PurchaseReceiptId, Reason = reason, Lines = ordered });
+        var hash = RetailTransactions.Hash(new { request.PurchaseReceiptId, Reason = reason, Lines = ordered, request.TaxableAmount, request.CgstAmount, request.SgstAmount, request.IgstAmount });
         var result = await RetailTransactions.RunAsync(db, async token =>
         {
             await TransactionLocks.LockAsync(db, $"purchase-return-command:{tenant.TenantId}:{request.ClientGeneratedId}", token);
@@ -128,9 +128,12 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
                 .Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentId == purchase.Id && x.SourceDocumentType != null && x.SourceDocumentType.StartsWith("PurchaseReturn:"))
                 .GroupBy(x => x.ProductId).Select(g => new { ProductId = g.Key, Quantity = -g.Sum(x => x.QuantityDelta) })
                 .ToDictionaryAsync(x => x.ProductId, x => x.Quantity, token);
-            var baseTotal = originalLines.Sum(x => x.QuantityDelta * (x.UnitCost ?? 0));
-            if (baseTotal <= 0) throw new ConflictException("This invoice has no allocatable item cost; contact support before returning it.");
-            var returnBase = 0m;
+            var returnSources = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentId == purchase.Id && x.SourceDocumentType != null && x.SourceDocumentType.StartsWith("PurchaseReturn:")).Select(x => x.SourceDocumentType!).Distinct().ToArrayAsync(token);
+            var priorReturnIds = returnSources.Select(x => Guid.ParseExact(x["PurchaseReturn:".Length..], "N")).ToArray();
+            var priorReturnAudits = await db.AuditLogs.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.EntityName == "PurchaseReturn" && priorReturnIds.Contains(x.EntityId)).ToArrayAsync(token);
+            var priorAmounts = priorReturnAudits.Select(x => System.Text.Json.JsonSerializer.Deserialize<PurchaseReturnAuditPayload>(x.AfterJson ?? "{}")!).ToArray();
+            var returnedTaxable = priorAmounts.Sum(x => x.TaxableAmount); var returnedCgst = priorAmounts.Sum(x => x.CgstAmount);
+            var returnedSgst = priorAmounts.Sum(x => x.SgstAmount); var returnedIgst = priorAmounts.Sum(x => x.IgstAmount);
             foreach (var line in ordered)
             {
                 var original = originalLines.SingleOrDefault(x => x.ProductId == line.ProductId)
@@ -142,13 +145,12 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
                 await TransactionLocks.StockAsync(db, tenant.TenantId, purchase.WarehouseId, line.ProductId, token);
                 var available = await db.InventoryTransactions.Where(x => x.TenantId == tenant.TenantId && x.WarehouseId == purchase.WarehouseId && x.ProductId == line.ProductId).SumAsync(x => x.QuantityDelta, token);
                 if (available < line.Quantity) throw new ConflictException("Not enough stock remains in the receiving warehouse to return this quantity.");
-                returnBase += line.Quantity * (original.UnitCost ?? 0);
             }
-            var ratio = returnBase / baseTotal;
-            var taxable = Money.Round(purchase.TaxableAmount * ratio);
-            var cgst = Money.Round(purchase.CgstAmount * ratio);
-            var sgst = Money.Round(purchase.SgstAmount * ratio);
-            var igst = Money.Round(purchase.IgstAmount * ratio);
+            var taxable = Money.Round(request.TaxableAmount); var cgst = Money.Round(request.CgstAmount);
+            var sgst = Money.Round(request.SgstAmount); var igst = Money.Round(request.IgstAmount);
+            if (taxable > purchase.TaxableAmount - returnedTaxable || cgst > purchase.CgstAmount - returnedCgst ||
+                sgst > purchase.SgstAmount - returnedSgst || igst > purchase.IgstAmount - returnedIgst)
+                throw new ConflictException("Credit note tax amounts exceed the unreturned amounts on the original invoice.");
             var total = Money.Round(taxable + cgst + sgst + igst);
             if (total <= 0) throw new ConflictException("The calculated supplier credit is zero; this invoice requires manual review.");
             var now = DateTimeOffset.UtcNow; var returnId = Guid.NewGuid();
