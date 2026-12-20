@@ -29,6 +29,10 @@ public sealed class PurchaseReceiptTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<LoginResponse>(json))!.AccessToken);
         var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
         var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
+        var supplierResponse = await client.PostAsJsonAsync("/api/v1/suppliers", new { name = "Supplier", companyName = "Supplier", phone = (string?)null, address = "", openingBalance = 0, openingBalanceDirection = "Credit" });
+        Assert.Equal(HttpStatusCode.Created, supplierResponse.StatusCode);
+        var supplierJson = await supplierResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var supplierId = supplierJson.GetProperty("id").GetGuid();
         var request = new PurchaseReceiptRequest(Guid.NewGuid(), boot.LocationId, boot.WarehouseId, "Supplier", "INV-01", new(2026, 1, 2), [new(milk.Id, 5, 40)]);
         var responses = await Task.WhenAll(client.PostAsJsonAsync("/api/v1/purchases", request), client.PostAsJsonAsync("/api/v1/purchases", request));
         foreach (var response in responses) Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
@@ -58,6 +62,16 @@ public sealed class PurchaseReceiptTests
         var excessiveReturn = returnRequest with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 4)] };
         var excessiveReturnResponse = await client.PostAsJsonAsync("/api/v1/purchases/returns", excessiveReturn);
         Assert.Equal(HttpStatusCode.Conflict, excessiveReturnResponse.StatusCode);
+        var statementUrl = "/api/v1/suppliers/" + supplierId + "/statement?from=2026-01-01&to=2026-12-31";
+        var statement = await client.GetFromJsonAsync<JsonElement>(statementUrl);
+        Assert.Equal(120m, statement.GetProperty("closingBalance").GetDecimal());
+        var statementEntries = statement.GetProperty("entries").EnumerateArray().ToArray();
+        Assert.Contains(statementEntries, x => x.GetProperty("type").GetString() == "Purchase");
+        Assert.Contains(statementEntries, x => x.GetProperty("type").GetString() == "Purchase return");
+        var reportDate = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var returnReport = await client.GetFromJsonAsync<JsonElement[]>("/api/v1/reports/purchase-returns?from=" + reportDate + "&to=" + reportDate);
+        Assert.Single(returnReport!);
+        Assert.Equal(80m, returnReport![0].GetProperty("total").GetDecimal());
         var valid = request with { ClientGeneratedId = Guid.NewGuid(), InvoiceNumber = "INV-02" };
         var invalid = request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 0, 40)] };
         var batch = await client.PostAsJsonAsync("/api/v1/purchases/bulk", new[] { valid, invalid });
