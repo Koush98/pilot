@@ -20,7 +20,8 @@ function csvCells(line: string) {
 
 export function InventoryManager({ client, context }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null }) {
   const [products, setProducts] = useState<ProductResponse[]>([]);
-  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);\n  const [supplierSearch, setSupplierSearch] = useState("");
+  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
+  const [supplierSearch, setSupplierSearch] = useState("");
   const [active, setActive] = useState<"opening" | "purchase" | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
