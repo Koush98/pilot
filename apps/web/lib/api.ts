@@ -84,6 +84,7 @@ export type GstPreparation = { from: string; to: string; salesTaxable: number; s
 export type PaymentResponse = { id: string; method: string; amount: number; amountDue: number; amountTendered: number; changeDue: number; currency: string; status: string; reference: string | null };
 export type ReceiptHeader = { businessName: string; legalName: string; locationName: string; address: string | null; gstin: string | null; terminalName: string; cashierName: string; customerName: string };
 export type SaleLineResponse = { id: string; productId: string; productName: string; sku: string; barcode: string | null; quantity: number; unitPrice: number; discountAmount: number; taxableAmount: number; taxRate: number; taxAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; lineTotal: number; hsnSac: string | null };
+export type SaleCorrectionReportEntry = { id: string; saleId: string; invoiceNumber: string; occurredAtUtc: string; kind: string; reason: string; customerName: string; total: number; lines: { productName: string; sku: string; quantity: number; total: number; restock: boolean }[]; refunds: { method: string; amount: number; reference: string | null }[] };
 export type SaleResponse = { id: string; locationId: string; terminalId: string; customerId: string | null; invoiceNumber: string; status: string; currency: string; subtotal: number; discountTotal: number; taxTotal: number; grandTotal: number; clientGeneratedId: string; completedAtUtc: string | null; syncStatus: string; lines: SaleLineResponse[]; payments: PaymentResponse[]; idempotentReplay: boolean; receipt: ReceiptHeader | null };
 export type TodayReportResponse = { revenue: number; grossRevenue: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
 
@@ -273,6 +274,7 @@ export function createClient(token: string) {
     updateHeldSale: (id: string, body: unknown) => request<SaleResponse>(`/api/v1/sales/${id}/cart`, { method: "PUT", body: JSON.stringify(body) }, token),
     completeHeldSale: (id: string, body: unknown) => request<SaleResponse>(`/api/v1/sales/${id}/complete-held`, { method: "POST", body: JSON.stringify(body) }, token),
     sales: (status = "") => request<SaleResponse[]>(`/api/v1/sales${status ? `?status=${encodeURIComponent(status)}` : ""}`, {}, token),
-    saleHistory: (query: string) => request<PagedResponse<SaleResponse>>(`/api/v1/sales/history?${query}`, {}, token)
+    saleHistory: (query: string) => request<PagedResponse<SaleResponse>>(`/api/v1/sales/history?${query}`, {}, token),
+    salesCorrections: (from: string, to: string) => request<SaleCorrectionReportEntry[]>(`/api/v1/reports/sales-corrections?${new URLSearchParams({ from, to })}`, {}, token)
   };
 }
