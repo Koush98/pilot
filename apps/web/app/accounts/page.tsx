@@ -16,7 +16,7 @@ export default function AccountsPage() {
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
   const [supplierPayments, setSupplierPayments] = useState<SupplierPaymentSummary[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
-  const [selectedSupplierName, setSelectedSupplierId] = useState("");
+  const [selectedSupplierName, setSelectedSupplierName] = useState("");
   const [supplierStatement, setSupplierStatement] = useState<SupplierStatement | null>(null);
   const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturnReportEntry[]>([]);
   const [gst, setGst] = useState<GstPreparation | null>(null);
@@ -33,7 +33,7 @@ export default function AccountsPage() {
     if (!api) return;
     try {
       const [balances, invoices, summary, payments, supplierList] = await Promise.all([api.customerBalances(), api.purchases(), api.gstPreparation(start, end), api.supplierPayments(), api.suppliers()]);
-      setCustomers(balances); setPurchases(invoices); setGst(summary); setSupplierPayments(payments); setSuppliers(supplierList); setSelectedSupplierId(current => current || supplierList[0]?.id || ""); setError("");
+      setCustomers(balances); setPurchases(invoices); setGst(summary); setSupplierPayments(payments); setSuppliers(supplierList); setSelectedSupplierName(current => current || supplierList[0]?.name || invoices[0]?.supplierName || ""); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Accounts could not be loaded."); }
   }
   useEffect(() => { let cancelled = false; login().then(api => { if (cancelled) return; const c = createClient(api.accessToken); setClient(c); return refresh(c); }).catch(e => setError(e.message)); return () => { cancelled = true; }; }, []);
@@ -96,7 +96,7 @@ export default function AccountsPage() {
       <div className="supplier-ledger-panel">
         <div className="panel-title"><div><h2>Supplier ledger statement</h2><p>Invoice purchases, payments and return credits with a running balance.</p></div></div>
         <div className="toolbar supplier-ledger-filters">
-          <label>Supplier<select value={selectedSupplierName} onChange={e => { setSelectedSupplierId(e.target.value); setSupplierStatement(null); }}><option value="">Choose supplier</option>{supplierNames.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+          <label>Supplier<select value={selectedSupplierName} onChange={e => { setSelectedSupplierName(e.target.value); setSupplierStatement(null); }}><option value="">Choose supplier</option>{supplierNames.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
           <label>From<input type="date" value={from} onChange={e => setFrom(e.target.value)}/></label><label>To<input type="date" min={from} value={to} onChange={e => setTo(e.target.value)}/></label>
           <button type="button" disabled={busy || !selectedSupplierName || !from || !to || to < from} onClick={() => void loadSupplierReports()}>Update statement</button>
           <button type="button" className="secondary-link" disabled={!supplierStatement} onClick={exportSupplierStatement}><Download size={15}/> Export statement</button>
