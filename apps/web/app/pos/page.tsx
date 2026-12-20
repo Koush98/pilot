@@ -157,7 +157,7 @@ export default function PosPage() {
       <header className="pos-header"><div><p className="eyebrow">{context?.tenantName ?? "PILOT SHOP DESK"}</p><h1>Billing</h1><span className="sync-status">Scan or find items, build the bill, and take payment.</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><a className="secondary-link" href="/">Back office</a></div></header>
       {error && <p role="alert" className="sync-error">{error}</p>}
       <section className="current-bill-panel" aria-label="Current bill">
-        <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? "Connecting to shop…"}</span></div>
+        <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? (client ? "Shop setup required · add a location and terminal in Settings." : "Loading your shop…")}</span></div>
         <div className={`bill-entry-controls ${terminals.length <= 1 ? "single-terminal" : ""}`}>
           <div className="bill-item-search"><label htmlFor="billing-item-query">Find item</label><form className="scan-box" onSubmit={scan}><Search size={18}/><input id="billing-item-query" ref={scanner} autoFocus value={query} onChange={e => { setQuery(e.target.value); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
             if (!products.length) return;

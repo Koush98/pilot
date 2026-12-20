@@ -1740,3 +1740,88 @@ th { font-size: 11px; }
   .item-catalog > .panel-title > div { min-width: 0; flex: 1 1 auto; }
   .item-catalog > .panel-title > .primary-link { flex: 0 0 auto; min-width: 0; min-height: 36px; gap: 5px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
 }
+
+/* Pilot visual system: forest ink, bright jade, warm paper and brass accents. */
+:root {
+  --bg: #f7f7f2;
+  --surface: #ffffff;
+  --surface-2: #eaf3ee;
+  --text: #172b25;
+  --muted: #687871;
+  --line: #d8e3dc;
+  --accent: #0b8c71;
+  --accent-strong: #075b49;
+  --shadow: 0 8px 24px rgba(22, 57, 45, .075);
+}
+
+body { background: var(--bg); }
+.pilot-sidebar { background: #142e28; box-shadow: 5px 0 24px rgba(19, 51, 40, .14); }
+.pilot-brand { margin-bottom: 26px; }
+.pilot-brand strong { letter-spacing: .055em; }
+.pilot-mark { background: linear-gradient(145deg, #3dc6a0, #07846c); box-shadow: 0 5px 15px rgba(15, 153, 119, .3); }
+.pilot-sidebar nav a { border-radius: 9px; color: #d2e3da; transition: background .16s ease, color .16s ease, transform .16s ease; }
+.pilot-sidebar nav a:hover { background: #21443a; color: #fff; }
+.pilot-sidebar nav a.active { background: linear-gradient(100deg, #087b62, #13a17d); box-shadow: 0 5px 14px rgba(7, 111, 83, .28); }
+.pilot-sidebar-note { background: #1c3c32; border: 1px solid #2b5546; }
+.primary-link, .complete-sale { background: linear-gradient(110deg, #087b62, #12a17b); box-shadow: 0 5px 14px rgba(7, 121, 91, .2); }
+.primary-link:hover, .complete-sale:hover:not(:disabled) { background: linear-gradient(110deg, #06674f, #0b8968); box-shadow: 0 7px 17px rgba(7, 121, 91, .27); transform: translateY(-1px); }
+.secondary-link { background: #eaf3ee; color: #155b49; }
+.secondary-link:hover:not(:disabled) { background: #dcece3; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: rgba(11, 140, 113, .24); }
+
+.dashboard-overview { gap: 18px; }
+.dashboard-card { border-color: #dfe8e1; background: linear-gradient(145deg, #fff 0%, #fcfcf8 100%); box-shadow: 0 8px 24px rgba(22, 57, 45, .065); }
+.dashboard-card-top { color: #62746c; }
+.dashboard-card-icon { background: #e5f4ed; color: #087b62; }
+.dashboard-card.positive .dashboard-card-icon { background: #e8f5ee; color: #188653; }
+.dashboard-card.warning .dashboard-card-icon { background: #fff3dd; color: #a86d12; }
+.dashboard-card > strong { color: #075b49; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.dashboard-card.neutral > strong { color: #263d34; }
+.dashboard-chart { border-color: #dfe8e1; box-shadow: 0 9px 26px rgba(22, 57, 45, .06); }
+.dashboard-chart-heading p { color: #78877e; }
+.dashboard-period { background: #e8f3ed; color: #155b49; }
+.dashboard-bars { gap: 14px; margin-top: 22px; }
+.dashboard-bar-row { display: grid; gap: 8px; }
+.dashboard-bar-label { align-items: center; }
+.dashboard-bar-name { display: inline-flex; align-items: center; gap: 8px; color: #53675e; }
+.dashboard-bar-label strong { color: #233c31; font-variant-numeric: tabular-nums; }
+.dashboard-bar-track { height: 13px; background: #eaf0e9; box-shadow: inset 0 1px 2px rgba(22, 57, 45, .06); }
+.dashboard-bar-track > span { min-width: 0; border-radius: inherit; box-shadow: 0 2px 7px rgba(12, 112, 83, .18); }
+.dashboard-chart-scale { display: flex; justify-content: space-between; padding-top: 1px; color: #829087; font-size: 10px; font-variant-numeric: tabular-nums; }
+.dashboard-chart-empty { display: grid; min-height: 98px; place-items: center; margin: 18px 0 0; padding: 16px; border: 1px dashed #cbdccf; border-radius: 11px; background: #fafbf7; color: #5e7167; font-size: 13px; text-align: center; }
+
+.current-bill-panel, .past-bills-panel { border-color: #dce6de; border-radius: 12px; box-shadow: 0 8px 24px rgba(22, 57, 45, .055); }
+.current-bill-panel { flex: 0 0 auto; gap: 12px; }
+.current-bill-panel .cart-lines { flex: 0 1 auto; min-height: 80px; max-height: min(34vh, 300px); overflow: auto; }
+.current-bill-panel .cart-lines .empty-state { display: grid; align-content: center; justify-items: center; gap: 5px; min-height: 80px; padding: 14px; border-color: #dce6de; background: linear-gradient(135deg, #fafbf7, #f0f6f0); color: #718078; }
+.current-bill-panel .cart-lines .empty-state strong { color: #345448; font-size: 13px; }
+.current-bill-panel .cart-lines .empty-state span { color: #718078; font-size: 12px; }
+.current-bill-panel .product-tile.active, .current-bill-panel .product-tile:focus-visible { outline: 0; background: #eaf5ee; box-shadow: inset 3px 0 #0b8c71; }
+.bill-summary-footer { grid-template-columns: minmax(160px, .65fr) minmax(0, 1.35fr); margin: 0 -15px -15px; border-top-color: #dfe8e1; background: #fff; }
+.bill-total { border-color: #e5d4a9; background: linear-gradient(140deg, #fff8e9, #fff1d3); box-shadow: inset 3px 0 #d29a3a; }
+.bill-total small { color: #806123; }
+.bill-total strong { color: #165c49; font-size: 27px; font-variant-numeric: tabular-nums; }
+.bill-total span { color: #746440; }
+.bill-payment .payment-panel { border-color: #dfe8e1; }
+.bill-actions > .complete-sale { min-height: 40px; font-size: 12px; }
+.past-bills-panel, .bill-history .held-sales { border-color: #dce6de; border-radius: 12px; box-shadow: 0 8px 24px rgba(22, 57, 45, .045); }
+.past-bill-list { border-color: #e3ebe4; }
+.past-bill-row { border-bottom-color: #e9efe9; }
+.past-bill-row:hover, .past-bill-row.selected { background: #eaf5ee; }
+.selected-bill-summary { background: #eff6f0; }
+
+.admin-workspace .admin-tabs { border-bottom-color: #dce6de; }
+.admin-workspace .admin-tabs button { color: #5e7167; }
+.admin-workspace .admin-tabs button.selected { color: var(--accent-strong); border-bottom-color: var(--accent); }
+.admin-workspace .admin-filters, .admin-workspace .table-scroll { border-color: #dce6de; box-shadow: 0 7px 20px rgba(22, 57, 45, .045); }
+.admin-workspace .table-scroll th { background: #f1f5ef; color: #53675c; }
+.admin-workspace .table-scroll tbody tr:hover { background: #f7faf5; }
+.admin-workspace .admin-filters input:focus-visible, .admin-workspace .admin-filters select:focus-visible,
+.admin-workspace .stock-form input:focus-visible, .admin-workspace .stock-form select:focus-visible { border-color: var(--accent); }
+
+@media (max-width: 720px) {
+  .pilot-sidebar { box-shadow: 0 2px 12px rgba(19, 51, 40, .14); }
+  .pilot-mobile-nav { border-top-color: #dce6de; box-shadow: 0 -7px 24px rgba(22, 57, 45, .1); }
+  .current-bill-panel .cart-lines { max-height: 28dvh; }
+  .bill-total { box-shadow: inset 3px 0 #d29a3a; }
+}
