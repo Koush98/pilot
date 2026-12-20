@@ -14,3 +14,5 @@ public sealed record StockTransferResponse(Guid Id, Guid ProductId, Guid FromWar
 public sealed record StockCountRequest(Guid ClientGeneratedId, Guid ProductId, Guid WarehouseId, decimal CountedQuantity, string Reason);
 public sealed record StockCountResponse(Guid Id, Guid ProductId, Guid WarehouseId, decimal PreviousQuantity, decimal CountedQuantity, decimal Adjustment, DateTimeOffset CreatedAtUtc, bool IdempotentReplay);
 public sealed record StockCountAuditPayload(StockCountRequest Request, decimal PreviousQuantity, decimal Adjustment);
+
+public sealed record InventoryMovementReportEntry(Guid Id, DateTimeOffset OccurredAtUtc, Guid ProductId, string ProductName, string Sku, Guid WarehouseId, string WarehouseName, InventoryTransactionType Type, decimal QuantityDelta, decimal? UnitCost, string? SourceDocumentType, Guid? SourceDocumentId);
