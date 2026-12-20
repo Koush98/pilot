@@ -298,6 +298,7 @@ protectedApi.MapGet("/accounts/customers/{id:guid}/statement", [Authorize(Policy
 protectedApi.MapPost("/accounts/customers/{id:guid}/repayments", [Authorize(Policy = nameof(Permission.CompleteSale))] async (AccountAndTaxService service, Guid id, RepaymentRequest request, CancellationToken ct) => Results.Ok(await service.RecordRepaymentAsync(id, request, ct)));
 
 protectedApi.MapGet("/inventory/balances", async (InventoryService service, CancellationToken cancellationToken) => Results.Ok(await service.BalancesAsync(cancellationToken)));
+protectedApi.MapGet("/inventory/movements", [Authorize(Policy = nameof(Permission.ViewReports))] async (InventoryService service, DateOnly from, DateOnly to, Guid? warehouseId, Guid? productId, CancellationToken ct) => Results.Ok(await service.MovementsAsync(from, to, warehouseId, productId, ct)));
 protectedApi.MapGet("/inventory/warehouses", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, CancellationToken ct) => Results.Ok(await service.WarehousesAsync(ct)));
 protectedApi.MapPost("/inventory/transfers", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, StockTransferRequest request, CancellationToken ct) => Results.Ok(await service.TransferAsync(request, ct)));
 protectedApi.MapPost("/inventory/counts", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, StockCountRequest request, CancellationToken ct) => Results.Ok(await service.CountAsync(request, ct)));
