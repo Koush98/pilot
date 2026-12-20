@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Download, RefreshCw } from "lucide-react";
-import { CustomerBalance, GstPreparation, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, SupplierStatement, PurchaseReturnReportEntry, createClient, login } from "../../lib/api";
+import { CustomerBalance, CustomerStatement, GstPreparation, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, SupplierStatement, PurchaseReturnReportEntry, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
 
 type Client = ReturnType<typeof createClient>;
@@ -13,6 +13,7 @@ export default function AccountsPage() {
   const [client, setClient] = useState<Client | null>(null);
   const [tab, setTab] = useState<"customers" | "suppliers" | "gst">("customers");
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
+  const [customerStatement, setCustomerStatement] = useState<CustomerStatement | null>(null);
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
   const [supplierPayments, setSupplierPayments] = useState<SupplierPaymentSummary[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
@@ -62,9 +63,23 @@ export default function AccountsPage() {
   }
   async function collect(customerId: string) {
     if (!client) return; setBusy(true); setError(""); setMessage("");
-    try { await client.customerRepayment(customerId, { clientGeneratedId: crypto.randomUUID(), amount: Number(amounts[customerId]), method: "Cash" }); setAmounts(x => ({ ...x, [customerId]: "" })); setMessage("Customer collection recorded."); await refresh(); }
+    try { await client.customerRepayment(customerId, { clientGeneratedId: crypto.randomUUID(), amount: Number(amounts[customerId]), method: "Cash" }); setAmounts(x => ({ ...x, [customerId]: "" })); setMessage("Customer collection recorded."); setCustomerStatement(null); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Collection could not be recorded."); }
     finally { setBusy(false); }
+  }
+  async function loadCustomerStatement(customerId: string) {
+    if (!client) return;
+    setBusy(true); setError("");
+    try { setCustomerStatement(await client.customerStatement(customerId, from, to)); }
+    catch (e) { setError(e instanceof Error ? e.message : "Customer statement could not be loaded."); }
+    finally { setBusy(false); }
+  }
+  function exportCustomerStatement() {
+    if (!customerStatement) return;
+    const rows = [["Date", "Type", "Reference", "Amount", "Balance"], ["", "Opening balance", "", "", customerStatement.openingBalance], ...customerStatement.entries.map(x => [new Date(x.occurredAtUtc).toLocaleString("en-IN"), x.kind, x.reference ?? "", x.amount, x.balance]), ["", "Closing balance", "", "", customerStatement.closingBalance]];
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = `customer-statement-${customerStatement.customerName.replace(/[^a-z0-9-]/gi, "-")}-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
   }
   async function paySupplier(invoice: PurchaseSummary) {
     if (!client) return;
@@ -91,7 +106,7 @@ export default function AccountsPage() {
   return <main className="shell"><section className="workspace"><header className="topbar"><div><p className="eyebrow">PILOT · SHOP DESK</p><h1>Accounts & GST</h1><p>See who owes you, what you owe, and your GST totals.</p></div><div className="toolbar"><button className="icon-button" onClick={() => refresh()} aria-label="Refresh accounts"><RefreshCw size={18}/></button></div></header>
     {error && <p role="alert" className="sync-error">{error}</p>}{message && <p role="status" className="success-message">{message}</p>}
     <div className="party-tabs" role="tablist" aria-label="Accounts"><button role="tab" aria-selected={tab === "customers"} className={tab === "customers" ? "active" : ""} onClick={() => setTab("customers")}>Customer dues</button><button role="tab" aria-selected={tab === "suppliers"} className={tab === "suppliers" ? "active" : ""} onClick={() => setTab("suppliers")}>Supplier dues</button><button role="tab" aria-selected={tab === "gst"} className={tab === "gst" ? "active" : ""} onClick={() => setTab("gst")}>GST</button></div>
-    {tab === "customers" && <section className="history-section"><h2>Money customers owe you</h2><p>Enter the amount received and choose Record cash.</p><div className="account-list">{customers.filter(c => c.outstanding > 0).map(c => <article className="party-card" key={c.customerId}><div className="party-card-heading"><strong>{c.customerName}</strong><span className="balance-pill debit">Due {formatMoney(c.outstanding)}</span></div><div className="account-payment"><input aria-label={`Collection from ${c.customerName}`} type="number" min="0.01" max={c.outstanding} step="0.01" placeholder="Amount received" value={amounts[c.customerId] ?? ""} onChange={e => setAmounts(x => ({ ...x, [c.customerId]: e.target.value }))}/><button className="primary-link" disabled={busy || !Number(amounts[c.customerId])} onClick={() => void collect(c.customerId)}>Record cash</button></div></article>)}</div>{!customers.some(c => c.outstanding > 0) && <p className="report-empty">No customer dues right now.</p>}</section>}
+    {tab === "customers" && <section className="history-section"><h2>Money customers owe you</h2><p>Enter the amount received and choose Record cash.</p><div className="account-list">{customers.filter(c => c.outstanding > 0).map(c => <article className="party-card" key={c.customerId}><div className="party-card-heading"><strong>{c.customerName}</strong><span className="balance-pill debit">Due {formatMoney(c.outstanding)}</span></div><div className="account-payment"><input aria-label={`Collection from ${c.customerName}`} type="number" min="0.01" max={c.outstanding} step="0.01" placeholder="Amount received" value={amounts[c.customerId] ?? ""} onChange={e => setAmounts(x => ({ ...x, [c.customerId]: e.target.value }))}/><button className="primary-link" disabled={busy || !Number(amounts[c.customerId])} onClick={() => void collect(c.customerId)}>Record cash</button><button type="button" className="secondary-link" disabled={busy} onClick={() => void loadCustomerStatement(c.customerId)}>View ledger</button></div></article>)}</div>{!customers.some(c => c.outstanding > 0) && <p className="report-empty">No customer dues right now.</p>}{customerStatement && <div className="supplier-ledger-panel"><div className="panel-title"><div><h2>{customerStatement.customerName} · Customer ledger</h2><p>{from} to {to}</p></div><button type="button" className="secondary-link" onClick={exportCustomerStatement}><Download size={15}/> Export statement</button></div><div className="supplier-ledger-summary"><span>Opening balance<strong>{formatMoney(customerStatement.openingBalance)}</strong></span><span>Closing balance<strong>{formatMoney(customerStatement.closingBalance)}</strong></span><span>Transactions<strong>{customerStatement.entries.length}</strong></span></div><div className="supplier-ledger-table-wrap"><table className="supplier-ledger-table"><thead><tr><th>Date</th><th>Type / Reference</th><th>Amount</th><th>Balance</th></tr></thead><tbody>{customerStatement.entries.map(entry => <tr key={entry.id}><td>{new Date(entry.occurredAtUtc).toLocaleString("en-IN")}</td><td><strong>{entry.kind}</strong><small>{entry.reference || (entry.saleId ? "Sale " + entry.saleId.slice(0,8) : "—")}</small></td><td>{formatMoney(entry.amount)}</td><td><strong>{formatMoney(entry.balance)}</strong></td></tr>)}</tbody></table></div>{!customerStatement.entries.length && <p className="report-empty">No customer transactions in this period.</p>}</div>}</section>}
     {tab === "suppliers" && <section className="history-section">
       <div className="supplier-ledger-panel">
         <div className="panel-title"><div><h2>Supplier ledger statement</h2><p>Invoice purchases, payments and return credits with a running balance.</p></div></div>
