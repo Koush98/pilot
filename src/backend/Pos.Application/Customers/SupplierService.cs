@@ -9,7 +9,7 @@ public sealed record SupplierResponse(Guid Id, string Name, string CompanyName, 
 public sealed record CreateSupplierRequest(string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance = 0, string OpeningBalanceDirection = "Credit");
 public sealed record SupplierStatementEntry(DateOnly Date, string Type, string Reference, string Description, decimal Increase, decimal Decrease, decimal Balance);
 public sealed record SupplierStatementResponse(Guid? SupplierId, string SupplierName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, SupplierStatementEntry[] Entries);
-public sealed record PurchaseReturnReportLine(Guid ProductId, decimal Quantity);
+public sealed record PurchaseReturnReportLine(Guid ProductId, string ProductName, string Sku, decimal Quantity);
 public sealed record PurchaseReturnReportEntry(Guid Id, Guid PurchaseReceiptId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset ReturnedAtUtc, string Reason, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total, PurchaseReturnReportLine[] Lines);
 
 public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
@@ -83,12 +83,15 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
         var ids = payloads.Select(x => x.Payload.PurchaseReceiptId).Distinct().ToArray();
         var invoices = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && ids.Contains(x.Id))
             .Select(x => new { x.Id, x.SupplierName, x.InvoiceNumber, x.InvoiceDate }).ToDictionaryAsync(x => x.Id, ct);
+        var productIds = payloads.SelectMany(x => x.Payload.Lines).Select(x => x.ProductId).Distinct().ToArray();
+        var products = await db.Products.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && productIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Name, x.Sku }).ToDictionaryAsync(x => x.Id, ct);
         return payloads.Where(x => invoices.ContainsKey(x.Payload.PurchaseReceiptId)).Select(x =>
         {
             var invoice = invoices[x.Payload.PurchaseReceiptId]; var p = x.Payload;
             return new PurchaseReturnReportEntry(x.Audit.EntityId, p.PurchaseReceiptId, invoice.SupplierName, invoice.InvoiceNumber, invoice.InvoiceDate,
                 x.Audit.OccurredAtUtc, p.Reason, p.TaxableAmount, p.CgstAmount, p.SgstAmount, p.IgstAmount, p.Total,
-                p.Lines.Select(line => new PurchaseReturnReportLine(line.ProductId, line.Quantity)).ToArray());
+                p.Lines.Select(line => products.TryGetValue(line.ProductId, out var product) ? new PurchaseReturnReportLine(line.ProductId, product.Name, product.Sku, line.Quantity) : new PurchaseReturnReportLine(line.ProductId, "Deleted item", "", line.Quantity)).ToArray());
         }).ToArray();
     }
     public async Task<SupplierResponse> CreateAsync(CreateSupplierRequest request, CancellationToken ct)
