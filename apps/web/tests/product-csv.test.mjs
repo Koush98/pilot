@@ -30,3 +30,23 @@ test("item CSV retains compatibility with the previous category-free template", 
   assert.equal(rows[0].name, "Fuse");
   assert.equal(rows[0].category, "");
 });
+
+test("item CSV accepts optional SKU and barcode columns without requiring them", () => {
+  const rows = parseProductCsv(`${header},sku,barcode\nCable,Electrical,Polycab,2.5 sq mm,Wire,,100,140,18,m,1,SUP-100,8901234567890\nSwitch,Electrical,Anchor,6A,Switch,,20,35,18,pc,1,,\n`);
+  assert.equal(rows[0].sku, "SUP-100");
+  assert.equal(rows[0].barcode, "8901234567890");
+  assert.equal(rows[1].sku, "");
+  assert.equal(rows[1].barcode, "");
+});
+
+test("item CSV remains compatible when SKU and barcode columns are omitted", () => {
+  const rows = parseProductCsv(`${header}\nLED Bulb,Electrical,Philips,9W,Lighting,,45,75,18,pc,1\n`);
+  assert.equal(rows[0].sku, "");
+  assert.equal(rows[0].barcode, "");
+});
+
+test("legacy category-free item CSV can include an optional SKU column", () => {
+  const rows = parseProductCsv("name,brand,size,type,description,buying_price,selling_price,gst,unit,unit_multiple,sku\\nFuse,Anchor,10A,Electrical,,5,10,18,pc,1,FUSE-10A");
+  assert.equal(rows[0].sku, "FUSE-10A");
+  assert.equal(rows[0].category, "");
+});
