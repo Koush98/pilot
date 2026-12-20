@@ -2111,3 +2111,29 @@ td strong { color: var(--text); }
   .purchase-register-filters { grid-template-columns: minmax(0,1fr); }
   .purchase-register-list article { align-items: flex-start; }
 }
+
+
+/* Expanded purchase invoice detail view. */
+.purchase-register-actions { display:flex; align-items:center; gap:10px; flex:0 0 auto; }
+.purchase-detail-panel { margin-top:16px; padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--surface, #fff); }
+.purchase-detail-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; }
+.purchase-detail-heading h3 { margin:2px 0 4px; font-size:18px; }
+.purchase-detail-heading h4,.purchase-detail-panel > h4 { margin:16px 0 9px; font-size:13px; }
+.purchase-detail-heading p:not(.eyebrow) { margin:0; color:var(--muted); font-size:11px; }
+.purchase-detail-meta { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.purchase-detail-meta > span,.purchase-detail-totals > span { display:grid; gap:5px; padding:10px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:10px; }
+.purchase-detail-meta strong,.purchase-detail-totals strong { color:var(--text); font-size:11px; overflow-wrap:anywhere; }
+.purchase-detail-lines { display:grid; }
+.purchase-detail-lines article,.purchase-detail-payment { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 2px; border-bottom:1px solid var(--line); }
+.purchase-detail-lines article > span { display:grid; gap:4px; }
+.purchase-detail-lines strong,.purchase-detail-payment strong { font-size:11px; }
+.purchase-detail-lines small { color:var(--muted); font-size:10px; }
+.purchase-detail-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }
+.purchase-detail-payment { font-size:10px; color:var(--muted); }
+.purchase-detail-footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); color:var(--muted); font-size:10px; }
+@media(max-width:650px) {
+ .purchase-register-actions { align-items:flex-start; flex-direction:column; gap:5px; }
+ .purchase-detail-meta { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .purchase-detail-totals { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .purchase-detail-panel { padding:12px; }
+}
