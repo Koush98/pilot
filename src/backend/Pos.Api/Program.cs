@@ -294,6 +294,7 @@ protectedApi.MapGet("/reports/purchase-returns", [Authorize(Policy = nameof(Perm
 protectedApi.MapPost("/suppliers", [Authorize(Policy = nameof(Permission.ManageInventory))] async (SupplierService service, CreateSupplierRequest request, CancellationToken ct) => Results.Created("/api/v1/suppliers", await service.CreateAsync(request, ct)));
 protectedApi.MapGet("/accounts/customers", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, CancellationToken ct) => Results.Ok(await service.CustomerBalancesAsync(ct)));
 protectedApi.MapGet("/accounts/customers/{id:guid}", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, Guid id, CancellationToken ct) => Results.Ok(await service.CustomerEntriesAsync(id, ct)));
+protectedApi.MapGet("/accounts/customers/{id:guid}/statement", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, Guid id, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.CustomerStatementAsync(id, from, to, ct)));
 protectedApi.MapPost("/accounts/customers/{id:guid}/repayments", [Authorize(Policy = nameof(Permission.CompleteSale))] async (AccountAndTaxService service, Guid id, RepaymentRequest request, CancellationToken ct) => Results.Ok(await service.RecordRepaymentAsync(id, request, ct)));
 
 protectedApi.MapGet("/inventory/balances", async (InventoryService service, CancellationToken cancellationToken) => Results.Ok(await service.BalancesAsync(cancellationToken)));
