@@ -2,7 +2,7 @@
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { Boxes, FileUp, PackagePlus, ShoppingBasket, X } from "lucide-react";
-import { BootstrapResponse, ProductResponse, createClient } from "../lib/api";
+import { BootstrapResponse, ProductResponse, SupplierResponse, createClient } from "../lib/api";
 import { PurchaseManager } from "./purchase-manager";
 
 type OpeningRow = { productId: string; quantity: number; unitCost: number };
@@ -19,11 +19,11 @@ function csvCells(line: string) {
 }
 
 export function InventoryManager({ client, context }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null }) {
-  const [products, setProducts] = useState<ProductResponse[]>([]);
+  const [products, setProducts] = useState<ProductResponse[]>([]);\n  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);\n  const [supplierSearch, setSupplierSearch] = useState("");
   const [active, setActive] = useState<"opening" | "purchase" | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
-  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } if (!cancelled) setProducts(all); } void load().catch(e => { if (!cancelled) setError(e.message); }); return () => { cancelled = true; }; }, [client]);
+  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const supplierRows = await client!.suppliers(); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); } } void load().catch(e => { if (!cancelled) setError(e.message); }); return () => { cancelled = true; }; }, [client]);
   async function chooseCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; setRows([]); setFileName(""); setMessage("");
     if (!file || !client) return;
@@ -59,7 +59,7 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
     } catch (e) { setRows([]); setFileName(""); setError(`${completed} entries were saved. ${e instanceof Error ? e.message : "Could not save opening stock."} Check stock balances before trying again; the last entry may have been saved.`); }
     finally { setBusy(false); }
   }
-  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
+  async function refreshSuppliers() { if (!client) return; try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } }\n  const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));\n  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
   return <section id="inventory" className="history-section stock-workspace">
     <div className="panel-title"><div><h2>Stock &amp; purchases</h2><p>Record starting quantities or receive a supplier invoice.</p></div></div>
     <div className="stock-action-grid">
@@ -75,7 +75,8 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
         {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
         <div className="item-form-actions"><button className="primary-link" disabled={busy || !client || !products.length}>{busy ? "Saving…" : rows.length ? `Save ${rows.length} rows` : "Save opening stock"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
       </form></section></div>}
-    <PurchaseManager client={client} context={context} products={products} open={active === "purchase"} onClose={close} onReceived={() => setMessage("Purchase saved and stock updated.")}/>
+    <section className="supplier-balance-panel" aria-labelledby="supplier-balance-title">\n      <div className="supplier-balance-heading"><div><h3 id="supplier-balance-title">Supplier balances</h3><p>Outstanding amounts based on recorded purchases and opening balances.</p></div><button type="button" className="secondary-link" onClick={() => void refreshSuppliers()}>Refresh</button></div>\n      {suppliers.length > 0 && <label className="supplier-search">Search suppliers<input value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} placeholder="Supplier or phone"/></label>}\n      {visibleSuppliers.length > 0 ? <div className="table-scroll"><table className="supplier-balance-table"><thead><tr><th>Supplier</th><th>Contact</th><th>Balance status</th><th className="numeric">Amount</th></tr></thead><tbody>{visibleSuppliers.map(item => { const balance = item.outstanding; return <tr key={item.id}><td><strong>{item.name}</strong>{item.companyName && <small>{item.companyName}</small>}</td><td>{item.phone || "—"}</td><td><span className={balance > 0 ? "supplier-balance-due" : balance < 0 ? "supplier-balance-advance" : "supplier-balance-clear"}>{balance > 0 ? "Payable" : balance < 0 ? "Advance / debit" : "Settled"}</span></td><td className="numeric"><strong>{formatSupplierMoney(Math.abs(balance))}</strong></td></tr>; })}</tbody></table></div> : <p className="supplier-balance-empty">{suppliers.length ? "No suppliers match this search." : "No supplier records yet. Add suppliers in Parties before recording purchases to keep names consistent."} {suppliers.length === 0 && <a href="/parties">Open Parties</a>}</p>}\n    </section>\n    <PurchaseManager client={client} context={context} products={products} open={active === "purchase"} onClose={close} onReceived={() => { setMessage("Purchase saved and stock updated."); void refreshSuppliers(); }}/>
     {!products.length && <p className="report-empty">Add items first, then record opening stock or purchases.</p>}
   </section>;
 }
+\nfunction formatSupplierMoney(value: number) { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value); }\n
