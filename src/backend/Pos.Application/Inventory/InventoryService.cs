@@ -149,15 +149,22 @@ public sealed class InventoryService
             throw new AppValidationException(new Dictionary<string, string[]> { ["period"] = ["Choose a valid stock movement period of up to one year."] });
         var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var query =
-            from movement in _db.InventoryTransactions.AsNoTracking()
-            join product in _db.Products.AsNoTracking() on new { movement.TenantId, ProductId = movement.ProductId } equals new { product.TenantId, ProductId = product.Id }
-            join warehouse in _db.Warehouses.AsNoTracking() on new { movement.TenantId, WarehouseId = movement.WarehouseId } equals new { warehouse.TenantId, WarehouseId = warehouse.Id }
-            where movement.TenantId == _tenant.TenantId && movement.OccurredAtUtc >= start && movement.OccurredAtUtc < end
-            select new InventoryMovementReportEntry(movement.Id, movement.OccurredAtUtc, product.Id, product.Name, product.Sku, warehouse.Id, warehouse.Name, movement.Type, movement.QuantityDelta, movement.UnitCost, movement.SourceDocumentType, movement.SourceDocumentId);
+        var query = _db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && x.OccurredAtUtc >= start && x.OccurredAtUtc < end);
         if (warehouseId.HasValue) query = query.Where(x => x.WarehouseId == warehouseId.Value);
         if (productId.HasValue) query = query.Where(x => x.ProductId == productId.Value);
-        return await query.OrderByDescending(x => x.OccurredAtUtc).ThenBy(x => x.ProductName).Take(2000).ToArrayAsync(ct);
+        var movements = await query.OrderByDescending(x => x.OccurredAtUtc).ThenBy(x => x.Id).Take(2000).ToArrayAsync(ct);
+        if (movements.Length == 0) return [];
+        var productIds = movements.Select(x => x.ProductId).Distinct().ToArray();
+        var warehouseIds = movements.Select(x => x.WarehouseId).Distinct().ToArray();
+        var products = await _db.Products.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && productIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Name, x.Sku }).ToDictionaryAsync(x => x.Id, ct);
+        var warehouses = await _db.Warehouses.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && warehouseIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Name }).ToDictionaryAsync(x => x.Id, ct);
+        return movements.Where(x => products.ContainsKey(x.ProductId) && warehouses.ContainsKey(x.WarehouseId)).Select(x =>
+        {
+            var product = products[x.ProductId]; var warehouse = warehouses[x.WarehouseId];
+            return new InventoryMovementReportEntry(x.Id, x.OccurredAtUtc, product.Id, product.Name, product.Sku, warehouse.Id, warehouse.Name, x.Type, x.QuantityDelta, x.UnitCost, x.SourceDocumentType, x.SourceDocumentId);
+        }).ToArray();
     }
 
     public Task<InventoryTransactionResponse> AddOpeningStockAsync(OpeningStockRequest request, CancellationToken cancellationToken) =>
