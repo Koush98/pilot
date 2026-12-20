@@ -143,6 +143,23 @@ public sealed class InventoryService
         return new StockTransferResponse(request.ClientGeneratedId, product.Id, source.Id, destination.Id, request.Quantity, now, false);
     }
 
+    public async Task<InventoryMovementReportEntry[]> MovementsAsync(DateOnly from, DateOnly to, Guid? warehouseId, Guid? productId, CancellationToken ct)
+    {
+        if (from == default || to < from || to.DayNumber - from.DayNumber > 366)
+            throw new AppValidationException(new Dictionary<string, string[]> { ["period"] = ["Choose a valid stock movement period of up to one year."] });
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var query =
+            from movement in _db.InventoryTransactions.AsNoTracking()
+            join product in _db.Products.AsNoTracking() on new { movement.TenantId, ProductId = movement.ProductId } equals new { product.TenantId, ProductId = product.Id }
+            join warehouse in _db.Warehouses.AsNoTracking() on new { movement.TenantId, WarehouseId = movement.WarehouseId } equals new { warehouse.TenantId, WarehouseId = warehouse.Id }
+            where movement.TenantId == _tenant.TenantId && movement.OccurredAtUtc >= start && movement.OccurredAtUtc < end
+            select new InventoryMovementReportEntry(movement.Id, movement.OccurredAtUtc, product.Id, product.Name, product.Sku, warehouse.Id, warehouse.Name, movement.Type, movement.QuantityDelta, movement.UnitCost, movement.SourceDocumentType, movement.SourceDocumentId);
+        if (warehouseId.HasValue) query = query.Where(x => x.WarehouseId == warehouseId.Value);
+        if (productId.HasValue) query = query.Where(x => x.ProductId == productId.Value);
+        return await query.OrderByDescending(x => x.OccurredAtUtc).ThenBy(x => x.ProductName).Take(2000).ToArrayAsync(ct);
+    }
+
     public Task<InventoryTransactionResponse> AddOpeningStockAsync(OpeningStockRequest request, CancellationToken cancellationToken) =>
         Pos.Application.Retail.RetailTransactions.RunAsync(_db, ct => AddOpeningStockOnceAsync(request, ct), cancellationToken);
 
