@@ -47,6 +47,57 @@ public sealed class InventoryService
             .ToArrayAsync(cancellationToken);
     }
 
+    public async Task<InventoryWarehouseResponse[]> WarehousesAsync(CancellationToken ct) => await (
+        from warehouse in _db.Warehouses.AsNoTracking()
+        join location in _db.Locations.AsNoTracking() on new { warehouse.TenantId, LocationId = warehouse.LocationId } equals new { location.TenantId, LocationId = location.Id }
+        where warehouse.TenantId == _tenant.TenantId
+        orderby location.Name, warehouse.Name
+        select new InventoryWarehouseResponse(warehouse.Id, location.Id, location.Name, warehouse.Name, warehouse.Code)
+    ).ToArrayAsync(ct);
+
+    public async Task<StockTransferResponse> TransferAsync(StockTransferRequest request, CancellationToken ct)
+    {
+        var reason = request.Reason?.Trim();
+        if (request.ClientGeneratedId == Guid.Empty || request.ProductId == Guid.Empty || request.FromWarehouseId == Guid.Empty || request.ToWarehouseId == Guid.Empty || request.FromWarehouseId == request.ToWarehouseId)
+            throw RetailTransactions.Invalid("transfer", "Choose an item and two different warehouses.");
+        if (request.Quantity <= 0 || request.Quantity != decimal.Round(request.Quantity, 3))
+            throw RetailTransactions.Invalid("quantity", "Transfer quantity must be positive and use at most three decimal places.");
+        if (request.UnitCost < 0 || (reason?.Length ?? 0) > 200)
+            throw RetailTransactions.Invalid("transfer", "Enter a valid unit cost and a reason no longer than 200 characters.");
+        var normalized = request with { Reason = reason };
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        await TransactionLocks.LockAsync(_db, $"stock-transfer:{_tenant.TenantId}:{request.ClientGeneratedId}", ct);
+        var prior = await _db.AuditLogs.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == _tenant.TenantId && x.Action == "StockTransferred" && x.EntityId == request.ClientGeneratedId, ct);
+        if (prior is not null)
+        {
+            var previous = JsonSerializer.Deserialize<StockTransferRequest>(prior.AfterJson ?? "{}");
+            if (previous != normalized) throw new ConflictException("Transfer request ID was already used with different details.");
+            await transaction.CommitAsync(ct);
+            return new StockTransferResponse(request.ClientGeneratedId, request.ProductId, request.FromWarehouseId, request.ToWarehouseId, request.Quantity, prior.OccurredAtUtc, true);
+        }
+        foreach (var warehouseId in new[] { request.FromWarehouseId, request.ToWarehouseId }.OrderBy(x => x))
+            await TransactionLocks.StockAsync(_db, _tenant.TenantId, warehouseId, request.ProductId, ct);
+        var product = await _db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == _tenant.TenantId && x.Id == request.ProductId, ct)
+            ?? throw new NotFoundException("Product was not found for this tenant.");
+        var warehouses = await _db.Warehouses.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && (x.Id == request.FromWarehouseId || x.Id == request.ToWarehouseId)).ToArrayAsync(ct);
+        var source = warehouses.SingleOrDefault(x => x.Id == request.FromWarehouseId) ?? throw new NotFoundException("Source warehouse was not found for this tenant.");
+        var destination = warehouses.SingleOrDefault(x => x.Id == request.ToWarehouseId) ?? throw new NotFoundException("Destination warehouse was not found for this tenant.");
+        if (!await _db.Locations.AnyAsync(x => x.TenantId == _tenant.TenantId && x.Id == source.LocationId, ct) || !await _db.Locations.AnyAsync(x => x.TenantId == _tenant.TenantId && x.Id == destination.LocationId, ct))
+            throw new ForbiddenException("A warehouse location does not belong to this tenant.");
+        await ValidateBottleQuantityAsync(product.Id, request.Quantity, ct);
+        var available = await _db.InventoryTransactions.Where(x => x.TenantId == _tenant.TenantId && x.WarehouseId == source.Id && x.ProductId == product.Id).SumAsync(x => x.QuantityDelta, ct);
+        if (available < request.Quantity) throw new ConflictException($"Insufficient stock in source warehouse. Available {available:0.###}, requested {request.Quantity:0.###}.");
+        var now = DateTimeOffset.UtcNow;
+        var sourceMovement = new InventoryTransactionEntity { Id = Guid.NewGuid(), TenantId = _tenant.TenantId, LocationId = source.LocationId, WarehouseId = source.Id, ProductId = product.Id, Type = InventoryTransactionType.TransferOut, QuantityDelta = -request.Quantity, UnitCost = request.UnitCost, SourceDocumentType = "StockTransfer", SourceDocumentId = request.ClientGeneratedId, OccurredAtUtc = now, CreatedByUserId = _tenant.UserId };
+        var destinationMovement = new InventoryTransactionEntity { Id = Guid.NewGuid(), TenantId = _tenant.TenantId, LocationId = destination.LocationId, WarehouseId = destination.Id, ProductId = product.Id, Type = InventoryTransactionType.TransferIn, QuantityDelta = request.Quantity, UnitCost = request.UnitCost, SourceDocumentType = "StockTransfer", SourceDocumentId = request.ClientGeneratedId, OccurredAtUtc = now, CreatedByUserId = _tenant.UserId };
+        _db.InventoryTransactions.AddRange(sourceMovement, destinationMovement);
+        _db.AuditLogs.Add(Audit("StockTransferred", "StockTransfer", request.ClientGeneratedId, normalized));
+        _db.OutboxEvents.Add(Outbox("StockTransferred", new { TransferId = request.ClientGeneratedId, ProductId = product.Id, FromWarehouseId = source.Id, ToWarehouseId = destination.Id, request.Quantity }));
+        await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new StockTransferResponse(request.ClientGeneratedId, product.Id, source.Id, destination.Id, request.Quantity, now, false);
+    }
+
     public Task<InventoryTransactionResponse> AddOpeningStockAsync(OpeningStockRequest request, CancellationToken cancellationToken) =>
         Pos.Application.Retail.RetailTransactions.RunAsync(_db, ct => AddOpeningStockOnceAsync(request, ct), cancellationToken);
 
