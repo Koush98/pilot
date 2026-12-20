@@ -50,6 +50,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (!context || !lines.length) { setMessage("Add at least one item."); return; }
+    const data = new FormData(e.currentTarget);
     const amounts = [taxableAmount, cgstAmount, sgstAmount, igstAmount, paidAmount].map(Number);
     if (amounts.some(value => !Number.isFinite(value) || value < 0)) { setMessage("Enter valid non-negative invoice and payment amounts."); return; }
     if (Number(paidAmount) > invoiceTotal + 0.005) { setMessage("Paid now cannot be greater than the invoice total."); return; }
