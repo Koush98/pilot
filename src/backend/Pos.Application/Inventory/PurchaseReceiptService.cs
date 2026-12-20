@@ -12,8 +12,9 @@ public sealed record PurchaseReturnLineRequest(Guid ProductId, decimal Quantity)
 public sealed record PurchaseReturnRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, string Reason, PurchaseReturnLineRequest[] Lines);
 public sealed record PurchaseReturnResponse(Guid Id, Guid PurchaseReceiptId, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total, string Reason, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReturnLineRequest[] Lines);
 public sealed record PurchaseReturnLineSummary(Guid ProductId, decimal Quantity);
+public sealed record PurchaseReturnAuditPayload(Guid PurchaseReceiptId, string RequestHash, string Reason, PurchaseReturnLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total);
 public sealed record PurchaseReceiptRequest(Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, PurchaseReceiptLineRequest[] Lines, string? SupplierGstin = null, decimal TaxableAmount = 0, decimal CgstAmount = 0, decimal SgstAmount = 0, decimal IgstAmount = 0, decimal PaidAmount = 0, bool InputTaxCreditEligible = true, string PaidMethod = "Cash", string? InvoiceAttachmentName = null, string? InvoiceAttachmentBase64 = null);
-public sealed record PurchaseReceiptResponse(Guid Id, Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReceiptLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible, decimal ReturnedAmount, PurchaseReturnLineSummary[] ReturnedLines);
+public sealed record PurchaseReceiptResponse(Guid Id, Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReceiptLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible, decimal ReturnedAmount, PurchaseReturnLineSummary[] ReturnedLines, PurchaseReturnResponse[] Returns);
 public sealed record PurchaseReceiptSummary(Guid Id, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible, string? InvoiceAttachmentName, decimal ReturnedAmount);
 
 public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext tenant)
@@ -97,11 +98,11 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
     public async Task<PurchaseReturnResponse> ReturnAsync(PurchaseReturnRequest request, CancellationToken ct)
     {
         var reason = request.Reason?.Trim() ?? "";
-        if (request.ClientGeneratedId == Guid.Empty || request.PurchaseReceiptId == Guid.Empty || reason.Length is < 3 or > 240 ||
+        if (request.ClientGeneratedId == Guid.Empty || request.PurchaseReceiptId == Guid.Empty || reason.Length is < 3 or > 150 ||
             request.Lines is null || request.Lines.Length is < 1 or > 100 ||
             request.Lines.Any(x => x is null || x.ProductId == Guid.Empty || x.Quantity <= 0 || x.Quantity != decimal.Round(x.Quantity, 3)) ||
             request.Lines.Select(x => x.ProductId).Distinct().Count() != request.Lines.Length)
-            throw RetailTransactions.Invalid("purchaseReturn", "Provide a reason and 1–100 unique invoice items with valid return quantities.");
+            throw RetailTransactions.Invalid("purchaseReturn", "Provide a reason (3–150 characters) and 1–100 unique invoice items with valid return quantities.");
         var ordered = request.Lines.OrderBy(x => x.ProductId).ToArray();
         var hash = RetailTransactions.Hash(new { request.PurchaseReceiptId, Reason = reason, Lines = ordered });
         var result = await RetailTransactions.RunAsync(db, async token =>
@@ -179,9 +180,17 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
     {
         var r = await db.PurchaseReceipts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == id, ct) ?? throw new NotFoundException("Purchase receipt not found.");
         var lines = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentType == "PurchaseReceipt" && x.SourceDocumentId == id).OrderBy(x => x.ProductId).Select(x => new PurchaseReceiptLineRequest(x.ProductId, x.QuantityDelta, x.UnitCost ?? 0)).ToArrayAsync(ct);
+        var returnSources = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentId == id && x.SourceDocumentType != null && x.SourceDocumentType.StartsWith("PurchaseReturn:")).Select(x => x.SourceDocumentType!).Distinct().ToArrayAsync(ct);
+        var returnIds = returnSources.Select(x => Guid.ParseExact(x["PurchaseReturn:".Length..], "N")).Distinct().ToArray();
+        var returnAudits = await db.AuditLogs.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.EntityName == "PurchaseReturn" && returnIds.Contains(x.EntityId)).OrderByDescending(x => x.OccurredAtUtc).ToArrayAsync(ct);
+        var returns = returnAudits.Select(a =>
+        {
+            var payload = System.Text.Json.JsonSerializer.Deserialize<PurchaseReturnAuditPayload>(a.AfterJson ?? "{}")!;
+            return new PurchaseReturnResponse(a.EntityId, payload.PurchaseReceiptId, payload.TaxableAmount, payload.CgstAmount, payload.SgstAmount, payload.IgstAmount, payload.Total, payload.Reason, a.OccurredAtUtc, false, payload.Lines);
+        }).ToArray();
         var returnedLines = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentId == id && x.SourceDocumentType != null && x.SourceDocumentType.StartsWith("PurchaseReturn:")).GroupBy(x => x.ProductId).Select(g => new PurchaseReturnLineSummary(g.Key, -g.Sum(x => x.QuantityDelta))).ToArrayAsync(ct);
         var returnedAmount = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.PurchaseReceiptId == id && x.Method == "CreditNote").SumAsync(x => (decimal?)-x.Amount, ct) ?? 0;
-        return new(r.Id, r.ClientGeneratedId, r.LocationId, r.WarehouseId, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc, replay, lines, r.TaxableAmount, r.CgstAmount, r.SgstAmount, r.IgstAmount, r.GrandTotal, r.PaidAmount, r.SupplierGstin, r.InputTaxCreditEligible, returnedAmount, returnedLines);
+        return new(r.Id, r.ClientGeneratedId, r.LocationId, r.WarehouseId, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc, replay, lines, r.TaxableAmount, r.CgstAmount, r.SgstAmount, r.IgstAmount, r.GrandTotal, r.PaidAmount, r.SupplierGstin, r.InputTaxCreditEligible, returnedAmount, returnedLines, returns);
     }
 
     public async Task<(string Name, byte[] Content)> GetInvoiceAttachmentAsync(Guid id, CancellationToken ct)
