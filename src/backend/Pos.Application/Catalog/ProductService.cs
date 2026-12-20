@@ -17,11 +17,26 @@ public sealed class ProductService
         _tenant = tenant;
     }
 
-    public async Task<PagedResponse<ProductResponse>> ListAsync(string? q, string? barcode, string? sku, int page, int pageSize, bool includeInactive, CancellationToken cancellationToken)
+    public async Task<ProductFilterOptionsResponse> FilterOptionsAsync(CancellationToken cancellationToken)
+    {
+        var products = _db.Products.AsNoTracking().Where(p => p.TenantId == _tenant.TenantId && p.IsActive);
+        var categories = await _db.Categories.AsNoTracking()
+            .Where(c => c.TenantId == _tenant.TenantId && products.Any(p => p.CategoryId == c.Id))
+            .OrderBy(c => c.Name).Select(c => new CategoryResponse(c.Id, c.Name, c.ParentCategoryId)).ToArrayAsync(cancellationToken);
+        var brands = await products.Where(p => p.Brand != "").Select(p => p.Brand).Distinct().OrderBy(x => x).ToArrayAsync(cancellationToken);
+        var units = await products.Where(p => p.UnitOfMeasure != "").Select(p => p.UnitOfMeasure).Distinct().OrderBy(x => x).ToArrayAsync(cancellationToken);
+        return new ProductFilterOptionsResponse(categories, brands, units);
+    }
+
+    public async Task<PagedResponse<ProductResponse>> ListAsync(string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, int page, int pageSize, bool includeInactive, CancellationToken cancellationToken)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var query = _db.Products.AsNoTracking().Where(p => p.TenantId == _tenant.TenantId && (includeInactive || p.IsActive));
+
+        if (categoryId.HasValue) query = query.Where(p => p.CategoryId == categoryId.Value);
+        if (!string.IsNullOrWhiteSpace(brand)) { var selectedBrand = brand.Trim().ToLowerInvariant(); query = query.Where(p => p.Brand.ToLower() == selectedBrand); }
+        if (!string.IsNullOrWhiteSpace(unit)) { var selectedUnit = unit.Trim().ToLowerInvariant(); query = query.Where(p => p.UnitOfMeasure.ToLower() == selectedUnit); }
 
         if (!string.IsNullOrWhiteSpace(barcode))
         {

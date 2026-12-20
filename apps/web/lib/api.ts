@@ -44,6 +44,7 @@ export type ProductResponse = {
   isStockTracked: boolean;
   isActive: boolean;
 };
+export type ProductFilterOptionsResponse = { categories: { id: string; name: string; parentCategoryId: string | null }[]; brands: string[]; units: string[] };
 
 export type PagedResponse<T> = { items: T[]; page: number; pageSize: number; totalCount: number };
 export type AdminRole = { id: string; name: string; version: number; permissions: string[] };
@@ -207,7 +208,15 @@ export function createClient(token: string) {
     bootstrap: () => request<BootstrapResponse>("/api/v1/tenancy/bootstrap", {}, token),
     terminals: () => request<TerminalContextResponse[]>("/api/v1/tenancy/terminals", {}, token),
     productPage: (q = "", page = 1, pageSize = 50, includeInactive = false) => request<PagedResponse<ProductResponse>>(`/api/v1/products?page=${page}&pageSize=${pageSize}&includeInactive=${includeInactive}${q ? `&q=${encodeURIComponent(q)}` : ""}`, {}, token),
-    products: async (q = "") => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?page=1&pageSize=100${q ? `&q=${encodeURIComponent(q)}` : ""}`, {}, token)).items,
+    products: async (q = "", filters?: { categoryId?: string; brand?: string; unit?: string }) => {
+      const params = new URLSearchParams({ page: "1", pageSize: "100" });
+      if (q) params.set("q", q);
+      if (filters?.categoryId) params.set("categoryId", filters.categoryId);
+      if (filters?.brand) params.set("brand", filters.brand);
+      if (filters?.unit) params.set("unit", filters.unit);
+      return (await request<PagedResponse<ProductResponse>>(`/api/v1/products/search?${params}`, {}, token)).items;
+    },
+    productFilters: () => request<ProductFilterOptionsResponse>("/api/v1/products/filters", {}, token),
     productByBarcode: async (barcode: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?barcode=${encodeURIComponent(barcode)}&pageSize=1`, {}, token)).items[0] ?? null,
     productBySku: async (sku: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?sku=${encodeURIComponent(sku)}&pageSize=1`, {}, token)).items[0] ?? null,
     categories: () => request<CategoryResponse[]>("/api/v1/categories", {}, token),

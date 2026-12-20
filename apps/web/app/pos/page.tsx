@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Search, PauseCircle, ReceiptText, ChevronDown } from "lucide-react";
-import { BootstrapResponse, ProductResponse, SaleResponse, TaxCategoryResponse, TerminalContextResponse, createClient, login } from "../../lib/api";
+import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, SaleResponse, TaxCategoryResponse, TerminalContextResponse, createClient, login } from "../../lib/api";
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
 import { Cart, CartLine, PaymentPanel, ReceiptView } from "../../components/checkout";
 import { CustomerSelector } from "../../components/customer-selector";
@@ -14,6 +14,8 @@ export default function PosPage() {
   const [client, setClient] = useState<Client | null>(null);
   const [context, setContext] = useState<BootstrapResponse | null>(null);
   const [products, setProducts] = useState<ProductResponse[]>([]);
+  const [productFilters, setProductFilters] = useState<ProductFilterOptionsResponse>({ categories: [], brands: [], units: [] });
+  const [itemFilters, setItemFilters] = useState({ categoryId: "", unit: "", brand: "" });
   const [taxes, setTaxes] = useState<TaxCategoryResponse[]>([]);
   const [terminals, setTerminals] = useState<TerminalContextResponse[]>([]);
   const [customerId, setCustomerId] = useState("");
@@ -27,7 +29,7 @@ export default function PosPage() {
   const [activeHeld, setActiveHeld] = useState<SaleResponse | null>(null);
   const [receipt, setReceipt] = useState<SaleResponse | null>(null);
   const [query, setQuery] = useState("");
-  const [matchedQuery, setMatchedQuery] = useState("");
+  const [matchedSearchKey, setMatchedSearchKey] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [focusQuantity, setFocusQuantity] = useState({ id: "", token: 0 });
   const [error, setError] = useState("");
@@ -42,6 +44,8 @@ export default function PosPage() {
   const [payments, setPayments] = useState([{ method: "Cash", amount: "", tendered: "" }]);
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
   const total = totals.grandTotal;
+  const searchKey = `${query.trim().toLocaleLowerCase()}|${JSON.stringify(itemFilters)}`;
+  const searchIsActive = Boolean(query.trim() || itemFilters.categoryId || itemFilters.unit || itemFilters.brand);
   const selectedTerminal = terminals.find(t => t.terminalId === context?.terminalId);
   const visibleHistory = useMemo(() => {
     const q = historySearch.trim().toLocaleLowerCase();
@@ -52,11 +56,11 @@ export default function PosPage() {
     let cancelled = false;
     login().then(async auth => {
       const api = createClient(auth.accessToken);
-      const [boot, items, taxList, people, holds, available, pastSales] = await Promise.all([api.bootstrap(), api.products(), api.taxCategories(), api.customers(), api.sales("Held"), api.terminals(), api.saleHistory("page=1&pageSize=100")]);
+      const [boot, facets, taxList, people, holds, available, pastSales] = await Promise.all([api.bootstrap(), api.productFilters(), api.taxCategories(), api.customers(), api.sales("Held"), api.terminals(), api.saleHistory("page=1&pageSize=100")]);
       if (cancelled) return;
       const savedId = localStorage.getItem("pilot-terminal:" + auth.tenantId);
       const selected = available.find(t => t.terminalId === savedId) ?? available[0];
-      setClient(api); setCanVoid(auth.permissions.includes("VoidSales")); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setTaxes(taxList); setHeld(holds);
+      setClient(api); setCanVoid(auth.permissions.includes("VoidSales")); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setProductFilters(facets); setTaxes(taxList); setHeld(holds);
       setCustomerId(people.find(c => c.isWalkIn)?.id ?? "");
       setHistory(pastSales.items);
     }).catch(e => setError(e.message));
@@ -65,11 +69,11 @@ export default function PosPage() {
 
   useEffect(() => {
     if (!client) return;
-    if (!query.trim()) { setProducts([]); setMatchedQuery(""); setHighlightedIndex(0); return; }
+    if (!searchIsActive) { setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); return; }
     let cancelled = false;
-    const timer = setTimeout(() => client.products(query.trim()).then(items => { if (!cancelled) { setProducts(items); setMatchedQuery(query.trim()); setHighlightedIndex(0); } }).catch(e => { if (!cancelled) setError(e.message); }), 120);
+    const timer = setTimeout(() => client.products(query.trim(), itemFilters).then(items => { if (!cancelled) { setProducts(items); setMatchedSearchKey(searchKey); setHighlightedIndex(0); } }).catch(e => { if (!cancelled) setError(e.message); }), 100);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [client, query]);
+  }, [client, query, itemFilters, searchIsActive, searchKey]);
 
   useEffect(() => {
     if (!receipt) return;
@@ -93,12 +97,13 @@ export default function PosPage() {
     if (!client || !query.trim()) return;
     try {
       const code = query.trim();
-      const results = matchedQuery.toLocaleLowerCase() === code.toLocaleLowerCase() ? products : await client.products(code);
+      const currentKey = `${code.toLocaleLowerCase()}|${JSON.stringify(itemFilters)}`;
+      const results = matchedSearchKey === currentKey ? products : await client.products(code, itemFilters);
       const normalized = code.toLocaleLowerCase();
       const exact = results.filter(item => [item.name, item.sku, item.brand, item.size, item.type, item.description, item.hsnSac ?? "", item.barcode ?? ""]
         .some(value => value.trim().toLocaleLowerCase() === normalized));
       const match = exact.length === 1 ? exact[0] : results[highlightedIndex] ?? results[0];
-      if (match) { add(match); setQuery(""); setProducts([]); setMatchedQuery(""); }
+      if (match) { add(match); setQuery(""); setProducts([]); setMatchedSearchKey(""); }
       else setError("No items match. Try the item name, brand, type, size, SKU, or barcode.");
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed"); }
     finally { scanner.current?.focus(); }
@@ -154,18 +159,24 @@ export default function PosPage() {
       <section className="current-bill-panel" aria-label="Current bill">
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current bill"}</h2><span className="muted">{selectedTerminal ? `${selectedTerminal.locationName} · ${selectedTerminal.terminalName}` : context?.tenantName ?? "Connecting to shop…"}</span></div>
         <div className={`bill-entry-controls ${terminals.length <= 1 ? "single-terminal" : ""}`}>
-          <label className="bill-item-search">Find an item<form className="scan-box" onSubmit={scan}><Search size={18}/><input ref={scanner} autoFocus value={query} onChange={e => { setQuery(e.target.value); setProducts([]); setMatchedQuery(""); setHighlightedIndex(0); }} onKeyDown={e => {
+          <div className="bill-item-search"><label htmlFor="billing-item-query">Find item</label><form className="scan-box" onSubmit={scan}><Search size={18}/><input id="billing-item-query" ref={scanner} autoFocus value={query} onChange={e => { setQuery(e.target.value); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
             if (!products.length) return;
             if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, products.length - 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex(i => Math.max(i - 1, 0)); }
-          }} aria-label="Scan barcode or search product" placeholder="Scan barcode or type an item name" disabled={busy}/></form><small className="search-hint">Enter adds the first match · ↑ / ↓ chooses another</small></label>
+          }} aria-label="Scan barcode or search product" placeholder="Scan barcode or type an item name" disabled={busy}/></form><small className="search-hint">Enter adds the first match · ↑ / ↓ chooses another</small>
+            <div className="item-search-filters" aria-label="Filter items">
+              <label><span>Category</span><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => { setItemFilters(filters => ({ ...filters, categoryId: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All categories</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+              <label><span>Unit</span><select aria-label="Filter by unit" value={itemFilters.unit} onChange={e => { setItemFilters(filters => ({ ...filters, unit: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All units</option>{productFilters.units.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
+              <label><span>Brand</span><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setItemFilters(filters => ({ ...filters, brand: e.target.value })); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
+            </div>
+            {searchIsActive && <div className="quick-grid" aria-label="Matching items">{products.map((p, index) => <button className={`product-tile ${index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onClick={() => { add(p); setQuery(""); setProducts([]); setMatchedSearchKey(""); }}><span>{p.name}</span><small>{[p.brand, p.type, p.size, p.sku].filter(Boolean).join(" · ") || p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}{matchedSearchKey === searchKey && products.length === 0 && <p className="item-search-empty">No items match. Change a filter or search by name, SKU, brand, or barcode.</p>}</div>}
+          </div>
           <CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId}/>
           {terminals.length > 1 && <label className="bill-terminal">Terminal<select className="customer-select" aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0} onChange={e => {
             const terminal = terminals.find(t => t.terminalId === e.target.value);
             if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); }
           }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label>}
         </div>
-        {query.trim() && <>{products.length > 0 && <div className="quick-grid" aria-label="Matching items">{products.map((p, index) => <button className={`product-tile ${index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onClick={() => { add(p); setQuery(""); setProducts([]); setMatchedQuery(""); }}><span>{p.name}</span><small>{[p.brand, p.type, p.size, p.sku].filter(Boolean).join(" · ") || p.sku}</small><strong>{formatMoney(p.price)}</strong></button>)}</div>}{matchedQuery.toLocaleLowerCase() === query.trim().toLocaleLowerCase() && products.length === 0 && <p className="empty-state">No matching item. Try a name, brand, size, type, SKU, or barcode.</p>}</>}
         <div className="bill-cart-wrap">
           <Cart lines={cart} disabled={busy || recovering} onChange={setCart} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>
           {cart.length > 0 && <div className="bill-quickbar" role="group" aria-label="Bill total">

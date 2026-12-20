@@ -269,7 +269,11 @@ protectedApi.MapGet("/tax-categories", async (CommerceDbContext db, ITenantConte
     Results.Ok(await db.TaxCategories.AsNoTracking().Where(t => t.TenantId == tenant.TenantId).OrderBy(t => t.Name).Select(t => new { t.Id, t.Name, t.CountryCode, t.Rate, t.TaxBehavior }).ToArrayAsync(cancellationToken)));
 
 protectedApi.MapGet("/products", async (ProductService service, string? q, string? barcode, string? sku, int? page, int? pageSize, bool? includeInactive, CancellationToken cancellationToken) =>
-    Results.Ok(await service.ListAsync(q, barcode, sku, page ?? 1, pageSize ?? 50, includeInactive ?? false, cancellationToken)));
+    Results.Ok(await service.ListAsync(q, barcode, sku, null, null, null, page ?? 1, pageSize ?? 50, includeInactive ?? false, cancellationToken)));
+protectedApi.MapGet("/products/search", async (ProductService service, string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, int? page, int? pageSize, CancellationToken cancellationToken) =>
+    Results.Ok(await service.ListAsync(q, barcode, sku, categoryId, brand, unit, page ?? 1, pageSize ?? 50, false, cancellationToken)));
+protectedApi.MapGet("/products/filters", async (ProductService service, CancellationToken cancellationToken) =>
+    Results.Ok(await service.FilterOptionsAsync(cancellationToken)));
 protectedApi.MapPost("/products", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, CreateProductRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/products", await service.CreateAsync(request, cancellationToken)));
 protectedApi.MapPost("/products/bulk", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, CreateProductRequest[] requests, CancellationToken cancellationToken) =>
