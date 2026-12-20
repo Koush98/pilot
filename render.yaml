@@ -34,7 +34,7 @@ services:
       - key: DEMO_ADMIN_PASSWORD
         sync: false
       - key: PILOT_WEB_ORIGIN
-        sync: false
+        value: https://pilot-cloud-demo-web.onrender.com
 
   - type: web
     name: pilot-cloud-demo-web
@@ -50,4 +50,4 @@ services:
       - key: PILOT_STATIC_EXPORT
         value: "true"
       - key: NEXT_PUBLIC_API_BASE_URL
-        sync: false
+        value: https://pilot-cloud-demo-api.onrender.com
