@@ -18,7 +18,7 @@ export default function LoginPage() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setBusy(true); setError("");
-    try { await login(String(data.get("email")), String(data.get("password"))); window.location.assign("/"); }
+    try { await login(String(data.get("email")), String(data.get("password"))); window.location.assign("/pos"); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign in failed"); setBusy(false); }
   }
   return <main className="login-page"><form className="form-panel auth-card" onSubmit={submit} aria-labelledby="auth-title"><div className="auth-brand"><span className="pilot-mark" aria-hidden="true">P</span><div><h1 id="auth-title">Pilot POS</h1><p>One POS for every business.</p></div></div>

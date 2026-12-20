@@ -159,7 +159,7 @@ export default function PosPage() {
       <header className="pos-header"><div><p className="eyebrow">{context?.tenantName ?? "PILOT SHOP DESK"}</p><h1>Billing</h1><span className="sync-status">Search, choose, and add items to the bill.</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><a className="secondary-link" href="/">Back office</a></div></header>
       {error && <p role="alert" className="sync-error">{error}</p>}
       <section className="bill-search-panel" aria-label="Find items">
-        <div className="bill-panel-heading"><div><p className="eyebrow">ITEMS</p><h2>Find products</h2></div><span>Scan a barcode or search by name, brand, SKU</span></div>
+        <div className="bill-panel-heading"><div><p className="eyebrow">ADD PRODUCTS</p><h2>Find products</h2><span>Search by name, barcode, brand, or SKU</span></div></div>
         <div className="bill-item-search"><label htmlFor="billing-item-query">Search items</label><form className="scan-box" onSubmit={scan}><Search size={18}/><input id="billing-item-query" ref={scanner} autoFocus value={query} onChange={e => { setQuery(e.target.value); setProducts([]); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
           if (!products.length) return;
           if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, products.length - 1)); }

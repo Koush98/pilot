@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("employee directory persists changes without granting login access", async ({ page }) => {
   await page.goto("/login"); await page.getByLabel("Email", { exact: true }).fill("admin@example.test"); await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page).toHaveURL(/\/pos$/);
   await page.goto("/people"); await page.getByRole("button", { name: "Add employee", exact: true }).click();
   const dialog = page.getByRole("dialog"); const code = `EMP_${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   await dialog.getByLabel("Employee code", { exact: true }).fill(code); await dialog.getByLabel("Full name", { exact: true }).fill("Sample team member");

@@ -34,7 +34,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/pos$/);
 
   for (const route of privateRoutes) {
     await page.goto(route, { waitUntil: "domcontentloaded" });

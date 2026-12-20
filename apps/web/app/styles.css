@@ -2408,3 +2408,33 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
   .bill-item-search .quick-grid { max-height: min(38dvh, 280px); }
   .current-bill-panel .bill-total { min-height: 78px; }
 }
+
+/* Pilot billing counter layout */
+.pos { background: #f4f6f1; }
+.pos-header h1 { font-size: 30px; letter-spacing: -.03em; }
+.bill-search-panel { padding: 22px; border-radius: 14px; }
+.bill-panel-heading { margin-bottom: 18px; }
+.bill-panel-heading h2 { margin: 4px 0 8px; color: #142e27; font-size: 24px; letter-spacing: -.025em; }
+.bill-panel-heading > div > span { display: block; color: #536b60; font-size: 13px; font-weight: 400; }
+.bill-item-search { gap: 9px; }
+.bill-item-search .scan-box { height: 54px; min-height: 54px; border: 2px solid #0b9977; box-shadow: 0 0 0 3px #d9f2e7; }
+.bill-item-search .scan-box input { font-size: 15px; }
+.bill-item-search .quick-grid { margin-top: 2px; box-shadow: 0 3px 12px #173c2d12; }
+.bill-item-search .product-tile { min-height: 76px; padding: 12px 14px; }
+.bill-item-search .product-tile > span { font-size: 14px; }
+.bill-item-search .product-tile > small { font-size: 12px; }
+.bill-item-search .product-tile > strong { font-size: 15px; }
+.item-search-filters { margin-top: 16px; padding-top: 15px; border-top: 1px solid #e2eae4; }
+.current-bill-panel { gap: 14px; }
+.current-bill-panel .panel-title h2 { font-size: 24px; letter-spacing: -.025em; }
+.current-bill-panel .bill-summary-footer { gap: 12px; padding: 18px; background: #0c4332; }
+.current-bill-panel .bill-total { background: #073b2b; border-color: #26745a; }
+.current-bill-panel .bill-total strong { font-size: clamp(28px, 2.5vw, 38px); }
+.current-bill-panel .bill-payment .payment-panel { padding: 10px; border-radius: 10px; }
+.current-bill-panel .bill-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.current-bill-panel .bill-actions > .complete-sale { grid-column: 1 / -1; grid-row: 1; min-height: 48px; font-size: 15px; }
+@media (max-width: 720px) {
+  .bill-search-panel { padding: 16px; }
+  .bill-panel-heading h2 { font-size: 21px; }
+  .current-bill-panel .bill-summary-footer { padding: 14px 12px calc(18px + env(safe-area-inset-bottom)); }
+}
