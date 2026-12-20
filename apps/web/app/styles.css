@@ -2148,3 +2148,11 @@ td strong { color: var(--text); }
 .purchase-return-form input { min-width:0; width:100%; }
 .purchase-return-form > button { justify-self:start; }
 @media(max-width:520px) { .purchase-return-form > label { grid-template-columns:1fr 110px; } }
+
+
+.purchase-return-history { display:grid; gap:8px; margin-top:16px; }
+.purchase-return-history h4 { margin:0; font-size:13px; }
+.purchase-return-history article { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+.purchase-return-history article > div { display:grid; gap:4px; min-width:0; }
+.purchase-return-history article strong { font-size:11px; }
+.purchase-return-history article small { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
