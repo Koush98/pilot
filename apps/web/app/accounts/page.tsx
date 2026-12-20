@@ -16,7 +16,7 @@ export default function AccountsPage() {
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
   const [supplierPayments, setSupplierPayments] = useState<SupplierPaymentSummary[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
-  const [selectedSupplierId, setSelectedSupplierId] = useState("");
+  const [selectedSupplierName, setSelectedSupplierId] = useState("");
   const [supplierStatement, setSupplierStatement] = useState<SupplierStatement | null>(null);
   const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturnReportEntry[]>([]);
   const [gst, setGst] = useState<GstPreparation | null>(null);
@@ -38,7 +38,7 @@ export default function AccountsPage() {
   }
   useEffect(() => { let cancelled = false; login().then(api => { if (cancelled) return; const c = createClient(api.accessToken); setClient(c); return refresh(c); }).catch(e => setError(e.message)); return () => { cancelled = true; }; }, []);
 
-  async function loadSupplierReports(id = selectedSupplierId, start = from, end = to) {
+  async function loadSupplierReports(id = selectedSupplierName, start = from, end = to) {
     if (!client || !id) return;
     setBusy(true); setError("");
     try {
@@ -86,6 +86,7 @@ export default function AccountsPage() {
     catch (e) { setError(e instanceof Error ? e.message : "GST export failed."); }
   }
   const unpaid = useMemo(() => purchases.filter(p => p.grandTotal > p.paidAmount + p.returnedAmount), [purchases]);
+  const supplierNames = useMemo(() => Array.from(new Set([...suppliers.map(s => s.name), ...purchases.map(p => p.supplierName)])).sort((a, b) => a.localeCompare(b)), [suppliers, purchases]);
 
   return <main className="shell"><section className="workspace"><header className="topbar"><div><p className="eyebrow">PILOT · SHOP DESK</p><h1>Accounts & GST</h1><p>See who owes you, what you owe, and your GST totals.</p></div><div className="toolbar"><button className="icon-button" onClick={() => refresh()} aria-label="Refresh accounts"><RefreshCw size={18}/></button></div></header>
     {error && <p role="alert" className="sync-error">{error}</p>}{message && <p role="status" className="success-message">{message}</p>}
@@ -95,9 +96,9 @@ export default function AccountsPage() {
       <div className="supplier-ledger-panel">
         <div className="panel-title"><div><h2>Supplier ledger statement</h2><p>Invoice purchases, payments and return credits with a running balance.</p></div></div>
         <div className="toolbar supplier-ledger-filters">
-          <label>Supplier<select value={selectedSupplierId} onChange={e => { setSelectedSupplierId(e.target.value); setSupplierStatement(null); }}><option value="">Choose supplier</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}{s.companyName ? " · " + s.companyName : ""}</option>)}</select></label>
+          <label>Supplier<select value={selectedSupplierName} onChange={e => { setSelectedSupplierId(e.target.value); setSupplierStatement(null); }}><option value="">Choose supplier</option>{supplierNames.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
           <label>From<input type="date" value={from} onChange={e => setFrom(e.target.value)}/></label><label>To<input type="date" min={from} value={to} onChange={e => setTo(e.target.value)}/></label>
-          <button type="button" disabled={busy || !selectedSupplierId || !from || !to || to < from} onClick={() => void loadSupplierReports()}>Update statement</button>
+          <button type="button" disabled={busy || !selectedSupplierName || !from || !to || to < from} onClick={() => void loadSupplierReports()}>Update statement</button>
           <button type="button" className="secondary-link" disabled={!supplierStatement} onClick={exportSupplierStatement}><Download size={15}/> Export statement</button>
         </div>
         {supplierStatement && <><div className="supplier-ledger-summary"><span>Opening balance<strong>{formatMoney(supplierStatement.openingBalance)}</strong></span><span>Closing balance<strong>{formatMoney(supplierStatement.closingBalance)}</strong></span><span>Transactions<strong>{supplierStatement.entries.length}</strong></span></div>
