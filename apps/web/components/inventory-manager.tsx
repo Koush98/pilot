@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import { Boxes, FileUp, PackagePlus, ShoppingBasket, X } from "lucide-react";
+import { Boxes, ClipboardCheck, FileUp, PackagePlus, ShoppingBasket, X } from "lucide-react";
 import { BootstrapResponse, InventoryWarehouseResponse, ProductResponse, StockBalanceResponse, SupplierResponse, createClient } from "../lib/api";
 import { PurchaseManager } from "./purchase-manager";
 
@@ -154,6 +154,7 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
       {suppliers.length > 0 && <label className="supplier-search">Search suppliers<input value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} placeholder="Supplier or phone"/></label>}
       {supplierLoading ? <p className="supplier-balance-empty">Loading supplier balances…</p> : visibleSuppliers.length > 0 ? <div className="table-scroll"><table className="supplier-balance-table"><thead><tr><th>Supplier</th><th>Contact</th><th>Balance status</th><th className="numeric">Amount</th></tr></thead><tbody>{visibleSuppliers.map(item => { const balance = item.outstanding; return <tr key={item.id}><td><strong>{item.name}</strong>{item.companyName && <small>{item.companyName}</small>}</td><td>{item.phone || "—"}</td><td><span className={balance > 0 ? "supplier-balance-due" : balance < 0 ? "supplier-balance-advance" : "supplier-balance-clear"}>{balance > 0 ? "Payable" : balance < 0 ? "Advance / debit" : "Settled"}</span></td><td className="numeric"><strong>{formatSupplierMoney(Math.abs(balance))}</strong></td></tr>; })}</tbody></table></div> : <p className="supplier-balance-empty">{suppliers.length ? "No suppliers match this search." : "No supplier records yet. Add suppliers in Parties before recording purchases to keep names consistent."} {suppliers.length === 0 && <a href="/parties">Open Parties</a>}</p>}
     </section>
+    <section className="supplier-balance-panel" aria-labelledby="stock-balance-title"><div className="supplier-balance-heading"><div><h3 id="stock-balance-title">Current stock by warehouse</h3><p>Live quantities from the inventory movement ledger.</p></div><button type="button" className="secondary-link" onClick={() => client && void client.inventoryBalances().then(setStockBalances).catch(e => setError(e.message))}>Refresh stock</button></div>{stockBalances.length ? <div className="table-scroll"><table className="supplier-balance-table"><thead><tr><th>Item</th><th>SKU</th><th>Warehouse</th><th className="numeric">On hand</th></tr></thead><tbody>{stockBalances.map((balance,index) => <tr key={balance.warehouseId + balance.productId}><td>{balance.productName}</td><td>{balance.sku}</td><td>{warehouses.find(w => w.id === balance.warehouseId)?.name || "Warehouse"}</td><td className="numeric"><strong>{balance.quantityOnHand}</strong></td></tr>)}</tbody></table></div> : <p className="supplier-balance-empty">No stock movements have been recorded yet.</p>}</section>
     <PurchaseManager client={client} context={context} products={products} open={active === "purchase"} onClose={close} onReceived={() => { setMessage("Purchase saved and stock updated."); void refreshSuppliers(); }}/>
     {!products.length && <p className="report-empty">Add items first, then record opening stock or purchases.</p>}
   </section>;
