@@ -161,4 +161,44 @@ public sealed class LocalCatalogTests
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
+
+    [Fact]
+    public void Product_csv_import_accepts_screen_columns_and_generates_missing_sku()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "pilot-csv-screen-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "items.csv");
+            File.WriteAllText(path, "name,category,brand,size,type,description,buying,selling,gst,unit\\nSwitch,Switch,GM,6 Amp,Single way,white,0,20,0%,pc\\n");
+            var catalog = new LocalCatalog(Path.Combine(directory, "data.db")); catalog.Initialize();
+            var result = new ProductCsv(catalog).Import(path);
+            Assert.Equal(1, result.Imported);
+            Assert.Empty(result.Errors);
+            var item = Assert.Single(catalog.List());
+            Assert.StartsWith("AUTO-", item.Sku);
+            Assert.Equal("Switch", item.ProductCategory);
+            Assert.Equal("Single way", item.Category);
+            Assert.Equal("pc", item.Unit);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public void Product_csv_import_preserves_provided_sku_and_optional_barcode()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "pilot-csv-sku-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "items.csv");
+            File.WriteAllText(path, "name,sku,category,brand,size,type,description,buying,selling,gst,unit,barcode\\nSwitch,SW-6A,Switch,GM,6 Amp,Single way,white,0,20,0%,pc,8901234567890\\n");
+            var catalog = new LocalCatalog(Path.Combine(directory, "data.db")); catalog.Initialize();
+            var result = new ProductCsv(catalog).Import(path);
+            Assert.Equal(1, result.Imported);
+            Assert.Empty(result.Errors);
+            var item = Assert.Single(catalog.List());
+            Assert.Equal("SW-6A", item.Sku);
+            Assert.Equal("8901234567890", item.Barcode);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
 }

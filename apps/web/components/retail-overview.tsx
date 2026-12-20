@@ -1,4 +1,5 @@
-import { ArrowDownLeft, ArrowUpRight, CreditCard, Package, ShoppingBag } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CreditCard, Package, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { TodayReportResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 
@@ -9,6 +10,13 @@ type OverviewData = {
   customerDue: number;
   supplierDue: number;
 };
+
+const quickActions = [
+  { label: "New sale", description: "Create a customer bill", href: "/pos", icon: ShoppingCart },
+  { label: "Add item", description: "Update your product catalogue", href: "/items", icon: CirclePlus },
+  { label: "Receive stock", description: "Record incoming inventory", href: "/stock", icon: Truck },
+  { label: "Manage parties", description: "Customers and suppliers", href: "/parties", icon: UsersRound }
+];
 
 export function RetailOverview({ report, sales, purchases, customerDue, supplierDue }: OverviewData) {
   const max = Math.max(sales, purchases);
@@ -32,6 +40,19 @@ export function RetailOverview({ report, sales, purchases, customerDue, supplier
         <strong>{loading ? "—" : card.value}</strong><small>{loading ? "Loading today’s figures" : card.note}</small>
       </article>;
     })}</div>
+    <section className="dashboard-actions" aria-labelledby="dashboard-actions-title">
+      <div className="dashboard-actions-heading">
+        <div><h2 id="dashboard-actions-title">Quick actions</h2><p>Common tasks to keep your shop moving</p></div>
+      </div>
+      <div className="dashboard-action-grid">{quickActions.map(action => {
+        const Icon = action.icon;
+        return <Link className="dashboard-action" href={action.href} key={action.label}>
+          <span className="dashboard-action-icon"><Icon size={18}/></span>
+          <span className="dashboard-action-copy"><strong>{action.label}</strong><small>{action.description}</small></span>
+          <ArrowRight className="dashboard-action-arrow" size={16}/>
+        </Link>;
+      })}</div>
+    </section>
     <section className="dashboard-chart" aria-label="Sales and purchases today">
       <div className="dashboard-chart-heading"><div><h2>Sales &amp; purchases</h2><p>Today's business at a glance</p></div><span className="dashboard-period">TODAY</span></div>
       {loading ? <p className="dashboard-chart-empty" role="status">Loading today’s sales and purchases…</p> : max === 0 ? <p className="dashboard-chart-empty">No sales or purchases recorded today yet.</p> : <div className="dashboard-bars" role="img" aria-label={`Sales ${formatMoney(sales)}; purchases ${formatMoney(purchases)}`}>

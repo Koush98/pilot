@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pos.Application.Auth;
 using Pos.Application.Catalog;
 using Pos.Application.Common;
+using Pos.Application.Customers;
 using Pos.Application.Inventory;
 using Pos.Application.Reporting;
 using Pos.Application.Retail;
@@ -23,6 +24,28 @@ namespace Pos.Postgres.Tests;
 public sealed class RetailOperationsTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    [Fact]
+    public async Task Customer_statement_tracks_credit_sales_and_collections_with_running_balance()
+    {
+        await using var factory = await PostgresTestAppFactory.CreateAsync();
+        using var client = await Login(factory);
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", Json))!;
+        var customer = await Post<CustomerResponse>(client, "/api/v1/customers", new CreateCustomerRequest("Ledger Customer", null, null, null, null, 100));
+        var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products?sku=MILK-1L", Json))!.Items.Single();
+        var product = await Post<ProductResponse>(client, "/api/v1/products", new CreateProductRequest(milk.CategoryId, milk.TaxCategoryId, "Ledger item", $"LED-{Guid.NewGuid():N}", null, "0000", "pc", 10, "INR", true));
+        await Post<InventoryTransactionResponse>(client, "/api/v1/inventory/opening-stock", new OpeningStockRequest(boot.LocationId, boot.WarehouseId, product.Id, 3, 5));
+        var sale = await Post<SaleResponse>(client, "/api/v1/sales/complete", new CompleteSaleRequest(boot.LocationId, boot.TerminalId, customer.Id, Guid.NewGuid(), [new(product.Id, 2, 0)], [new(PaymentMethod.Credit, 20, 20, null)]));
+        var repayment = new RepaymentRequest(Guid.NewGuid(), 5, "UPI", "UPI-LEDGER-1");
+        var repaymentResponse = await client.PostAsJsonAsync($"/api/v1/accounts/customers/{customer.Id}/repayments", repayment, Json);
+        repaymentResponse.EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var statement = await client.GetFromJsonAsync<CustomerStatementResponse>($"/api/v1/accounts/customers/{customer.Id}/statement?from={today}&to={today}", Json);
+        Assert.Equal(15, statement!.ClosingBalance);
+        Assert.Contains(statement.Entries, x => x.Kind == "CreditSale" && x.SaleId == sale.Id);
+        Assert.Contains(statement.Entries, x => x.Kind == "Repayment" && x.Amount == -5);
+        Assert.Equal(statement.Entries.OrderBy(x => x.OccurredAtUtc).Last().Balance, statement.ClosingBalance);
+    }
 
     [Fact]
     public async Task Partial_returns_reconcile_cash_without_rewriting_the_invoice_or_original_ledger()
@@ -49,6 +72,11 @@ public sealed class RetailOperationsTests
         await Post<CorrectionResponse>(client, $"/api/v1/sales/{sale.Id}/returns", last with { Refunds = [new(PaymentMethod.Cash, lastQuote.Total, null)] });
         var history = (await client.GetFromJsonAsync<CorrectionHistoryResponse>($"/api/v1/sales/{sale.Id}/corrections", Json))!;
         Assert.Equal("Returned", history.EffectiveStatus);
+        var reportDate = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var correctionReport = await client.GetFromJsonAsync<SaleCorrectionReportEntry[]>("/api/v1/reports/sales-corrections?from=" + reportDate + "&to=" + reportDate, Json);
+        Assert.Equal(2, correctionReport!.Length);
+        Assert.All(correctionReport, row => Assert.Equal(sale.InvoiceNumber, row.InvoiceNumber));
+        Assert.Contains(correctionReport, row => row.Lines.Any(line => line.Quantity > 0));
         Assert.Equal(sale.GrandTotal, history.Corrections.Sum(c => c.Total));
         Assert.Equal(sale.Lines.Single().TaxableAmount, history.Corrections.SelectMany(c => c.Lines).Sum(l => l.TaxableAmount));
         var report = (await client.GetFromJsonAsync<TodayReportResponse>("/api/v1/reports/today", Json))!;

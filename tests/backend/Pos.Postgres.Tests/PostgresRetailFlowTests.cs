@@ -234,6 +234,54 @@ public sealed class PostgresRetailFlowTests
     }
 
     [Fact]
+    public async Task Stock_transfers_and_physical_counts_are_atomic_and_idempotent()
+    {
+        await using var factory = await PostgresTestAppFactory.CreateAsync();
+        using var client = await AuthenticatedClientAsync(factory);
+        var bootstrap = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
+        var product = await CreateProductWithStockAsync(client, bootstrap, "XFER", 20, 10);
+        Guid destinationId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+            destinationId = Guid.NewGuid();
+            db.Warehouses.Add(new Warehouse { Id = destinationId, TenantId = bootstrap.TenantId, LocationId = bootstrap.LocationId, Name = "Transfer destination", Code = "X-" + Guid.NewGuid().ToString("N")[..8] });
+            await db.SaveChangesAsync();
+        }
+        var warehouses = await client.GetFromJsonAsync<InventoryWarehouseResponse[]>("/api/v1/inventory/warehouses", JsonOptions);
+        Assert.Contains(warehouses!, x => x.Id == destinationId);
+        var transfer = new StockTransferRequest(Guid.NewGuid(), product.Id, bootstrap.WarehouseId, destinationId, 3, 14, "Branch replenishment");
+        var transferred = await client.PostAsJsonAsync("/api/v1/inventory/transfers", transfer, JsonOptions);
+        transferred.EnsureSuccessStatusCode();
+        var transferResult = (await transferred.Content.ReadFromJsonAsync<StockTransferResponse>(JsonOptions))!;
+        Assert.False(transferResult.IdempotentReplay);
+        var replay = await client.PostAsJsonAsync("/api/v1/inventory/transfers", transfer, JsonOptions);
+        Assert.True((await replay.Content.ReadFromJsonAsync<StockTransferResponse>(JsonOptions))!.IdempotentReplay);
+        var balances = await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances", JsonOptions);
+        Assert.Equal(7, balances!.Single(x => x.WarehouseId == bootstrap.WarehouseId && x.ProductId == product.Id).QuantityOnHand);
+        Assert.Equal(3, balances!.Single(x => x.WarehouseId == destinationId && x.ProductId == product.Id).QuantityOnHand);
+        var count = new StockCountRequest(Guid.NewGuid(), product.Id, destinationId, 4, "Cycle count");
+        var counted = await client.PostAsJsonAsync("/api/v1/inventory/counts", count, JsonOptions);
+        counted.EnsureSuccessStatusCode();
+        var countResult = (await counted.Content.ReadFromJsonAsync<StockCountResponse>(JsonOptions))!;
+        Assert.Equal(3, countResult.PreviousQuantity);
+        Assert.Equal(1, countResult.Adjustment);
+        var countReplay = await client.PostAsJsonAsync("/api/v1/inventory/counts", count, JsonOptions);
+        Assert.True((await countReplay.Content.ReadFromJsonAsync<StockCountResponse>(JsonOptions))!.IdempotentReplay);
+        balances = await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances", JsonOptions);
+        Assert.Equal(4, balances!.Single(x => x.WarehouseId == destinationId && x.ProductId == product.Id).QuantityOnHand);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var movements = await client.GetFromJsonAsync<InventoryMovementReportEntry[]>("/api/v1/inventory/movements?from=" + today + "&to=" + today, JsonOptions);
+        Assert.Contains(movements!, x => x.Type == Pos.Domain.Inventory.InventoryTransactionType.TransferOut);
+        Assert.Contains(movements!, x => x.Type == Pos.Domain.Inventory.InventoryTransactionType.TransferIn);
+        Assert.Contains(movements!, x => x.Type == Pos.Domain.Inventory.InventoryTransactionType.AdjustmentIncrease);
+        await using var verify = factory.Services.CreateAsyncScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.Equal(2, await verifyDb.InventoryTransactions.CountAsync(x => x.TenantId == bootstrap.TenantId && x.SourceDocumentId == transfer.ClientGeneratedId));
+        Assert.Equal(1, await verifyDb.InventoryTransactions.CountAsync(x => x.TenantId == bootstrap.TenantId && x.SourceDocumentId == count.ClientGeneratedId));
+    }
+
+    [Fact]
     public async Task Held_sale_can_resume_and_complete_without_early_inventory_deduction()
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();

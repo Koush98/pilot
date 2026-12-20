@@ -8,6 +8,10 @@ using InventoryType = Pos.Domain.Inventory.InventoryTransactionType;
 
 namespace Pos.Application.Retail;
 
+public sealed record SaleCorrectionReportLine(string ProductName, string Sku, decimal Quantity, decimal Total, bool Restock);
+public sealed record SaleCorrectionReportRefund(string Method, decimal Amount, string? Reference);
+public sealed record SaleCorrectionReportEntry(Guid Id, Guid SaleId, string InvoiceNumber, DateTimeOffset OccurredAtUtc, string Kind, string Reason, string CustomerName, decimal Total, SaleCorrectionReportLine[] Lines, SaleCorrectionReportRefund[] Refunds);
+
 public sealed class SaleCorrectionService(CommerceDbContext db, ITenantContext tenant, CashDrawerService drawer)
 {
     public async Task<CorrectionQuoteResponse> QuoteAsync(Guid saleId, CorrectionRequest request, bool isVoid, CancellationToken ct)
@@ -87,6 +91,37 @@ public sealed class SaleCorrectionService(CommerceDbContext db, ITenantContext t
         var sold = await db.SaleLines.Where(l => l.TenantId == tenant.TenantId && l.SaleId == saleId).SumAsync(l => (decimal?)l.Quantity, ct) ?? 0;
         var state = items.Any(c => c.Kind is "Void" or "OpenVoid") ? "Voided" : items.Count == 0 ? sale.Status.ToString() : items.SelectMany(c => c.Lines).Sum(l => l.Quantity) == sold ? "Returned" : "PartiallyReturned";
         return new(state, items);
+    }
+
+    public async Task<SaleCorrectionReportEntry[]> ReportAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == default || to < from || to.DayNumber - from.DayNumber > 366)
+            throw RetailTransactions.Invalid("period", "Choose a valid sales return reporting period of up to one year.");
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var documents = await (
+            from correction in db.SaleCorrections.AsNoTracking()
+            join sale in db.Sales.AsNoTracking() on new { correction.TenantId, SaleId = correction.SaleId } equals new { sale.TenantId, SaleId = sale.Id }
+            join customerRow in db.Customers.AsNoTracking() on new { sale.TenantId, CustomerId = sale.CustomerId } equals new { customerRow.TenantId, CustomerId = (Guid?)customerRow.Id } into customerRows
+            from customer in customerRows.DefaultIfEmpty()
+            where correction.TenantId == tenant.TenantId && correction.OccurredAtUtc >= start && correction.OccurredAtUtc < end
+            orderby correction.OccurredAtUtc descending
+            select new { correction.Id, correction.SaleId, sale.InvoiceNumber, correction.OccurredAtUtc, correction.Kind, correction.Reason, correction.Total, CustomerName = customer == null ? "Walk-in" : customer.DisplayName }
+        ).Take(1000).ToArrayAsync(ct);
+        if (documents.Length == 0) return [];
+        var ids = documents.Select(x => x.Id).ToArray();
+        var lines = await (
+            from line in db.SaleCorrectionLines.AsNoTracking()
+            join saleLine in db.SaleLines.AsNoTracking() on new { line.TenantId, SaleLineId = line.SaleLineId } equals new { saleLine.TenantId, SaleLineId = saleLine.Id }
+            join product in db.Products.AsNoTracking() on new { saleLine.TenantId, ProductId = saleLine.ProductId } equals new { product.TenantId, ProductId = product.Id }
+            where line.TenantId == tenant.TenantId && ids.Contains(line.CorrectionId)
+            select new { line.CorrectionId, ProductName = product.Name, product.Sku, line.Quantity, line.Total, line.Restock }
+        ).ToArrayAsync(ct);
+        var refunds = await db.SaleRefunds.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && ids.Contains(x.CorrectionId))
+            .Select(x => new { x.CorrectionId, x.Method, x.Amount, x.Reference }).ToArrayAsync(ct);
+        return documents.Select(d => new SaleCorrectionReportEntry(d.Id, d.SaleId, d.InvoiceNumber, d.OccurredAtUtc, d.Kind, d.Reason, d.CustomerName, d.Total,
+            lines.Where(x => x.CorrectionId == d.Id).Select(x => new SaleCorrectionReportLine(x.ProductName, x.Sku, x.Quantity, x.Total, x.Restock)).ToArray(),
+            refunds.Where(x => x.CorrectionId == d.Id).Select(x => new SaleCorrectionReportRefund(x.Method.ToString(), x.Amount, x.Reference)).ToArray())).ToArray();
     }
 
     private async Task<CorrectionQuoteResponse> BuildAsync(Guid saleId, CorrectionRequest request, bool isVoid, CancellationToken ct)
