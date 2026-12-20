@@ -2,14 +2,14 @@
 
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileBarChart, RefreshCw, X } from "lucide-react";
-import { CustomerBalance, GstPreparation, PurchaseSummary, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../../lib/api";
+import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, PurchaseSummary, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
 
 type Client = ReturnType<typeof createClient>;
-type ReportTab = "Sales" | "Purchases" | "Stock" | "Balances" | "GST";
+type ReportTab = "Sales" | "Purchases" | "Stock" | "Stock movements" | "Balances" | "GST";
 const today = new Date().toISOString().slice(0, 10);
 const monthStart = `${today.slice(0, 7)}-01`;
-const tabs: ReportTab[] = ["Sales", "Purchases", "Stock", "Balances", "GST"];
+const tabs: ReportTab[] = ["Sales", "Purchases", "Stock", "Stock movements", "Balances", "GST"];
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
 
 function ReportTable({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -34,6 +34,7 @@ export default function ReportsPage() {
   const [sales, setSales] = useState<SaleResponse[]>([]);
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
   const [stock, setStock] = useState<StockBalanceResponse[]>([]);
+  const [movements, setMovements] = useState<InventoryMovementReportEntry[]>([]);
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
   const [payments, setPayments] = useState<SupplierPaymentSummary[]>([]);
   const [gst, setGst] = useState<GstPreparation | null>(null);
@@ -51,6 +52,7 @@ export default function ReportsPage() {
         const [result, customerRows] = await Promise.all([api.saleHistory(params.toString()), api.customerBalances()]); setSales(result.items); setCustomers(customerRows);
       } else if (tab === "Purchases") setPurchases(await api.purchases(from, to, party));
       else if (tab === "Stock") setStock(await api.balances());
+      else if (tab === "Stock movements") setMovements(await api.inventoryMovements(from, to));
       else if (tab === "Balances") {
         const [customerRows, purchaseRows, paymentRows] = await Promise.all([api.customerBalances(), api.purchases(undefined, undefined, party), api.supplierPayments()]);
         setCustomers(customerRows); setPurchases(purchaseRows); setPayments(paymentRows);
@@ -80,6 +82,7 @@ export default function ReportsPage() {
     const rows = tab === "Sales" ? [["Invoice", "Date", "Customer", "Status", "Subtotal", "Tax", "Total"], ...sales.map(s => [s.invoiceNumber, s.completedAtUtc ?? "", s.receipt?.customerName ?? "Walk-in", s.status, s.subtotal, s.taxTotal, s.grandTotal])]
       : tab === "Purchases" ? [["Supplier", "Invoice", "Date", "Taxable", "CGST", "SGST", "IGST", "Total", "Paid", "Due"], ...purchases.map(p => [p.supplierName, p.invoiceNumber, p.invoiceDate, p.taxableAmount, p.cgstAmount, p.sgstAmount, p.igstAmount, p.grandTotal, p.paidAmount, Math.max(0, p.grandTotal - p.paidAmount)])]
       : tab === "Stock" ? [["Item", "SKU", "Quantity on hand"], ...stock.map(s => [s.productName, s.sku, s.quantityOnHand])]
+      : tab === "Stock movements" ? [["Date", "Item", "SKU", "Warehouse", "Movement", "Quantity delta", "Unit cost", "Source"], ...movements.map(m => [m.occurredAtUtc, m.productName, m.sku, m.warehouseName, m.type, m.quantityDelta, m.unitCost ?? "", m.sourceDocumentType ?? ""])]
       : [["Party type", "Name", "Reference", "Amount", "Paid", "Due"], ...customers.map(c => ["Customer", c.customerName, c.phone ?? "", c.outstanding, "", ""]), ...purchases.map(p => ["Supplier", p.supplierName, p.invoiceNumber, p.grandTotal, p.paidAmount, Math.max(0, p.grandTotal - p.paidAmount)])];
     const csv = rows.map(row => row.map(cell => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); const link = document.createElement("a"); link.href = url; link.download = `pilot-${tab.toLowerCase()}-${from}-${to}.csv`; link.click(); URL.revokeObjectURL(url);
