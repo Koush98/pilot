@@ -42,7 +42,7 @@ public sealed class RetailOperationsTests
         var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
         var statement = await client.GetFromJsonAsync<CustomerStatementResponse>($"/api/v1/accounts/customers/{customer.Id}/statement?from={today}&to={today}", Json);
         Assert.Equal(15, statement!.ClosingBalance);
-        Assert.Contains(statement.Entries, x => x.Kind == "Sale" && x.SaleId == sale.Id);
+        Assert.Contains(statement.Entries, x => x.Kind == "CreditSale" && x.SaleId == sale.Id);
         Assert.Contains(statement.Entries, x => x.Kind == "Repayment" && x.Amount == -5);
         Assert.Equal(statement.Entries.OrderBy(x => x.OccurredAtUtc).Last().Balance, statement.ClosingBalance);
     }
