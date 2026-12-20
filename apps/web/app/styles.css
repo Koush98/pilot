@@ -1740,3 +1740,169 @@ th { font-size: 11px; }
   .item-catalog > .panel-title > div { min-width: 0; flex: 1 1 auto; }
   .item-catalog > .panel-title > .primary-link { flex: 0 0 auto; min-width: 0; min-height: 36px; gap: 5px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
 }
+
+
+/* ==========================================================================
+   Pilot web UI — premium refinement layer (Phase 1)
+   Intent: refine the existing product without changing its information
+   architecture, routes, component behavior, or brand identity.
+   ========================================================================== */
+:root {
+  --bg: #f4f7f6;
+  --surface: #ffffff;
+  --surface-2: #edf3f1;
+  --text: #172522;
+  --muted: #64736f;
+  --line: #dfe8e4;
+  --accent: #11796f;
+  --accent-strong: #0d554f;
+  --shadow: 0 2px 5px rgba(19, 43, 37, .035), 0 12px 32px rgba(19, 43, 37, .055);
+  --shadow-raised: 0 8px 24px rgba(19, 43, 37, .10);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  letter-spacing: -.008em;
+}
+
+@media (min-width: 721px) {
+  .app-frame { grid-template-columns: 236px minmax(0, 1fr); }
+  .pilot-sidebar { padding: 26px 13px 16px; }
+  .pilot-brand { margin: 0 9px 30px; }
+  .pilot-sidebar nav { gap: 5px; }
+  .pilot-sidebar nav a { min-height: 44px; padding-inline: 13px; border-radius: 9px; font-size: 13px; transition: background-color .16s ease, color .16s ease, transform .16s ease; }
+  .pilot-sidebar nav a.active { background: #176f66; box-shadow: inset 3px 0 0 #75d8c6; }
+  .pilot-sidebar nav a:hover { transform: translateX(2px); }
+  .workspace { padding: clamp(26px, 3vw, 38px); }
+}
+
+.pilot-sidebar {
+  background: linear-gradient(180deg, #173b3b 0%, #153333 100%);
+  border-right: 1px solid rgba(255,255,255,.055);
+}
+.pilot-mark { border-radius: 11px; box-shadow: 0 5px 14px rgba(14, 150, 129, .20); }
+.pilot-brand strong { letter-spacing: -.025em; }
+.pilot-sidebar-note { border: 1px solid rgba(255,255,255,.07); border-radius: 11px; }
+
+h1, h2, h3, .panel-title h2 {
+  letter-spacing: -.035em;
+}
+h1 { font-weight: 760; }
+h2 { font-weight: 720; }
+.eyebrow { letter-spacing: .075em; font-size: 10px; }
+
+.topbar { align-items: flex-end; }
+.topbar h1 { line-height: 1.08; }
+.topbar > div, .pos-header > div { min-width: 0; }
+
+.metric, .panel, .product-tile, .cart-panel,
+.current-bill-panel, .past-bills-panel {
+  border-color: var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.metric {
+  padding: 18px 19px;
+  gap: 9px;
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.metric:hover {
+  border-color: #c8d9d3;
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-1px);
+}
+.metric span { font-size: 12px; font-weight: 600; }
+.metric strong { font-size: clamp(22px, 2vw, 27px); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+
+.panel { padding: 20px; }
+.panel-title { margin-bottom: 14px; }
+.panel-title h2 { font-size: 17px; }
+.panel-title p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 5px 0 0; }
+
+.primary-link, .secondary-link, .complete-sale, .tenders button {
+  border-radius: 9px;
+  font-weight: 680;
+  letter-spacing: -.01em;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.primary-link, .complete-sale {
+  background: linear-gradient(180deg, #16877b 0%, #0f766e 100%);
+  box-shadow: 0 2px 4px rgba(15,118,110,.14);
+}
+.primary-link:hover:not(:disabled), .complete-sale:hover:not(:disabled) {
+  background: #0d665e;
+  box-shadow: 0 5px 14px rgba(15,118,110,.20);
+  transform: translateY(-1px);
+}
+.secondary-link { border: 1px solid #e0e9e5; background: #f5f8f7; }
+.secondary-link:hover:not(:disabled) { background: #eaf2ef; border-color: #cbdcd5; }
+
+.form-panel input, .form-panel select, .customer-select,
+.history-filters input, .history-filters select,
+.stock-form input, .stock-form select,
+.admin-workspace .admin-filters input, .admin-workspace .admin-filters select,
+.payment-row input, .payment-row select, .cart-line input {
+  border-color: #d6e1dc;
+  border-radius: 8px;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: #4ba99a !important;
+  box-shadow: 0 0 0 3px rgba(17,121,111,.11);
+  outline: none;
+}
+
+.table-scroll {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+table { margin-top: 0; border-collapse: separate; border-spacing: 0; }
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f8f7;
+  color: #61716c;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .055em;
+  border-bottom: 1px solid #dfe8e4;
+}
+th, td { padding: 13px 12px; }
+tbody tr { transition: background-color .12s ease; }
+tbody tr:hover { background: #f7faf9; }
+tbody tr:last-child td { border-bottom: 0; }
+td { color: #52625d; font-size: 13px; }
+td strong { color: var(--text); }
+
+.icon-button, .table-action, .ghost-danger {
+  border-radius: 8px;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.icon-button:hover, .table-action:hover { background: #eef5f2; border-color: #cbdcd5; color: var(--accent-strong); }
+
+.history-section { margin: 20px 0; }
+.admin-workspace > section, .admin-workspace > [role="tabpanel"] { margin-top: 22px; }
+.admin-workspace .admin-filters { border-radius: 11px; border-color: var(--line); background: #fbfcfc; }
+.admin-workspace .admin-tabs button { font-weight: 600; }
+.admin-workspace .admin-tabs button.selected { color: var(--accent-strong); }
+
+.modal-shade { background: rgba(13, 29, 26, .48); backdrop-filter: blur(3px); }
+.product-editor, .admin-dialog {
+  border: 1px solid rgba(220,232,226,.95);
+  border-radius: 14px;
+  box-shadow: 0 22px 70px rgba(12, 35, 29, .22);
+}
+.item-editor { padding: 24px; }
+.empty-state, .report-empty { border-radius: 11px; background: #fbfcfc; }
+
+:focus-visible { outline: 3px solid rgba(17,121,111,.48); outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .workspace { padding: 14px; }
+  .metric, .panel, .current-bill-panel, .past-bills-panel { border-radius: 11px; }
+  .panel { padding: 15px; }
+  th, td { padding: 10px 9px; }
+}
