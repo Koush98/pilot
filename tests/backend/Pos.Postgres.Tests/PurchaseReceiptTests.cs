@@ -64,6 +64,7 @@ public sealed class PurchaseReceiptTests
         Assert.Equal(HttpStatusCode.Conflict, excessiveReturnResponse.StatusCode);
         var statementUrl = "/api/v1/supplier-statement?supplierName=Supplier&from=2026-01-01&to=2026-12-31";
         var statement = await client.GetFromJsonAsync<JsonElement>(statementUrl);
+        Assert.Equal(supplierId, statement.GetProperty("supplierId").GetGuid());
         Assert.Equal(120m, statement.GetProperty("closingBalance").GetDecimal());
         var statementEntries = statement.GetProperty("entries").EnumerateArray().ToArray();
         Assert.Contains(statementEntries, x => x.GetProperty("type").GetString() == "Purchase");
