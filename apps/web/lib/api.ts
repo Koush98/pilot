@@ -62,6 +62,7 @@ export type TaxCategoryResponse = { id: string; name: string; countryCode: strin
 export type CustomerResponse = { id: string; displayName: string; businessName: string; address: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean };
 export type SupplierResponse = { id: string; name: string; companyName: string; phone: string | null; address: string; openingBalance: number; outstanding: number };
 export type StockBalanceResponse = { warehouseId: string; productId: string; productName: string; sku: string; quantityOnHand: number };
+export type InventoryMovementReportEntry = { id: string; occurredAtUtc: string; productId: string; productName: string; sku: string; warehouseId: string; warehouseName: string; type: string; quantityDelta: number; unitCost: number | null; sourceDocumentType: string | null; sourceDocumentId: string | null };
 export type InventoryWarehouseResponse = { id: string; locationId: string; locationName: string; name: string; code: string };
 export type StockTransferRequest = { clientGeneratedId: string; productId: string; fromWarehouseId: string; toWarehouseId: string; quantity: number; unitCost: number | null; reason: string | null };
 export type StockTransferResponse = { id: string; productId: string; fromWarehouseId: string; toWarehouseId: string; quantity: number; createdAtUtc: string; idempotentReplay: boolean };
@@ -262,6 +263,7 @@ export function createClient(token: string) {
     createCustomer: (body: unknown) => request<CustomerResponse>("/api/v1/customers", { method: "POST", body: JSON.stringify(body) }, token),
     openingStock: (body: unknown) => request<unknown>("/api/v1/inventory/opening-stock", { method: "POST", body: JSON.stringify(body) }, token),
     inventoryBalances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
+    inventoryMovements: (from: string, to: string, warehouseId?: string, productId?: string) => { const params = new URLSearchParams({ from, to }); if (warehouseId) params.set("warehouseId", warehouseId); if (productId) params.set("productId", productId); return request<InventoryMovementReportEntry[]>(`/api/v1/inventory/movements?${params}`, {}, token); },
     inventoryWarehouses: () => request<InventoryWarehouseResponse[]>("/api/v1/inventory/warehouses", {}, token),
     stockTransfer: (body: StockTransferRequest) => request<StockTransferResponse>("/api/v1/inventory/transfers", { method: "POST", body: JSON.stringify(body) }, token),
     stockCount: (body: StockCountRequest) => request<StockCountResponse>("/api/v1/inventory/counts", { method: "POST", body: JSON.stringify(body) }, token),
