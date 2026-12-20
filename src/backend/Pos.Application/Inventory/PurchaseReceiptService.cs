@@ -55,6 +55,16 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
                 if (existing.RequestHash != hash) throw new ConflictException("Command UUID was used with another purchase.");
                 return (existing.Id, Replay: true);
             }
+            var supplierKey = r.SupplierName.Trim().ToUpperInvariant();
+            var invoiceKey = r.InvoiceNumber.Trim().ToUpperInvariant();
+            await TransactionLocks.LockAsync(db, $"purchase-invoice:{tenant.TenantId}:{supplierKey}:{invoiceKey}", token);
+            var duplicateInvoice = await db.PurchaseReceipts.AsNoTracking().AnyAsync(x =>
+                x.TenantId == tenant.TenantId &&
+                x.SupplierName.ToUpper() == supplierKey &&
+                x.InvoiceNumber.ToUpper() == invoiceKey, token);
+            if (duplicateInvoice)
+                throw new ConflictException("This supplier invoice number has already been recorded. Open the existing purchase instead of receiving it again.");
+
             var warehouse = await db.Warehouses.AsNoTracking().SingleOrDefaultAsync(w => w.TenantId == tenant.TenantId && w.Id == r.WarehouseId, token) ?? throw new NotFoundException("Warehouse not found.");
             if (warehouse.LocationId != r.LocationId) throw new ForbiddenException("Warehouse does not belong to the requested location.");
             var ids = r.Lines.Select(x => x.ProductId).ToArray();
