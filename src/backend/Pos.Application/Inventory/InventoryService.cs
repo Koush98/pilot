@@ -59,9 +59,9 @@ public sealed class InventoryService
     {
         var reason = request.Reason?.Trim() ?? "";
         if (request.ClientGeneratedId == Guid.Empty || request.ProductId == Guid.Empty || request.WarehouseId == Guid.Empty)
-            throw RetailTransactions.Invalid("stockCount", "Choose an item and warehouse.");
+            throw Pos.Application.Retail.RetailTransactions.Invalid("stockCount", "Choose an item and warehouse.");
         if (request.CountedQuantity < 0 || request.CountedQuantity != decimal.Round(request.CountedQuantity, 3) || reason.Length is < 3 or > 200)
-            throw RetailTransactions.Invalid("stockCount", "Counted quantity must be zero or more with up to three decimal places, and a reason is required.");
+            throw Pos.Application.Retail.RetailTransactions.Invalid("stockCount", "Counted quantity must be zero or more with up to three decimal places, and a reason is required.");
         var normalized = request with { Reason = reason };
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         await TransactionLocks.LockAsync(_db, $"stock-count:{_tenant.TenantId}:{request.ClientGeneratedId}", ct);
@@ -104,11 +104,11 @@ public sealed class InventoryService
     {
         var reason = request.Reason?.Trim();
         if (request.ClientGeneratedId == Guid.Empty || request.ProductId == Guid.Empty || request.FromWarehouseId == Guid.Empty || request.ToWarehouseId == Guid.Empty || request.FromWarehouseId == request.ToWarehouseId)
-            throw RetailTransactions.Invalid("transfer", "Choose an item and two different warehouses.");
+            throw Pos.Application.Retail.RetailTransactions.Invalid("transfer", "Choose an item and two different warehouses.");
         if (request.Quantity <= 0 || request.Quantity != decimal.Round(request.Quantity, 3))
-            throw RetailTransactions.Invalid("quantity", "Transfer quantity must be positive and use at most three decimal places.");
+            throw Pos.Application.Retail.RetailTransactions.Invalid("quantity", "Transfer quantity must be positive and use at most three decimal places.");
         if (request.UnitCost < 0 || (reason?.Length ?? 0) > 200)
-            throw RetailTransactions.Invalid("transfer", "Enter a valid unit cost and a reason no longer than 200 characters.");
+            throw Pos.Application.Retail.RetailTransactions.Invalid("transfer", "Enter a valid unit cost and a reason no longer than 200 characters.");
         var normalized = request with { Reason = reason };
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         await TransactionLocks.LockAsync(_db, $"stock-transfer:{_tenant.TenantId}:{request.ClientGeneratedId}", ct);
