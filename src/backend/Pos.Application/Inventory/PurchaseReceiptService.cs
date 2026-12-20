@@ -171,11 +171,11 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
                 new { request.PurchaseReceiptId, RequestHash = hash, Reason = reason, Lines = ordered, TaxableAmount = taxable, CgstAmount = cgst, SgstAmount = sgst, IgstAmount = igst, Total = total });
             return (returnId, Replay: false);
         }, ct);
-        var audit = await db.AuditLogs.AsNoTracking().SingleAsync(x => x.TenantId == tenant.TenantId && x.EntityName == "PurchaseReturn" && x.EntityId == result.Id, ct);
+        var audit = await db.AuditLogs.AsNoTracking().SingleAsync(x => x.TenantId == tenant.TenantId && x.EntityName == "PurchaseReturn" && x.EntityId == result.Item1, ct);
         using var doc = System.Text.Json.JsonDocument.Parse(audit.AfterJson ?? "{}");
         var root = doc.RootElement;
         var linesResult = System.Text.Json.JsonSerializer.Deserialize<PurchaseReturnLineRequest[]>(root.GetProperty("Lines").GetRawText()) ?? [];
-        return new(result.Id, root.GetProperty("PurchaseReceiptId").GetGuid(), root.GetProperty("TaxableAmount").GetDecimal(),
+        return new(result.Item1, root.GetProperty("PurchaseReceiptId").GetGuid(), root.GetProperty("TaxableAmount").GetDecimal(),
             root.GetProperty("CgstAmount").GetDecimal(), root.GetProperty("SgstAmount").GetDecimal(), root.GetProperty("IgstAmount").GetDecimal(),
             root.GetProperty("Total").GetDecimal(), root.GetProperty("Reason").GetString() ?? "", audit.OccurredAtUtc, result.Replay, linesResult);
     }
