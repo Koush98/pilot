@@ -72,6 +72,11 @@ public sealed class RetailOperationsTests
         await Post<CorrectionResponse>(client, $"/api/v1/sales/{sale.Id}/returns", last with { Refunds = [new(PaymentMethod.Cash, lastQuote.Total, null)] });
         var history = (await client.GetFromJsonAsync<CorrectionHistoryResponse>($"/api/v1/sales/{sale.Id}/corrections", Json))!;
         Assert.Equal("Returned", history.EffectiveStatus);
+        var reportDate = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var correctionReport = await client.GetFromJsonAsync<SaleCorrectionReportEntry[]>("/api/v1/reports/sales-corrections?from=" + reportDate + "&to=" + reportDate, Json);
+        Assert.Equal(2, correctionReport!.Length);
+        Assert.All(correctionReport, row => Assert.Equal(sale.InvoiceNumber, row.InvoiceNumber));
+        Assert.Contains(correctionReport, row => row.Lines.Any(line => line.Quantity > 0));
         Assert.Equal(sale.GrandTotal, history.Corrections.Sum(c => c.Total));
         Assert.Equal(sale.Lines.Single().TaxableAmount, history.Corrections.SelectMany(c => c.Lines).Sum(l => l.TaxableAmount));
         var report = (await client.GetFromJsonAsync<TodayReportResponse>("/api/v1/reports/today", Json))!;
