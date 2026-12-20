@@ -14,7 +14,11 @@ export default function AccountsPage() {
   const [tab, setTab] = useState<"customers" | "suppliers" | "gst">("customers");
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
-  const [supplierPayments, setSupplierPayments] = useState<SupplierPaymentSummary[]>([]);\n  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);\n  const [selectedSupplierId, setSelectedSupplierId] = useState("");\n  const [supplierStatement, setSupplierStatement] = useState<SupplierStatement | null>(null);\n  const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturnReportEntry[]>([]);
+  const [supplierPayments, setSupplierPayments] = useState<SupplierPaymentSummary[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState("");
+  const [supplierStatement, setSupplierStatement] = useState<SupplierStatement | null>(null);
+  const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturnReportEntry[]>([]);
   const [gst, setGst] = useState<GstPreparation | null>(null);
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(today);
@@ -46,14 +50,14 @@ export default function AccountsPage() {
   function exportSupplierStatement() {
     if (!supplierStatement) return;
     const rows = [["Date", "Type", "Reference", "Description", "Increase", "Decrease", "Balance"], ...supplierStatement.entries.map(x => [x.date, x.type, x.reference, x.description, x.increase, x.decrease, x.balance])];
-    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `supplier-statement-${supplierStatement.supplierName.replace(/[^a-z0-9-]/gi, "-")}-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
   }
   function exportPurchaseReturns() {
     const rows = [["Returned at", "Supplier", "Invoice", "Invoice date", "Reason", "Taxable", "CGST", "SGST", "IGST", "Credit total"], ...purchaseReturns.map(x => [x.returnedAtUtc, x.supplierName, x.invoiceNumber, x.invoiceDate, x.reason, x.taxableAmount, x.cgstAmount, x.sgstAmount, x.igstAmount, x.total])];
-    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `purchase-returns-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
   }
   async function collect(customerId: string) {
