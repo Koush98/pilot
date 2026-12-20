@@ -10,3 +10,7 @@ public sealed record InventoryTransactionResponse(Guid Id, Guid LocationId, Guid
 public sealed record InventoryWarehouseResponse(Guid Id, Guid LocationId, string LocationName, string Name, string Code);
 public sealed record StockTransferRequest(Guid ClientGeneratedId, Guid ProductId, Guid FromWarehouseId, Guid ToWarehouseId, decimal Quantity, decimal? UnitCost, string? Reason);
 public sealed record StockTransferResponse(Guid Id, Guid ProductId, Guid FromWarehouseId, Guid ToWarehouseId, decimal Quantity, DateTimeOffset CreatedAtUtc, bool IdempotentReplay);
+
+public sealed record StockCountRequest(Guid ClientGeneratedId, Guid ProductId, Guid WarehouseId, decimal CountedQuantity, string Reason);
+public sealed record StockCountResponse(Guid Id, Guid ProductId, Guid WarehouseId, decimal PreviousQuantity, decimal CountedQuantity, decimal Adjustment, DateTimeOffset CreatedAtUtc, bool IdempotentReplay);
+public sealed record StockCountAuditPayload(StockCountRequest Request, decimal PreviousQuantity, decimal Adjustment);
