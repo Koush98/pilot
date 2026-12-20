@@ -49,7 +49,7 @@ export default function AccountsPage() {
   }
   function exportSupplierStatement() {
     if (!supplierStatement) return;
-    const rows = [["Date", "Type", "Reference", "Description", "Increase", "Decrease", "Balance"], ...supplierStatement.entries.map(x => [x.date, x.type, x.reference, x.description, x.increase, x.decrease, x.balance])];
+    const rows = [["Date", "Type", "Reference", "Description", "Increase", "Decrease", "Balance"], ["", "Opening balance", "", "", "", "", supplierStatement.openingBalance], ...supplierStatement.entries.map(x => [x.date, x.type, x.reference, x.description, x.increase, x.decrease, x.balance]), ["", "Closing balance", "", "", "", "", supplierStatement.closingBalance]];
     const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `supplier-statement-${supplierStatement.supplierName.replace(/[^a-z0-9-]/gi, "-")}-${from}-${to}.csv`; a.click(); URL.revokeObjectURL(url);
@@ -108,7 +108,7 @@ export default function AccountsPage() {
       <div className="supplier-return-report">
         <div className="panel-title"><div><h2>Purchase return report</h2><p>Supplier credit notes recorded between {from} and {to}.</p></div><button type="button" className="secondary-link" disabled={!purchaseReturns.length} onClick={exportPurchaseReturns}><Download size={15}/> Export returns</button></div>
         <div className="supplier-return-report-summary"><strong>{purchaseReturns.length} returns</strong><strong>Total credit {formatMoney(purchaseReturns.reduce((sum,x) => sum + x.total, 0))}</strong></div>
-        {purchaseReturns.map(item => <article className="supplier-return-report-row" key={item.id}><div><strong>{item.supplierName}</strong><small>Invoice {item.invoiceNumber} · {new Date(item.returnedAtUtc).toLocaleString("en-IN")}</small><small>{item.reason} · {item.lines.map(line => line.quantity + " × " + line.productId.slice(0,8)).join(", ")}</small></div><strong>{formatMoney(item.total)}</strong></article>)}
+        {purchaseReturns.map(item => <article className="supplier-return-report-row" key={item.id}><div><strong>{item.supplierName}</strong><small>Invoice {item.invoiceNumber} · {new Date(item.returnedAtUtc).toLocaleString("en-IN")}</small><small>{item.reason} · {item.lines.map(line => line.quantity + " × item " + line.productId.slice(0,8)).join(", ")}</small><small>Taxable {formatMoney(item.taxableAmount)} · CGST {formatMoney(item.cgstAmount)} · SGST {formatMoney(item.sgstAmount)} · IGST {formatMoney(item.igstAmount)}</small></div><strong>{formatMoney(item.total)}</strong></article>)}
         {!purchaseReturns.length && <p className="report-empty">No supplier returns recorded for this period.</p>}
       </div>
       <h2>Money you owe suppliers</h2><p>Enter an amount paid against an invoice.</p><div className="account-list">{unpaid.map(p => <article className="party-card" key={p.id}><div className="party-card-heading"><div><strong>{p.supplierName}</strong><small>Invoice {p.invoiceNumber} · {p.invoiceDate}</small></div><span className="balance-pill debit">Due {formatMoney(p.grandTotal - p.paidAmount - p.returnedAmount)}</span></div><div className="account-payment supplier-payment-form">
