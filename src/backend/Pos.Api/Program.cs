@@ -334,6 +334,7 @@ protectedApi.MapGet("/reports/today", [Authorize(Policy = nameof(Permission.View
     Results.Ok(await service.TodayAsync(cancellationToken)));
 
 protectedApi.MapGet("/sales/{id:guid}/corrections", [Authorize(Policy = "ReadRetailCorrections")] async (SaleCorrectionService service, Guid id, CancellationToken ct) => Results.Ok(await service.HistoryAsync(id, ct)));
+protectedApi.MapGet("/reports/sales-corrections", [Authorize(Policy = nameof(Permission.ViewReports))] async (SaleCorrectionService service, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.ReportAsync(from, to, ct)));
 protectedApi.MapPost("/sales/{id:guid}/returns/quote", [Authorize(Policy = nameof(Permission.ProcessReturns))] async (SaleCorrectionService service, Guid id, CorrectionRequest request, CancellationToken ct) => Results.Ok(await service.QuoteAsync(id, request, false, ct)));
 protectedApi.MapPost("/sales/{id:guid}/returns", [Authorize(Policy = nameof(Permission.ProcessReturns))] async (SaleCorrectionService service, Guid id, CorrectionRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(id, request, false, ct)));
 protectedApi.MapPost("/sales/{id:guid}/void/quote", [Authorize(Policy = nameof(Permission.VoidSales))] async (SaleCorrectionService service, Guid id, CorrectionRequest request, CancellationToken ct) => Results.Ok(await service.QuoteAsync(id, request, true, ct)));
