@@ -2509,3 +2509,34 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
   .item-catalog { padding: 13px; }
   .stock-action-card { min-height: 132px; }
 }
+
+/* Billing checkout footer: keep the green total/payment area short and dense. */
+.current-bill-panel .bill-summary-footer {
+  gap: 6px 8px;
+  padding: 7px 10px;
+}
+.current-bill-panel .bill-total {
+  gap: 2px;
+  padding: 6px 9px;
+}
+.current-bill-panel .bill-total strong { font-size: clamp(23px, 1.8vw, 27px); line-height: 1.05; }
+.current-bill-panel .bill-total span { font-size: 10px; }
+.current-bill-panel .bill-tax-details { font-size: 10px; }
+.current-bill-panel .bill-payment .payment-panel { gap: 3px; padding: 3px 6px; }
+.current-bill-panel .bill-payment .payment-panel legend { font-size: 10px; line-height: 1; }
+.current-bill-panel .bill-payment .payment-row label { gap: 2px; line-height: 1.1; }
+.current-bill-panel .bill-payment .summary-row { font-size: 10px; line-height: 1.1; }
+.current-bill-panel .bill-payment .payment-row input,
+.current-bill-panel .bill-payment .payment-row select { min-height: 29px; padding-block: 3px; }
+.current-bill-panel .bill-payment .payment-panel > .secondary-link { min-height: 26px; padding-block: 3px; }
+.current-bill-panel .bill-actions { gap: 5px; }
+.current-bill-panel .bill-actions > button { min-height: 32px; }
+.current-bill-panel .bill-actions > .complete-sale { min-height: 36px; }
+@media (max-width: 720px) {
+  .current-bill-panel .bill-summary-footer { gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .current-bill-panel .bill-total strong { font-size: 25px; }
+  .current-bill-panel .bill-payment .payment-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .current-bill-panel .bill-payment .payment-row > select { grid-column: auto; }
+  .current-bill-panel .bill-actions { grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, .8fr)); }
+  .current-bill-panel .bill-actions > .complete-sale { grid-column: auto; grid-row: auto; min-width: 0; min-height: 38px; padding-inline: 7px; font-size: 12px; }
+}

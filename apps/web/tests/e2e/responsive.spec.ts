@@ -64,6 +64,8 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   const filters = await page.getByLabel("Filter items").boundingBox();
   const searchField = await page.getByLabel("Scan barcode or search product").boundingBox();
   expect(filters!.y + filters!.height).toBeLessThan(searchField!.y);
+  const checkoutFooter = await page.locator("#bill-payment-area").evaluate(element => ({ height: element.getBoundingClientRect().height, items: Array.from(element.querySelectorAll(".bill-total, .payment-panel, .payment-row, .bill-actions, .summary-row, .bill-tax-details")).map(child => ({ className: child.className, text: child.textContent?.trim().slice(0, 50), height: child.getBoundingClientRect().height })) }));
+  expect(checkoutFooter.height, `desktop checkout footer should stay compact: ${JSON.stringify(checkoutFooter.items)}`).toBeLessThan(180);
   await expect(page.getByText("Find a past bill", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Held bills", { exact: true })).toHaveCount(0);
 
@@ -73,6 +75,8 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(page.getByRole("region", { name: "Live bill preview" })).toBeHidden();
   await mobileBillButton.click();
   await expect(page.getByRole("region", { name: "Live bill preview" })).toBeVisible();
+  const mobileCheckoutFooter = await page.locator("#bill-payment-area").boundingBox();
+  expect(mobileCheckoutFooter!.height, "mobile checkout footer should stay compact").toBeLessThan(280);
   await page.getByRole("button", { name: /Back to items/ }).click();
   await expect(page.getByRole("region", { name: "Live bill preview" })).toBeHidden();
 });

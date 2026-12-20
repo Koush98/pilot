@@ -32,6 +32,7 @@ export function Cart({ lines, disabled, onChange, focusProductId, focusRequest, 
 
 export function PaymentPanel({ payments, total, disabled, onChange }: { payments: Tender[]; total: number; disabled: boolean; onChange: (payments: Tender[]) => void }) {
   function update(index: number, patch: Partial<Tender>) { onChange(payments.map((p, i) => i === index ? { ...p, ...patch } : p)); }
+  const change = payments.reduce((sum, p) => sum + (p.method === "Cash" ? Math.max(0, Number(p.tendered || p.amount || total) - Number(p.amount || total)) : 0), 0);
   return <fieldset disabled={disabled} className="payment-panel"><legend>Payment</legend>{payments.map((p, i) => <div className="payment-row" key={i}>
     <select aria-label={`Payment method ${i + 1}`} value={p.method} onChange={e => update(i, { method: e.target.value, tendered: "" })}>{["Cash", "Upi", "Card", "Wallet", "Credit"].map(m => <option key={m}>{m}</option>)}</select>
     <label>Amount<input aria-label={`Payment amount ${i + 1}`} type="number" min="0.01" step="0.01" placeholder={String(total)} value={p.amount} onChange={e => update(i, { amount: e.target.value })}/></label>
@@ -42,7 +43,7 @@ export function PaymentPanel({ payments, total, disabled, onChange }: { payments
     const remaining = Math.max(0, Math.round((total - allocated.reduce((sum, p) => sum + Number(p.amount), 0)) * 100) / 100);
     onChange([...allocated, { method: "Upi", amount: String(remaining), tendered: "" }]);
   }}><Plus size={16}/>Split payment</button>
-    <div className="summary-row"><span>Change</span><strong>{formatMoney(payments.reduce((sum, p) => sum + (p.method === "Cash" ? Math.max(0, Number(p.tendered || p.amount || total) - Number(p.amount || total)) : 0), 0))}</strong></div>
+    {change > 0 && <div className="summary-row"><span>Change</span><strong>{formatMoney(change)}</strong></div>}
   </fieldset>;
 }
 
