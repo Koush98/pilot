@@ -11,6 +11,7 @@ const sections = [
   { label: "Items", href: "/items", icon: Package, active: (path: string) => path === "/items" },
   { label: "Billing", href: "/pos", icon: ReceiptText, active: (path: string) => path === "/pos" },
   { label: "Reports", href: "/reports", icon: FileBarChart, active: (path: string) => path === "/reports" },
+  { label: "Sales history", href: "/sales", icon: ReceiptText, active: (path: string) => path === "/sales" },
   { label: "Stock & purchases", href: "/stock", icon: Boxes, active: (path: string) => path === "/stock" },
   { label: "Customers & sellers", href: "/parties", icon: ContactRound, active: (path: string) => path === "/parties" },
   { label: "Accounts & GST", href: "/accounts", icon: CircleDollarSign, active: (path: string) => path === "/accounts" },
@@ -20,7 +21,7 @@ const sections = [
 
 const mobilePrimary = sections.filter(section => ["Dashboard", "Items", "Billing", "Reports"].includes(section.label));
 const mobileMore = [
-  ...sections.filter(section => ["Stock & purchases", "Customers & sellers", "Accounts & GST", "Payments", "Settings"].includes(section.label)),
+  ...sections.filter(section => ["Sales history", "Stock & purchases", "Customers & sellers", "Accounts & GST", "Payments", "Settings"].includes(section.label)),
   { label: "Cash drawer", href: "/cash-drawer", icon: Banknote, active: (path: string) => path === "/cash-drawer" },
   { label: "People", href: "/people", icon: Users, active: (path: string) => path === "/people" },
   { label: "Liquor operations", href: "/liquor", icon: Wine, active: (path: string) => path === "/liquor" }

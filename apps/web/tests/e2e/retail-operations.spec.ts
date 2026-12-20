@@ -41,7 +41,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
     expect(response.ok()).toBeTruthy(); return response.json();
   };
   const sale = await makeSale(2);
-  await page.goto("/");
+  await page.goto("/sales");
   await page.getByLabel("Invoice search").fill(sale.invoiceNumber);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: `View receipt ${sale.invoiceNumber}`, exact: true }).click();
@@ -89,7 +89,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   }
   const second = await makeSale(1);
   await page.setViewportSize({ width: 1366, height: 900 });
-  await page.goto("/");
+  await page.goto("/sales");
   await page.getByLabel("Invoice search").fill(second.invoiceNumber);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: `View receipt ${second.invoiceNumber}`, exact: true }).click();
