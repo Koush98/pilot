@@ -44,7 +44,7 @@ public sealed class PurchaseReceiptTests
         Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
         Assert.Contains("already been recorded", await duplicateResponse.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1, await db.PurchaseReceipts.CountAsync());
-        var returnRequest = new PurchaseReturnRequest(Guid.NewGuid(), receipts[0].Id, "Damaged items", [new(milk.Id, 2)]);
+        var returnRequest = new PurchaseReturnRequest(Guid.NewGuid(), receipts[0].Id, "Damaged items", [new(milk.Id, 2)], 80, 0, 0, 0);
         var returnResponse = await client.PostAsJsonAsync("/api/v1/purchases/returns", returnRequest);
         Assert.Equal(HttpStatusCode.OK, returnResponse.StatusCode);
         var returned = (await returnResponse.Content.ReadFromJsonAsync<PurchaseReturnResponse>())!;
