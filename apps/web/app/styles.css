@@ -2615,9 +2615,9 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
 .pos-left { min-width: 0; overflow: hidden; padding: 0; }
 .bill-search-panel, .current-bill-panel { min-width: 0; height: 100%; min-height: 0; border: 0; border-radius: 24px; background: #fff; box-shadow: 0 8px 28px rgba(21,29,47,.08); }
 .bill-search-panel { display: flex; flex-direction: column; padding: 22px; }
-.bill-panel-heading { margin: 0 0 13px; }
-.bill-panel-heading h2, .current-bill-panel > .panel-title h2 { color: #171c29; font-size: 20px; }
-.bill-item-search { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 9px; }
+.bill-panel-heading { margin: 0 0 4px; }
+.bill-panel-heading h2, .current-bill-panel > .panel-title h2 { margin: 0; color: #171c29; font-size: 20px; }
+.bill-item-search { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 6px; }
 .bill-item-search .scan-box { display: flex; align-items: center; gap: 11px; width: 100%; height: 50px; min-height: 50px; padding: 0 15px; border: 0; border-radius: 999px; background: #f2f2f4; box-shadow: none; color: #727a8f; }
 .bill-item-search .scan-box:focus-within { box-shadow: 0 0 0 3px rgba(64,110,216,.25); }
 .bill-item-search .scan-box input { flex: 1; min-width: 0; height: 100%; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 16px; }
@@ -2745,10 +2745,10 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
   .pos-header .sync-status, .pos-header .toolbar { display: none; }
   .pos-workspace { display: block; }
   .pos-left { width: 100%; min-width: 0; }
-  .bill-search-panel { height: auto; min-height: calc(100dvh - 116px - env(safe-area-inset-bottom)); padding: 12px; border-radius: 18px; }
-  .bill-panel-heading { margin-bottom: 7px; }
+  .bill-search-panel { height: auto; min-height: calc(100dvh - 150px - env(safe-area-inset-bottom)); padding: 12px; border-radius: 18px; }
+  .bill-panel-heading { margin-bottom: 2px; }
   .bill-panel-heading h2 { font-size: 15px; }
-  .bill-item-search { min-height: calc(100dvh - 172px - env(safe-area-inset-bottom)); }
+  .bill-item-search { min-height: 0; }
   .bill-item-search .scan-box { min-height: 46px; height: 46px; }
   .bill-item-search .quick-grid.product-results { max-height: none; }
   .bill-item-search .product-tile { min-height: 54px; padding: 8px 10px; border-radius: 13px; }
@@ -2760,6 +2760,9 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
   .pos-item-filters > button { min-height: 34px; padding-inline: 8px; font-size: 9px; }
   .current-bill-panel { display: none; position: fixed; z-index: 60; inset: 0; width: 100%; height: 100dvh; overflow: auto; border-radius: 0; padding: 18px 14px calc(84px + env(safe-area-inset-bottom)); }
   .mobile-bill-open .current-bill-panel { display: flex; }
+  .current-bill-panel > .panel-title { min-height: 44px; justify-content: flex-start; padding-right: 145px; }
+  .current-bill-panel > .panel-title > span { display: none; }
+  .mobile-bill-open .mobile-bill-toggle { top: 12px; right: 12px; min-height: 44px; font-size: 13px; }
   .current-bill-panel .receipt-preview-bar { align-items: flex-start; }
   .current-bill-panel .receipt-preview-bar > div:first-child { display: none; }
   .current-bill-panel .receipt-actions { width: 100%; justify-content: flex-end; }

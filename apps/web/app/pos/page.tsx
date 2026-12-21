@@ -55,6 +55,21 @@ export default function PosPage() {
   const onCustomerPhoneChange = useCallback((phone: string) => setCustomerPhone(phone), []);
   const searchKey = `${query.trim().toLocaleLowerCase()}|${JSON.stringify(itemFilters)}`;
   const searchIsActive = Boolean(query.trim() || itemFilters.categoryId || itemFilters.unit || itemFilters.brand);
+  useEffect(() => {
+    const onBack = () => setMobileBillOpen(false);
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
+
+  function openMobileBill() {
+    window.history.pushState({ ...window.history.state, pilotBillReview: true }, "", window.location.href);
+    setMobileBillOpen(true);
+  }
+
+  function closeMobileBill() {
+    setMobileBillOpen(false);
+    if (window.history.state?.pilotBillReview) window.history.back();
+  }
   const visibleProducts = useMemo(() => products.filter(product => {
     if (!inStockOnly || !product.isStockTracked) return true;
     return stockBalances.some(balance => balance.productId === product.id && balance.warehouseId === context?.warehouseId && balance.quantityOnHand > 0);
@@ -94,8 +109,8 @@ export default function PosPage() {
       return found ? lines.map(l => l.id === product.id ? { ...l, quantity: l.quantity + 1 } : l)
         : [...lines, { ...product, quantity: 1, discount: 0, listPrice: product.price, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
-    setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
-    setReceipt(null); setError(""); setMobileBillOpen(true); scanner.current?.focus();
+    if (!window.matchMedia("(max-width: 720px)").matches) setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
+    setReceipt(null); setError("");
   }
 
   async function scan(event: FormEvent) {
@@ -149,7 +164,7 @@ export default function PosPage() {
         : await client.completeSale({ ...body, payments: tender });
       clear();
       setReceipt(result);
-      setMobileBillOpen(false);
+      closeMobileBill();
       try { setHeld(await client.sales("Held")); } catch { setError("Sale saved. Refresh to update held carts."); }
     } catch (e) {
       if (e instanceof Error && "status" in e && Number(e.status) < 500) { pending.current = null; setRecovering(false); savedHeld.current = false; }
@@ -182,7 +197,7 @@ export default function PosPage() {
   }, [client, context, held]);
 
   return <main className={`pos ${mobileBillOpen ? "mobile-bill-open" : ""}`}>
-    <header className="pos-header"><div><h1>Billing</h1><span className="sync-status">Scan or search items, build the bill, take payment.</span></div><div className="toolbar"><a className="secondary-link" href="/cash-drawer">Cash drawer</a><label className="terminal-select-wrap"><select aria-label="Terminal" value={context?.terminalId ?? ""} disabled={busy || cart.length > 0 || terminals.length < 2} onChange={e => { const terminal = terminals.find(t => t.terminalId === e.target.value); if (terminal && context) { setContext({ ...context, ...terminal }); localStorage.setItem("pilot-terminal:" + terminal.tenantId, terminal.terminalId); } }}>{terminals.length ? terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.terminalName}</option>) : <option>Terminal 1</option>}</select></label><a className="secondary-link" href="/">Back office</a></div></header>
+    <header className="pos-header"><div><h1>Billing</h1><span className="sync-status">Scan or search items, build the bill, take payment.</span></div></header>
     <section className="pos-workspace">
       <section className="pos-left">
         {error && <p role="alert" className="sync-error">{error}</p>}
@@ -204,7 +219,7 @@ export default function PosPage() {
               const stock = stockBalances.find(balance => balance.productId === p.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
               const stockText = !p.isStockTracked ? "Non-stock" : stock <= 0 ? "Out of stock" : stock <= 3 ? `Low · ${stock} left` : `${stock} in stock`;
               const stockTone = !p.isStockTracked ? "neutral" : stock <= 0 ? "out" : stock <= 3 ? "low" : "available";
-              return <button className={`product-tile ${searchIsActive && index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onClick={() => { add(p); setQuery(""); setMatchedSearchKey(""); }}><span>{p.name}</span><small>{[p.brand, p.size || p.type, p.sku].filter(Boolean).join(" · ")}</small><strong>{formatMoney(p.price)}</strong><em className={`stock-pill ${stockTone}`}>{stockText}</em></button>;
+              return <button className={`product-tile ${searchIsActive && index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onClick={() => { add(p); setQuery(""); setMatchedSearchKey(""); }}><span>{p.name}</span><small>{[p.brand, p.size || p.type].filter(Boolean).join(" · ")}</small><strong>{formatMoney(p.price)}</strong><em className={`stock-pill ${stockTone}`}>{stockText}</em></button>;
             })}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() ? "No matching items. Try another search or category." : "No items yet. Add items or upload a CSV from Items."}</p>}</div>
             <div className="product-results-count">Showing {Math.min(5, inStockOnly ? visibleProducts.length : resultCount)} of {inStockOnly ? visibleProducts.length : resultCount} items</div>
           </div>
@@ -222,6 +237,6 @@ export default function PosPage() {
         </div>
       </section>
     </section>
-    {cart.length > 0 && <button className="mobile-bill-toggle" type="button" aria-label={mobileBillOpen ? "Back to items" : "View bill"} onClick={() => setMobileBillOpen(open => !open)}><span>{mobileBillOpen ? "Back to items" : "Review and pay"}</span><strong>{formatMoney(total)}</strong><ChevronDown size={18}/></button>}
+    {(cart.length > 0 || mobileBillOpen) && <button className="mobile-bill-toggle" type="button" aria-label={mobileBillOpen ? "Back to items" : "View bill"} onClick={mobileBillOpen ? closeMobileBill : openMobileBill}><span>{mobileBillOpen ? "← Add more items" : "Review and pay"}</span><strong>{formatMoney(total)}</strong><ChevronDown size={18}/></button>}
   </main>;
 }
