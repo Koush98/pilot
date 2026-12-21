@@ -119,10 +119,16 @@ public sealed class DomainInvariantTests
     }
 
     [Fact]
-    public void Sale_completion_requires_payments_to_equal_grand_total()
+    public void Sale_completion_allows_partial_payment()
+    {
+        SaleCalculator.EnsurePaymentsCoverTotal(100m, [new SalePaymentInput(PaymentMethod.Cash, 90m, 90m, null)]);
+    }
+
+    [Fact]
+    public void Sale_completion_rejects_payments_above_grand_total()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            SaleCalculator.EnsurePaymentsCoverTotal(100m, [new SalePaymentInput(PaymentMethod.Cash, 90m, 90m, null)]));
+            SaleCalculator.EnsurePaymentsCoverTotal(100m, [new SalePaymentInput(PaymentMethod.Cash, 101m, 101m, null)]));
     }
 
     [Fact]
