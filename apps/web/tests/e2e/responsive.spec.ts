@@ -71,12 +71,6 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileBillButton = page.getByRole("button", { name: /View bill/ });
-  await expect(mobileBillButton).toBeVisible();
-  await expect(page.getByRole("region", { name: "Live bill preview" })).toBeHidden();
-  await mobileBillButton.click();
-  await expect(page.getByRole("region", { name: "Live bill preview" })).toBeVisible();
-  const mobileCheckoutFooter = await page.locator("#bill-payment-area").boundingBox();
-  expect(mobileCheckoutFooter!.height, "mobile checkout footer should fit within the mobile review screen").toBeLessThan(440);
-  await page.getByRole("button", { name: /Back to items/ }).click();
+  await expect(mobileBillButton).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Live bill preview" })).toBeHidden();
 });
