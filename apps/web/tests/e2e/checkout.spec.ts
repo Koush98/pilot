@@ -32,7 +32,9 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await price.press("Enter");
   await expect(scan).toBeFocused();
   await page.getByLabel("Customer", { exact: true }).selectOption({ label: "Walk-in customer" });
-  await page.getByRole("spinbutton", { name: "Tendered 1", exact: true }).fill("200");
+  const paymentAmount = page.getByRole("spinbutton", { name: "Payment amount 1", exact: true });
+  await expect(paymentAmount).toBeVisible();
+  await expect(page.getByRole("spinbutton", { name: "Tendered 1", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^Save bill/ }).click();
   const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
   await expect(receipt).toBeVisible();
@@ -42,6 +44,8 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   const invoice = (await receipt.innerText()).match(/KAL-01-\d{6}-\d+/)?.[0];
   expect(invoice).toBeTruthy();
   await page.screenshot({ path: "test-results/checkout-desktop.png", fullPage: true });
+  await expect(page.getByLabel("Receipt paper width")).toHaveValue("A4");
+  await page.pdf({ path: "test-results/receipt-a4.pdf", preferCSSPageSize: true });
   await page.getByLabel("Receipt paper width").selectOption("58");
   await page.pdf({ path: "test-results/receipt-58mm.pdf", preferCSSPageSize: true });
   await page.getByLabel("Receipt paper width").selectOption("80");
