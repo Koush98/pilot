@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Search, X, PauseCircle, ReceiptText, ChevronDown } from "lucide-react";
+import { Search, X, ChevronDown } from "lucide-react";
 import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, SaleResponse, StockBalanceResponse, TaxCategoryResponse, TerminalContextResponse, createClient, login } from "../../lib/api";
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
 import { Cart, CartLine, PaymentPanel, ReceiptView } from "../../components/checkout";
@@ -113,7 +113,7 @@ export default function PosPage() {
     hold = pending.current?.hold ?? hold;
     try {
       const body = pending.current?.body ?? { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
-        lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount })) };
+        lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, unitPrice: l.price })) };
       const tender = pending.current?.tender ?? payments.map(p => ({ method: p.method, amount: Number(p.amount || total), amountTendered: Number(p.tendered || p.amount || total), reference: null }));
       pending.current = { hold, body, tender };
       if (!hold && activeHeld && !savedHeld.current) { await client.updateHeldSale(activeHeld.id, body); savedHeld.current = true; }
@@ -191,7 +191,7 @@ export default function PosPage() {
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
         <div className="bill-summary-footer" id="bill-payment-area">
           <div className="bill-total"><small>Bill total</small><strong>{formatMoney(total)}</strong><span>GST included {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span>{!activeHeld && <details className="bill-tax-details"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)}</span><span>Discount {formatMoney(totals.discountTotal)}</span><span>Taxable value {formatMoney(totals.taxableAmount)}</span><span>GST included/added {formatMoney(totals.taxTotal)}</span></details>}</div>
-          <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering}/><div className="bill-actions"><button className="secondary-link" disabled={busy || recovering || cart.length === 0} onClick={() => submit(true)}><PauseCircle size={17}/>Hold</button><button className="secondary-link" disabled={busy || recovering} onClick={clear}>Clear</button><button className="complete-sale" disabled={busy || !client || cart.length === 0} onClick={() => submit(false)}><ReceiptText size={18}/>{busy ? "Saving bill…" : `Save bill · ${formatMoney(total)}`}</button></div></div>
+          <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering} onSave={() => submit(false)} saveDisabled={busy || !client || cart.length === 0} saving={busy}/></div>
         </div>
         {receipt && <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div>}
       </section>

@@ -104,6 +104,26 @@ public sealed class PostgresRetailFlowTests
     }
 
     [Fact]
+    public async Task Sale_price_override_is_saved_and_negative_price_is_rejected()
+    {
+        await using var factory = await PostgresTestAppFactory.CreateAsync();
+        using var client = await AuthenticatedClientAsync(factory);
+        var bootstrap = await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions);
+        var milk = await FindProductAsync(client, "MILK-1L");
+        var price = milk.Price + 1m;
+        var request = new CompleteSaleRequest(bootstrap!.LocationId, bootstrap.TerminalId, null, Guid.NewGuid(),
+            [new CompleteSaleLineRequest(milk.Id, 1, 0, price)], [new CompleteSalePaymentRequest(PaymentMethod.Cash, price, price, null)]);
+        var response = await client.PostAsJsonAsync("/api/v1/sales/complete", request, JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var sale = await response.Content.ReadFromJsonAsync<SaleResponse>(JsonOptions);
+        Assert.Equal(price, Assert.Single(sale!.Lines).UnitPrice);
+        Assert.Equal(price, sale.GrandTotal);
+        var invalid = request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new CompleteSaleLineRequest(milk.Id, 1, 0, -1)] };
+        var invalidResponse = await client.PostAsJsonAsync("/api/v1/sales/complete", invalid, JsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task Invalid_reference_and_oversell_roll_back_without_partial_rows()
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();

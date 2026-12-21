@@ -2,7 +2,7 @@ using Pos.Domain.Sales;
 
 namespace Pos.Application.Sales;
 
-public sealed record CompleteSaleLineRequest(Guid ProductId, decimal Quantity, decimal DiscountAmount);
+public sealed record CompleteSaleLineRequest(Guid ProductId, decimal Quantity, decimal DiscountAmount, decimal? UnitPrice = null);
 public sealed record CompleteSalePaymentRequest(PaymentMethod Method, decimal Amount, decimal? AmountTendered, string? Reference);
 public sealed record CompleteSaleRequest(Guid LocationId, Guid TerminalId, Guid? CustomerId, Guid ClientGeneratedId, IReadOnlyList<CompleteSaleLineRequest> Lines, IReadOnlyList<CompleteSalePaymentRequest> Payments);
 public sealed record HoldSaleRequest(Guid LocationId, Guid TerminalId, Guid? CustomerId, Guid ClientGeneratedId, IReadOnlyList<CompleteSaleLineRequest> Lines, SaleStatus Status = SaleStatus.Held);

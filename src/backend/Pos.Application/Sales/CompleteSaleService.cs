@@ -110,10 +110,11 @@ public sealed class CompleteSaleService
         {
             var product = products[line.ProductId];
             var tax = taxes[product.TaxCategoryId];
-            return new SaleLineInput(product.Id, product.Name, product.Sku, product.Barcode, line.Quantity, product.PriceAmount, line.DiscountAmount, tax.Rate, tax.TaxBehavior);
+            return new SaleLineInput(product.Id, product.Name, product.Sku, product.Barcode, line.Quantity, line.UnitPrice ?? product.PriceAmount, line.DiscountAmount, tax.Rate, tax.TaxBehavior);
         }).ToArray();
 
         var (domainLines, totals) = CalculateLines(saleId, lineInputs, intraState);
+        AuthorizePriceChanges(location, request.Lines, products);
         AuthorizeDiscounts(location, lineInputs);
         EnsurePayments(totals.GrandTotal, request.Payments);
         var creditAmount = Money.Round(request.Payments.Where(p => p.Method == PaymentMethod.Credit).Sum(p => p.Amount));
@@ -271,10 +272,11 @@ public sealed class CompleteSaleService
         {
             var product = products[line.ProductId];
             var tax = taxes[product.TaxCategoryId];
-            return new SaleLineInput(product.Id, product.Name, product.Sku, product.Barcode, line.Quantity, product.PriceAmount, line.DiscountAmount, tax.Rate, tax.TaxBehavior);
+            return new SaleLineInput(product.Id, product.Name, product.Sku, product.Barcode, line.Quantity, line.UnitPrice ?? product.PriceAmount, line.DiscountAmount, tax.Rate, tax.TaxBehavior);
         }).ToArray();
 
         var (domainLines, totals) = CalculateLines(saleId, lineInputs, intraState);
+        AuthorizePriceChanges(location, request.Lines, products);
         AuthorizeDiscounts(location, lineInputs);
         await ValidateStockAsync(location.DefaultSalesWarehouseId, request.Lines, products, cancellationToken);
 
@@ -655,6 +657,20 @@ public sealed class CompleteSaleService
         }
     }
 
+    private void AuthorizePriceChanges(Location location, IReadOnlyList<CompleteSaleLineRequest> lines, IReadOnlyDictionary<Guid, Pos.Infrastructure.Persistence.Product> products)
+    {
+        var maxAllowed = _tenant.HasPermission(Permission.ApplyDiscount) ? location.ManagerMaxDiscountPercent : location.CashierMaxDiscountPercent;
+        foreach (var line in lines)
+        {
+            var catalogPrice = products[line.ProductId].PriceAmount;
+            var price = line.UnitPrice ?? catalogPrice;
+            var originalGross = Money.Round(catalogPrice * line.Quantity);
+            var reduction = Money.Round((catalogPrice - price) * line.Quantity + line.DiscountAmount);
+            if (originalGross > 0 && reduction / originalGross > maxAllowed)
+                throw new ForbiddenException($"Price reduction exceeds allowed discount threshold of {maxAllowed:P0}.");
+        }
+    }
+
     private static bool IsIntraState(Location location, Customer? customer)
     {
         return IndiaGstTaxCalculator.IsIntraState(location.StateCode, customer?.StateCode, customer?.Gstin);
@@ -670,6 +686,7 @@ public sealed class CompleteSaleService
         if (request.Payments.Count == 0) errors["payments"] = ["At least one payment is required."];
         if (request.Lines.Any(l => l.Quantity <= 0)) errors["quantity"] = ["Line quantities must be greater than zero."];
         if (request.Lines.Any(l => l.Quantity != decimal.Round(l.Quantity, 3))) errors["quantity"] = ["Quantities support at most three decimal places."];
+        if (request.Lines.Any(l => l.UnitPrice is < 0 || (l.UnitPrice.HasValue && l.UnitPrice.Value != Money.Round(l.UnitPrice.Value)))) errors["unitPrice"] = ["Prices must be non-negative and have at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount != Money.Round(l.DiscountAmount))) errors["discount"] = ["Discounts support at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount < 0)) errors["discount"] = ["Discounts cannot be negative."];
         AddPaymentValidationErrors(request.Payments, errors);
@@ -686,6 +703,7 @@ public sealed class CompleteSaleService
         if (request.Lines.Count == 0) errors["lines"] = ["At least one sale line is required."];
         if (request.Lines.Any(l => l.Quantity <= 0)) errors["quantity"] = ["Line quantities must be greater than zero."];
         if (request.Lines.Any(l => l.Quantity != decimal.Round(l.Quantity, 3))) errors["quantity"] = ["Quantities support at most three decimal places."];
+        if (request.Lines.Any(l => l.UnitPrice is < 0 || (l.UnitPrice.HasValue && l.UnitPrice.Value != Money.Round(l.UnitPrice.Value)))) errors["unitPrice"] = ["Prices must be non-negative and have at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount != Money.Round(l.DiscountAmount))) errors["discount"] = ["Discounts support at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount < 0)) errors["discount"] = ["Discounts cannot be negative."];
         if (errors.Count > 0) throw new AppValidationException(errors);
