@@ -292,10 +292,16 @@ protectedApi.MapPost("/products/{id:guid}/deactivate", [Authorize(Policy = nameo
 protectedApi.MapGet("/customers", async (CustomerService service, string? q, CancellationToken cancellationToken) => Results.Ok(await service.ListAsync(q, cancellationToken)));
 protectedApi.MapPost("/customers", async (CustomerService service, CreateCustomerRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/customers", await service.CreateAsync(request, cancellationToken)));
+protectedApi.MapPut("/customers/{id:guid}", [Authorize(Policy = nameof(Permission.CompleteSale))] async (CustomerService service, Guid id, UpdateCustomerRequest request, CancellationToken cancellationToken) =>
+    Results.Ok(await service.UpdateAsync(id, request, cancellationToken)));
+protectedApi.MapPost("/customers/{id:guid}/deactivate", [Authorize(Policy = nameof(Permission.CompleteSale))] async (CustomerService service, Guid id, CancellationToken cancellationToken) =>
+{ await service.DeactivateAsync(id, cancellationToken); return Results.Ok(new { deactivated = true }); });
 protectedApi.MapGet("/suppliers", [Authorize(Policy = nameof(Permission.ManageInventory))] async (SupplierService service, CancellationToken ct) => Results.Ok(await service.ListAsync(ct)));
 protectedApi.MapGet("/supplier-statement", [Authorize(Policy = nameof(Permission.ManageInventory))] async (SupplierService service, string supplierName, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.StatementAsync(supplierName, from, to, ct)));
 protectedApi.MapGet("/reports/purchase-returns", [Authorize(Policy = nameof(Permission.ViewReports))] async (SupplierService service, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.PurchaseReturnsAsync(from, to, ct)));
 protectedApi.MapPost("/suppliers", [Authorize(Policy = nameof(Permission.ManageInventory))] async (SupplierService service, CreateSupplierRequest request, CancellationToken ct) => Results.Created("/api/v1/suppliers", await service.CreateAsync(request, ct)));
+protectedApi.MapPut("/suppliers/{id:guid}", [Authorize(Policy = nameof(Permission.ManageInventory))] async (SupplierService service, Guid id, UpdateSupplierRequest request, CancellationToken ct) => Results.Ok(await service.UpdateAsync(id, request, ct)));
+protectedApi.MapPost("/suppliers/{id:guid}/deactivate", [Authorize(Policy = nameof(Permission.ManageInventory))] async (SupplierService service, Guid id, CancellationToken ct) => { await service.DeactivateAsync(id, ct); return Results.Ok(new { deactivated = true }); });
 protectedApi.MapGet("/accounts/customers", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, CancellationToken ct) => Results.Ok(await service.CustomerBalancesAsync(ct)));
 protectedApi.MapGet("/accounts/customers/{id:guid}", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, Guid id, CancellationToken ct) => Results.Ok(await service.CustomerEntriesAsync(id, ct)));
 protectedApi.MapGet("/accounts/customers/{id:guid}/statement", [Authorize(Policy = nameof(Permission.ViewReports))] async (AccountAndTaxService service, Guid id, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.CustomerStatementAsync(id, from, to, ct)));
@@ -333,6 +339,8 @@ protectedApi.MapGet("/sales", async (CompleteSaleService service, SaleStatus? st
     Results.Ok(await service.ListAsync(status, fromUtc, toUtc, cancellationToken)));
 protectedApi.MapGet("/sales/history", async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int? page, int? pageSize, CancellationToken cancellationToken) =>
     Results.Ok(await service.HistoryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, page ?? 1, pageSize ?? 20, cancellationToken)));
+protectedApi.MapGet("/sales/history/summary", [Authorize(Policy = nameof(Permission.ViewReports))] async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken) =>
+    Results.Ok(await service.HistorySummaryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, cancellationToken)));
 
 protectedApi.MapGet("/reports/today", [Authorize(Policy = nameof(Permission.ViewReports))] async (ReportingService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.TodayAsync(cancellationToken)));

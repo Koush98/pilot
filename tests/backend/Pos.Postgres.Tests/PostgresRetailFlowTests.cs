@@ -69,6 +69,20 @@ public sealed class PostgresRetailFlowTests
         Assert.True(replay!.IdempotentReplay);
         Assert.Equal(sale.Id, replay.Id);
         Assert.Equal(sale.InvoiceNumber, replay.InvoiceNumber);
+        var reportSales = new List<SaleResponse> { sale };
+        for (var i = 0; i < 6; i++)
+        {
+            var nextResponse = await client.PostAsJsonAsync("/api/v1/sales/complete", request with { ClientGeneratedId = Guid.NewGuid() }, JsonOptions);
+            Assert.Equal(HttpStatusCode.Created, nextResponse.StatusCode);
+            reportSales.Add((await nextResponse.Content.ReadFromJsonAsync<SaleResponse>(JsonOptions))!);
+        }
+        var summary = await client.GetFromJsonAsync<JsonElement>($"/api/v1/sales/history/summary?customerId={customer.Id}");
+        Assert.Equal(7, summary.GetProperty("count").GetInt32());
+        Assert.Equal(reportSales.Sum(s => s.GrandTotal), summary.GetProperty("salesTotal").GetDecimal());
+        Assert.Equal(reportSales.Sum(s => s.TaxTotal), summary.GetProperty("taxTotal").GetDecimal());
+        var firstPage = await client.GetFromJsonAsync<PagedResponse<SaleResponse>>($"/api/v1/sales/history?customerId={customer.Id}&pageSize=6", JsonOptions);
+        Assert.Equal(6, firstPage!.Items.Count);
+        Assert.Equal(7, firstPage.TotalCount);
         var balancesResponse = await client.GetAsync("/api/v1/inventory/balances");
         Assert.True(balancesResponse.IsSuccessStatusCode, await balancesResponse.Content.ReadAsStringAsync());
         var reportResponse = await client.GetAsync("/api/v1/reports/today");

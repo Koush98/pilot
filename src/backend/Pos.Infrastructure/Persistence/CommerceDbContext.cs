@@ -342,6 +342,7 @@ public sealed class CommerceDbContext : DbContext
             entity.Property(x => x.Gstin).HasMaxLength(15);
             entity.Property(x => x.StateCode).HasMaxLength(8);
             entity.Property(x => x.CreditLimit).HasPrecision(18, 2);
+            entity.Property(x => x.IsActive).HasDefaultValue(true);
             entity.HasIndex(x => new { x.TenantId, x.Phone });
         });
 
@@ -353,6 +354,7 @@ public sealed class CommerceDbContext : DbContext
             entity.Property(x => x.Address).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Phone).HasMaxLength(32);
             entity.Property(x => x.OpeningBalance).HasPrecision(18, 2);
+            entity.Property(x => x.IsActive).HasDefaultValue(true);
             entity.HasIndex(x => new { x.TenantId, x.Name });
         });
 

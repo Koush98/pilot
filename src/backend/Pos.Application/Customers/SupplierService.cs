@@ -5,8 +5,9 @@ using Pos.Infrastructure.Persistence;
 
 namespace Pos.Application.Customers;
 
-public sealed record SupplierResponse(Guid Id, string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance, decimal Outstanding);
+public sealed record SupplierResponse(Guid Id, string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance, decimal Outstanding, bool IsActive = true);
 public sealed record CreateSupplierRequest(string Name, string CompanyName, string? Phone, string Address, decimal OpeningBalance = 0, string OpeningBalanceDirection = "Credit");
+public sealed record UpdateSupplierRequest(string Name, string CompanyName, string? Phone, string Address, decimal OpeningDebit = 0);
 public sealed record SupplierStatementEntry(DateOnly Date, string Type, string Reference, string Description, decimal Increase, decimal Decrease, decimal Balance);
 public sealed record SupplierStatementResponse(Guid? SupplierId, string SupplierName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, SupplierStatementEntry[] Entries);
 public sealed record PurchaseReturnReportLine(Guid ProductId, string ProductName, string Sku, decimal Quantity);
@@ -16,7 +17,7 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
 {
     public async Task<SupplierResponse[]> ListAsync(CancellationToken ct)
     {
-        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.TenantId == tenant.TenantId).OrderBy(s => s.Name).ToArrayAsync(ct);
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.TenantId == tenant.TenantId && s.IsActive).OrderBy(s => s.Name).ToArrayAsync(ct);
         var balances = await db.PurchaseReceipts.AsNoTracking().Where(p => p.TenantId == tenant.TenantId)
             .GroupBy(p => p.SupplierName.ToLower())
             .Select(g => new { Name = g.Key, Balance = g.Sum(p => p.GrandTotal - p.PaidAmount) })
@@ -25,7 +26,7 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             .GroupBy(p => p.SupplierName.ToLower()).Select(g => new { Name = g.Key, Amount = g.Sum(p => p.Amount) })
             .ToDictionaryAsync(x => x.Name, x => x.Amount, ct);
         return suppliers.Select(s => new SupplierResponse(s.Id, s.Name, s.CompanyName, s.Phone, s.Address, s.OpeningBalance,
-            s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()) + credits.GetValueOrDefault(s.Name.ToLower()))).ToArray();
+            s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()) + credits.GetValueOrDefault(s.Name.ToLower()), s.IsActive)).ToArray();
     }
 
     public async Task<SupplierStatementResponse> StatementAsync(string supplierName, DateOnly from, DateOnly to, CancellationToken ct)
@@ -111,6 +112,46 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
         db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId, Action = "SupplierCreated", EntityName = "Supplier", EntityId = supplier.Id, OccurredAtUtc = DateTimeOffset.UtcNow, AfterJson = JsonSerializer.Serialize(supplier) });
         db.OutboxEvents.Add(new OutboxEvent { Id = Guid.NewGuid(), TenantId = tenant.TenantId, EventType = "SupplierCreated", PayloadJson = JsonSerializer.Serialize(supplier), OccurredAtUtc = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync(ct);
-        return new SupplierResponse(supplier.Id, supplier.Name, supplier.CompanyName, supplier.Phone, supplier.Address, supplier.OpeningBalance, supplier.OpeningBalance);
+        return new SupplierResponse(supplier.Id, supplier.Name, supplier.CompanyName, supplier.Phone, supplier.Address, supplier.OpeningBalance, supplier.OpeningBalance, supplier.IsActive);
+    }
+
+    public async Task<SupplierResponse> UpdateAsync(Guid id, UpdateSupplierRequest request, CancellationToken ct)
+    {
+        var name = request.Name?.Trim() ?? "";
+        var supplier = await db.Suppliers.SingleOrDefaultAsync(s => s.TenantId == tenant.TenantId && s.Id == id && s.IsActive, ct)
+            ?? throw new NotFoundException("Supplier was not found.");
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 160 || (request.CompanyName?.Length ?? 0) > 180 || (request.Address?.Length ?? 0) > 500 || (request.Phone?.Length ?? 0) > 32 || request.OpeningDebit < 0 || request.OpeningDebit != decimal.Round(request.OpeningDebit, 2))
+            throw new AppValidationException(new Dictionary<string, string[]> { ["supplier"] = ["Enter a supplier name and valid contact and opening debit details."] });
+        if (await db.Suppliers.AnyAsync(s => s.TenantId == tenant.TenantId && s.Id != id && s.Name.ToLower() == name.ToLower(), ct))
+            throw new ConflictException("A supplier with this name already exists. Use a distinct name.");
+
+        var oldName = supplier.Name;
+        if (!string.Equals(oldName, name, StringComparison.OrdinalIgnoreCase))
+        {
+            var invoices = await db.PurchaseReceipts.Where(p => p.TenantId == tenant.TenantId && p.SupplierName == oldName).ToArrayAsync(ct);
+            foreach (var invoice in invoices) invoice.SupplierName = name;
+            var payments = await db.SupplierPayments.Where(p => p.TenantId == tenant.TenantId && p.SupplierName == oldName).ToArrayAsync(ct);
+            foreach (var payment in payments) payment.SupplierName = name;
+        }
+        supplier.Name = name;
+        supplier.CompanyName = request.CompanyName?.Trim() ?? "";
+        supplier.Address = request.Address?.Trim() ?? "";
+        supplier.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+        // Preserve legacy opening credits unless a debit is explicitly entered.
+        if (supplier.OpeningBalance <= 0 || request.OpeningDebit > 0) supplier.OpeningBalance = -request.OpeningDebit;
+        db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId, Action = "SupplierUpdated", EntityName = "Supplier", EntityId = id, OccurredAtUtc = DateTimeOffset.UtcNow, AfterJson = System.Text.Json.JsonSerializer.Serialize(supplier) });
+        db.OutboxEvents.Add(new OutboxEvent { Id = Guid.NewGuid(), TenantId = tenant.TenantId, EventType = "SupplierUpdated", PayloadJson = System.Text.Json.JsonSerializer.Serialize(supplier), OccurredAtUtc = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync(ct);
+        return (await ListAsync(ct)).Single(x => x.Id == id);
+    }
+
+    public async Task DeactivateAsync(Guid id, CancellationToken ct)
+    {
+        var supplier = await db.Suppliers.SingleOrDefaultAsync(s => s.TenantId == tenant.TenantId && s.Id == id && s.IsActive, ct)
+            ?? throw new NotFoundException("Supplier was not found.");
+        supplier.IsActive = false;
+        db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId, Action = "SupplierDeactivated", EntityName = "Supplier", EntityId = id, OccurredAtUtc = DateTimeOffset.UtcNow, AfterJson = System.Text.Json.JsonSerializer.Serialize(supplier) });
+        db.OutboxEvents.Add(new OutboxEvent { Id = Guid.NewGuid(), TenantId = tenant.TenantId, EventType = "SupplierDeactivated", PayloadJson = System.Text.Json.JsonSerializer.Serialize(supplier), OccurredAtUtc = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync(ct);
     }
 }

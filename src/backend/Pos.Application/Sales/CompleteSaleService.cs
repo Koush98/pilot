@@ -500,6 +500,24 @@ public sealed class CompleteSaleService
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc);
+        var count = await query.CountAsync(cancellationToken);
+        var ids = await query.OrderByDescending(s => s.CompletedAtUtc).ThenBy(s => s.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).Select(s => s.Id).ToArrayAsync(cancellationToken);
+        var items = new List<SaleResponse>();
+        foreach (var id in ids) items.Add(await LoadSaleAsync(id, false, cancellationToken));
+        return new PagedResponse<SaleResponse>(items, page, pageSize, count);
+    }
+
+    public async Task<object> HistorySummaryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken)
+    {
+        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc);
+        var summary = await query.GroupBy(_ => 1).Select(g => new { Count = g.Count(), SalesTotal = g.Sum(s => s.GrandTotal), TaxTotal = g.Sum(s => s.TaxTotal) }).SingleOrDefaultAsync(cancellationToken);
+        return summary is null ? new { Count = 0, SalesTotal = 0m, TaxTotal = 0m } : summary;
+    }
+
+    private IQueryable<Pos.Infrastructure.Persistence.Sale> HistoryQuery(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc)
+    {
         var query = _db.Sales.AsNoTracking().Where(s => s.TenantId == _tenant.TenantId && s.Status == SaleStatus.Completed);
         if (!string.IsNullOrWhiteSpace(invoice)) query = query.Where(s => s.InvoiceNumber.Contains(invoice));
         if (customerId is { } customer) query = query.Where(s => s.CustomerId == customer);
@@ -508,12 +526,7 @@ public sealed class CompleteSaleService
         if (toUtc is { } to) query = query.Where(s => s.CompletedAtUtc <= to);
         if (method is { } paymentMethod)
             query = query.Where(s => _db.Payments.Any(p => p.TenantId == _tenant.TenantId && p.SaleId == s.Id && p.Method == paymentMethod));
-        var count = await query.CountAsync(cancellationToken);
-        var ids = await query.OrderByDescending(s => s.CompletedAtUtc).ThenBy(s => s.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize).Select(s => s.Id).ToArrayAsync(cancellationToken);
-        var items = new List<SaleResponse>();
-        foreach (var id in ids) items.Add(await LoadSaleAsync(id, false, cancellationToken));
-        return new PagedResponse<SaleResponse>(items, page, pageSize, count);
+        return query;
     }
 
     private async Task<SaleResponse?> FindExistingAsync(Guid terminalId, Guid clientGeneratedId, CancellationToken cancellationToken)

@@ -59,8 +59,8 @@ export type DrawerSession = { id: string; terminalId: string; openedAtUtc: strin
 export type TerminalContextResponse = { tenantId: string; organizationId: string; businessId: string; locationId: string; locationName: string; terminalId: string; terminalName: string; warehouseId: string };
 export type CategoryResponse = { id: string; name: string; parentCategoryId: string | null };
 export type TaxCategoryResponse = { id: string; name: string; countryCode: string; rate: number; taxBehavior: "Inclusive" | "Exclusive" };
-export type CustomerResponse = { id: string; displayName: string; businessName: string; address: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean };
-export type SupplierResponse = { id: string; name: string; companyName: string; phone: string | null; address: string; openingBalance: number; outstanding: number };
+export type CustomerResponse = { id: string; displayName: string; businessName: string; address: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean; openingDebit: number; isActive: boolean };
+export type SupplierResponse = { id: string; name: string; companyName: string; phone: string | null; address: string; openingBalance: number; outstanding: number; isActive: boolean };
 export type StockBalanceResponse = { warehouseId: string; productId: string; productName: string; sku: string; quantityOnHand: number };
 export type InventoryMovementReportEntry = { id: string; occurredAtUtc: string; productId: string; productName: string; sku: string; warehouseId: string; warehouseName: string; type: string; quantityDelta: number; unitCost: number | null; sourceDocumentType: string | null; sourceDocumentId: string | null };
 export type InventoryWarehouseResponse = { id: string; locationId: string; locationName: string; name: string; code: string };
@@ -235,6 +235,14 @@ export function createClient(token: string) {
     bootstrap: () => request<BootstrapResponse>("/api/v1/tenancy/bootstrap", {}, token),
     terminals: () => request<TerminalContextResponse[]>("/api/v1/tenancy/terminals", {}, token),
     productPage: (q = "", page = 1, pageSize = 50, includeInactive = false) => request<PagedResponse<ProductResponse>>(`/api/v1/products?page=${page}&pageSize=${pageSize}&includeInactive=${includeInactive}${q ? `&q=${encodeURIComponent(q)}` : ""}`, {}, token),
+    productSearch: (q = "", filters?: { categoryId?: string; brand?: string; unit?: string }) => {
+      const params = new URLSearchParams({ page: "1", pageSize: "100" });
+      if (q) params.set("q", q);
+      if (filters?.categoryId) params.set("categoryId", filters.categoryId);
+      if (filters?.brand) params.set("brand", filters.brand);
+      if (filters?.unit) params.set("unit", filters.unit);
+      return request<PagedResponse<ProductResponse>>(`/api/v1/products/search?${params}`, {}, token);
+    },
     products: async (q = "", filters?: { categoryId?: string; brand?: string; unit?: string }) => {
       const params = new URLSearchParams({ page: "1", pageSize: "100" });
       if (q) params.set("q", q);
@@ -254,6 +262,8 @@ export function createClient(token: string) {
     supplierStatement: (supplierName: string, from: string, to: string) => request<SupplierStatement>(`/api/v1/supplier-statement?${new URLSearchParams({ supplierName, from, to })}`, {}, token),
     purchaseReturns: (from: string, to: string) => request<PurchaseReturnReportEntry[]>(`/api/v1/reports/purchase-returns?${new URLSearchParams({ from, to })}`, {}, token),
     createSupplier: (body: unknown) => request<SupplierResponse>("/api/v1/suppliers", { method: "POST", body: JSON.stringify(body) }, token),
+    updateSupplier: (id: string, body: unknown) => request<SupplierResponse>(`/api/v1/suppliers/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
+    deactivateSupplier: (id: string) => request<{ deactivated: boolean }>(`/api/v1/suppliers/${id}/deactivate`, { method: "POST" }, token),
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
     purchase: (id: string) => request<PurchaseDetail>(`/api/v1/purchases/${id}`, {}, token),
     returnPurchase: (body: PurchaseReturnCommand) => request<PurchaseReturnResponse>("/api/v1/purchases/returns", { method: "POST", body: JSON.stringify(body) }, token),
@@ -274,6 +284,8 @@ export function createClient(token: string) {
     activateProduct: (id: string) => request<ProductResponse>(`/api/v1/products/${id}/activate`, { method: "POST" }, token),
     deactivateProduct: (id: string) => request<ProductResponse>(`/api/v1/products/${id}/deactivate`, { method: "POST" }, token),
     createCustomer: (body: unknown) => request<CustomerResponse>("/api/v1/customers", { method: "POST", body: JSON.stringify(body) }, token),
+    updateCustomer: (id: string, body: unknown) => request<CustomerResponse>(`/api/v1/customers/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
+    deactivateCustomer: (id: string) => request<{ deactivated: boolean }>(`/api/v1/customers/${id}/deactivate`, { method: "POST" }, token),
     openingStock: (body: unknown) => request<unknown>("/api/v1/inventory/opening-stock", { method: "POST", body: JSON.stringify(body) }, token),
     inventoryBalances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
     inventoryMovements: (from: string, to: string, warehouseId?: string, productId?: string) => { const params = new URLSearchParams({ from, to }); if (warehouseId) params.set("warehouseId", warehouseId); if (productId) params.set("productId", productId); return request<InventoryMovementReportEntry[]>(`/api/v1/inventory/movements?${params}`, {}, token); },
@@ -287,6 +299,7 @@ export function createClient(token: string) {
     completeHeldSale: (id: string, body: unknown) => request<SaleResponse>(`/api/v1/sales/${id}/complete-held`, { method: "POST", body: JSON.stringify(body) }, token),
     sales: (status = "") => request<SaleResponse[]>(`/api/v1/sales${status ? `?status=${encodeURIComponent(status)}` : ""}`, {}, token),
     saleHistory: (query: string) => request<PagedResponse<SaleResponse>>(`/api/v1/sales/history?${query}`, {}, token),
+    saleHistorySummary: (query: string) => request<{ count: number; salesTotal: number; taxTotal: number }>(`/api/v1/sales/history/summary?${query}`, {}, token),
     salesCorrections: (from: string, to: string) => request<SaleCorrectionReportEntry[]>(`/api/v1/reports/sales-corrections?${new URLSearchParams({ from, to })}`, {}, token)
   };
 }

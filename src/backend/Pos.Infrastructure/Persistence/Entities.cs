@@ -137,6 +137,7 @@ public sealed class Customer : TenantEntity
     public string? StateCode { get; set; }
     public decimal CreditLimit { get; set; }
     public bool IsWalkIn { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class Supplier : TenantEntity
@@ -147,6 +148,7 @@ public sealed class Supplier : TenantEntity
     public string? Phone { get; set; }
     // Positive means payable to the supplier; negative means supplier owes the shop.
     public decimal OpeningBalance { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class Sale : TenantEntity

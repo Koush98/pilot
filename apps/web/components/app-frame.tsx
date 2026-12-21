@@ -52,7 +52,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   return <div className="app-frame">
     <aside className="pilot-sidebar">
       <Link href="/" className="pilot-brand" aria-label="Pilot Dashboard home">
-        <span className="pilot-mark">P</span><span><strong>PILOT</strong><small>SHOP DESK</small></span>
+        <span className="pilot-mark">P</span><span><strong>Pilot</strong><small>Shop desk</small></span>
       </Link>
       <nav aria-label="Pilot sections">
         {sections.map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname, hash) ? "active" : ""} aria-current={active(pathname, hash) ? "page" : undefined}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Printer, Share2, Trash2 } from "lucide-react";
+import { Minus, Plus, Printer, Share2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ProductResponse, SaleResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
@@ -11,6 +11,7 @@ type Tender = { method: string; amount: string; tendered: string };
 
 export function Cart({ lines, disabled, onChange, focusProductId, focusRequest, onNext }: { lines: CartLine[]; disabled: boolean; onChange: (lines: CartLine[]) => void; focusProductId?: string; focusRequest?: number; onNext?: () => void }) {
   const quantityInputs = useRef(new Map<string, HTMLInputElement>());
+  const [discountOpen, setDiscountOpen] = useState<Record<string, boolean>>({});
   useEffect(() => {
     if (!focusProductId) return;
     const input = quantityInputs.current.get(focusProductId);
@@ -24,8 +25,8 @@ export function Cart({ lines, disabled, onChange, focusProductId, focusRequest, 
     }));
   }
   return <div className="cart-lines">{lines.length === 0 ? <div className="empty-state"><strong>Bill is empty</strong><span>Search or scan an item above to add it.</span></div> : lines.map(l => <div className="cart-line" key={l.id}>
-    <div><strong>{l.name}</strong><span>{l.sku}</span><label>Discount<input aria-label={`Discount ${l.name}`} type="number" min="0" max={l.price * l.quantity} step="0.01" value={l.discount} disabled={disabled} onChange={e => update(l.id, { discount: Number(e.target.value) })}/></label></div>
-    <label className="cart-quantity"><span>Qty</span><input ref={element => { if (element) quantityInputs.current.set(l.id, element); else quantityInputs.current.delete(l.id); }} aria-label={`Quantity ${l.name}`} type="number" min="0.001" step="any" value={l.quantity || ""} disabled={disabled} onChange={e => { if (e.target.value === "") update(l.id, { quantity: 0 }); else { const quantity = Number(e.target.value); if (Number.isFinite(quantity) && quantity > 0) update(l.id, { quantity }); } }} onBlur={() => { if (l.quantity <= 0) update(l.id, { quantity: 1 }); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); onNext?.(); } }}/></label>
+    <div className="cart-item-info"><strong>{l.name}</strong><span>{[l.brand, l.size || l.type].filter(Boolean).join(" · ") || l.sku}</span><button type="button" className="discount-toggle" aria-expanded={Boolean(discountOpen[l.id] || l.discount > 0)} onClick={() => setDiscountOpen(current => ({ ...current, [l.id]: !current[l.id] }))}>{l.discount > 0 ? "Edit discount" : "Add discount"}</button>{(discountOpen[l.id] || l.discount > 0) && <label className="cart-discount">Discount<input aria-label={`Discount ${l.name}`} type="number" min="0" max={l.price * l.quantity} step="0.01" value={l.discount} disabled={disabled} onChange={e => update(l.id, { discount: Number(e.target.value) })}/></label>}</div>
+    <label className="cart-quantity"><span>Qty</span><div className="quantity-control"><button type="button" aria-label={`Decrease quantity ${l.name}`} disabled={disabled || l.quantity <= 1} onClick={() => update(l.id, { quantity: Math.max(1, l.quantity - 1) })}><Minus size={15}/></button><input ref={element => { if (element) quantityInputs.current.set(l.id, element); else quantityInputs.current.delete(l.id); }} aria-label={`Quantity ${l.name}`} type="number" min="0.001" step="any" value={l.quantity || ""} disabled={disabled} onChange={e => { if (e.target.value === "") update(l.id, { quantity: 0 }); else { const quantity = Number(e.target.value); if (Number.isFinite(quantity) && quantity > 0) update(l.id, { quantity }); } }} onBlur={() => { if (l.quantity <= 0) update(l.id, { quantity: 1 }); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); onNext?.(); } }}/><button type="button" aria-label={`Increase quantity ${l.name}`} disabled={disabled} onClick={() => update(l.id, { quantity: l.quantity + 1 })}><Plus size={15}/></button></div></label>
     <span>{formatMoney(l.price * l.quantity - l.discount)}</span><button disabled={disabled} className="ghost-danger" title="Remove item" aria-label={`Remove ${l.name}`} onClick={() => onChange(lines.filter(x => x.id !== l.id))}><Trash2 size={16}/></button>
   </div>)}</div>;
 }
@@ -33,12 +34,13 @@ export function Cart({ lines, disabled, onChange, focusProductId, focusRequest, 
 export function PaymentPanel({ payments, total, disabled, onChange }: { payments: Tender[]; total: number; disabled: boolean; onChange: (payments: Tender[]) => void }) {
   function update(index: number, patch: Partial<Tender>) { onChange(payments.map((p, i) => i === index ? { ...p, ...patch } : p)); }
   const change = payments.reduce((sum, p) => sum + (p.method === "Cash" ? Math.max(0, Number(p.tendered || p.amount || total) - Number(p.amount || total)) : 0), 0);
+  const methods = [["Cash", "Cash"], ["Upi", "UPI"], ["Card", "Card"], ["Credit", "Credit"]];
   return <fieldset disabled={disabled} className="payment-panel"><legend>Payment</legend>{payments.map((p, i) => <div className="payment-row" key={i}>
-    <select aria-label={`Payment method ${i + 1}`} value={p.method} onChange={e => update(i, { method: e.target.value, tendered: "" })}>{["Cash", "Upi", "Card", "Wallet", "Credit"].map(m => <option key={m}>{m}</option>)}</select>
+    <div className="payment-methods" role="group" aria-label={`Payment method ${i + 1}`}>{methods.map(([value, label]) => <button type="button" key={value} className={p.method === value ? "selected" : ""} aria-pressed={p.method === value} onClick={() => update(i, { method: value, tendered: "" })}>{label}</button>)}</div>
     <label>Amount<input aria-label={`Payment amount ${i + 1}`} type="number" min="0.01" step="0.01" placeholder={String(total)} value={p.amount} onChange={e => update(i, { amount: e.target.value })}/></label>
-    {p.method === "Cash" && <label>Tendered<input aria-label={`Tendered ${i + 1}`} type="number" min="0" step="0.01" value={p.tendered} placeholder={p.amount || String(total)} onChange={e => update(i, { tendered: e.target.value })}/></label>}
-    {payments.length > 1 && <button className="icon-button" title="Remove payment" aria-label="Remove payment" onClick={() => onChange(payments.filter((_, n) => n !== i))}><Trash2 size={16}/></button>}
-  </div>)}<button className="secondary-link" onClick={() => {
+    {p.method === "Cash" && <label>Cash received<input aria-label={`Tendered ${i + 1}`} type="number" min="0" step="0.01" value={p.tendered} placeholder={p.amount || String(total)} onChange={e => update(i, { tendered: e.target.value })}/></label>}
+    {payments.length > 1 && <button type="button" className="icon-button" title="Remove payment" aria-label="Remove payment" onClick={() => onChange(payments.filter((_, n) => n !== i))}><Trash2 size={16}/></button>}
+  </div>)}<button type="button" className="secondary-link split-payment" onClick={() => {
     const allocated = payments.map(p => ({ ...p, amount: p.amount || String(total) }));
     const remaining = Math.max(0, Math.round((total - allocated.reduce((sum, p) => sum + Number(p.amount), 0)) * 100) / 100);
     onChange([...allocated, { method: "Upi", amount: String(remaining), tendered: "" }]);
