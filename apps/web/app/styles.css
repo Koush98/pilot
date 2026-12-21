@@ -2476,7 +2476,21 @@ h2 { color: #171c29; letter-spacing: -.025em; }
 .secondary-link { border-color: #dbe4f0; background: #f8faff; color: #1e3a8a; }
 .history-section, .item-catalog, .dashboard-card, .dashboard-actions, .supplier-balance-panel, .metric, .content-grid > section, .history-card { border: 1px solid #dbe4f0; border-radius: 22px; background: #fff; box-shadow: 0 8px 24px rgba(23,37,84,.07); }
 .history-section, .item-catalog { padding: 20px; }
-.dashboard-card { min-height: 126px; padding: 20px; }
+.dashboard-card { position: relative; isolation: isolate; min-height: 126px; padding: 20px; overflow: hidden; border: 1px solid #dbe4f0; transition: transform .22s ease, box-shadow .22s ease; }
+.dashboard-card::before { position: absolute; z-index: 0; inset: 0; padding: 1.5px; border-radius: inherit; background: conic-gradient(from var(--pilot-border-angle), #dbe4f0 0deg 245deg, #60a5fa 275deg, #2fd0a8 310deg, #e6c27a 335deg, #dbe4f0 360deg); content: ""; opacity: 0; pointer-events: none; -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; transition: opacity .2s ease; }
+.dashboard-card > * { position: relative; z-index: 1; }
+.dashboard-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(23,37,84,.13); }
+.dashboard-card:hover::before { opacity: 1; animation: pilot-card-border-orbit 3.2s linear infinite; }
+.reports-workspace .metric, .reports-workspace .report-filter-panel, .reports-workspace .history-section,
+.stock-page-workspace .stock-action-card, .stock-page-workspace .supplier-balance-panel { position: relative; isolation: isolate; overflow: hidden; transition: transform .22s ease, box-shadow .22s ease; }
+.reports-workspace .metric::before, .reports-workspace .report-filter-panel::before, .reports-workspace .history-section::before,
+.stock-page-workspace .stock-action-card::before, .stock-page-workspace .supplier-balance-panel::before { position: absolute; z-index: 0; inset: 0; padding: 1.5px; border-radius: inherit; background: conic-gradient(from var(--pilot-border-angle), #dbe4f0 0deg 245deg, #60a5fa 275deg, #2fd0a8 310deg, #e6c27a 335deg, #dbe4f0 360deg); content: ""; opacity: 0; pointer-events: none; -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; transition: opacity .2s ease; }
+.reports-workspace .metric > *, .reports-workspace .report-filter-panel > *, .reports-workspace .history-section > *,
+.stock-page-workspace .stock-action-card > *, .stock-page-workspace .supplier-balance-panel > * { position: relative; z-index: 1; }
+.reports-workspace .metric:hover, .reports-workspace .report-filter-panel:hover, .reports-workspace .history-section:hover,
+.stock-page-workspace .stock-action-card:hover, .stock-page-workspace .supplier-balance-panel:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(23,37,84,.13); }
+.reports-workspace .metric:hover::before, .reports-workspace .report-filter-panel:hover::before, .reports-workspace .history-section:hover::before,
+.stock-page-workspace .stock-action-card:hover::before, .stock-page-workspace .supplier-balance-panel:hover::before { opacity: 1; animation: pilot-card-border-orbit 3.2s linear infinite; }
 .dashboard-card { border-top: 3px solid #c9d8fb; background: linear-gradient(145deg, #fff, #fbfcff); }
 .dashboard-card.positive { border-top-color: #86c9a0; }
 .dashboard-card.warning { border-top-color: #f2c36e; }
@@ -2485,6 +2499,15 @@ h2 { color: #171c29; letter-spacing: -.025em; }
 .dashboard-card.positive .dashboard-card-icon { background: #e8f6ed; color: #15803d; }
 .dashboard-card.warning .dashboard-card-icon { background: #fff5df; color: #a16207; }
 .dashboard-card > strong { color: #172554; }
+@property --pilot-border-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes pilot-card-border-orbit { to { --pilot-border-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-card, .dashboard-card::before, .reports-workspace .metric, .reports-workspace .metric::before,
+  .reports-workspace .report-filter-panel, .reports-workspace .report-filter-panel::before,
+  .reports-workspace .history-section, .reports-workspace .history-section::before,
+  .stock-page-workspace .stock-action-card, .stock-page-workspace .stock-action-card::before,
+  .stock-page-workspace .supplier-balance-panel, .stock-page-workspace .supplier-balance-panel::before { transition: none; animation: none !important; }
+}
 .dashboard-period { border: 1px solid #dbe4f0; border-radius: 999px; background: #f3f6fd; color: #38568f; }
 .dashboard-chart-empty { border: 1px solid #d9e2f1; border-radius: 18px; background: #f8faff; }
 .metrics { gap: 14px; }
