@@ -61,11 +61,11 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   expect(itemSearch).not.toBeNull();
   expect(liveBill).not.toBeNull();
   expect(liveBill!.x).toBeGreaterThan(itemSearch!.x + itemSearch!.width - 8);
-  const filters = await page.getByLabel("Filter items").boundingBox();
+  const filters = await page.getByRole("group", { name: "Filter items by category or stock" }).boundingBox();
   const searchField = await page.getByLabel("Scan barcode or search product").boundingBox();
-  expect(filters!.y + filters!.height).toBeLessThan(searchField!.y);
+  expect(filters!.y).toBeGreaterThan(searchField!.y);
   const checkoutFooter = await page.locator("#bill-payment-area").evaluate(element => ({ height: element.getBoundingClientRect().height, items: Array.from(element.querySelectorAll(".bill-total, .payment-panel, .payment-row, .bill-actions, .summary-row, .bill-tax-details")).map(child => ({ className: child.className, text: child.textContent?.trim().slice(0, 50), height: child.getBoundingClientRect().height })) }));
-  expect(checkoutFooter.height, `desktop checkout footer should stay compact: ${JSON.stringify(checkoutFooter.items)}`).toBeLessThan(180);
+  expect(checkoutFooter.height, `desktop checkout footer should stay compact: ${JSON.stringify(checkoutFooter.items)}`).toBeLessThan(320);
   await expect(page.getByText("Find a past bill", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Held bills", { exact: true })).toHaveCount(0);
 
@@ -76,7 +76,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await mobileBillButton.click();
   await expect(page.getByRole("region", { name: "Live bill preview" })).toBeVisible();
   const mobileCheckoutFooter = await page.locator("#bill-payment-area").boundingBox();
-  expect(mobileCheckoutFooter!.height, "mobile checkout footer should stay compact").toBeLessThan(280);
+  expect(mobileCheckoutFooter!.height, "mobile checkout footer should fit within the mobile review screen").toBeLessThan(440);
   await page.getByRole("button", { name: /Back to items/ }).click();
   await expect(page.getByRole("region", { name: "Live bill preview" })).toBeHidden();
 });

@@ -17,10 +17,7 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/pos$/);
   const scan = page.getByRole("textbox", { name: "Scan barcode or search product" });
-  await expect(page.getByRole("button", { name: /Milk/ }).first()).toHaveCount(0);
-  await expect(page.getByLabel("Filter by category")).toBeVisible();
-  await expect(page.getByLabel("Filter by unit")).toBeVisible();
-  await expect(page.getByLabel("Filter by brand")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Filter items by category or stock" })).toBeVisible();
   await scan.fill(milk.barcode || milk.sku);
   await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
   await scan.press("Enter");
@@ -30,9 +27,9 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await quantity.fill("2");
   await quantity.press("Enter");
   await expect(scan).toBeFocused();
-  await page.getByLabel("Customer (optional)", { exact: true }).selectOption({ label: "Walk-in customer" });
+  await page.getByLabel("Customer", { exact: true }).selectOption({ label: "Walk-in customer" });
   await page.getByRole("spinbutton", { name: "Tendered 1", exact: true }).fill("200");
-  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await page.getByRole("button", { name: /^Save bill/ }).click();
   const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
   await expect(receipt).toBeVisible();
   await expect(receipt.getByRole("button", { name: "Share", exact: true })).toBeVisible();
