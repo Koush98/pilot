@@ -118,9 +118,12 @@ public sealed class PostgresRetailFlowTests
         var sale = await response.Content.ReadFromJsonAsync<SaleResponse>(JsonOptions);
         Assert.Equal(price, Assert.Single(sale!.Lines).UnitPrice);
         Assert.Equal(price, sale.GrandTotal);
-        var invalid = request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new CompleteSaleLineRequest(milk.Id, 1, 0, -1)] };
-        var invalidResponse = await client.PostAsJsonAsync("/api/v1/sales/complete", invalid, JsonOptions);
-        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+        foreach (var invalidPrice in new[] { 0m, -1m })
+        {
+            var invalid = request with { ClientGeneratedId = Guid.NewGuid(), Lines = [new CompleteSaleLineRequest(milk.Id, 1, 0, invalidPrice)] };
+            var invalidResponse = await client.PostAsJsonAsync("/api/v1/sales/complete", invalid, JsonOptions);
+            Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+        }
     }
 
     [Fact]

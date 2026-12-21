@@ -686,7 +686,7 @@ public sealed class CompleteSaleService
         if (request.Payments.Count == 0) errors["payments"] = ["At least one payment is required."];
         if (request.Lines.Any(l => l.Quantity <= 0)) errors["quantity"] = ["Line quantities must be greater than zero."];
         if (request.Lines.Any(l => l.Quantity != decimal.Round(l.Quantity, 3))) errors["quantity"] = ["Quantities support at most three decimal places."];
-        if (request.Lines.Any(l => l.UnitPrice is < 0 || (l.UnitPrice.HasValue && l.UnitPrice.Value != Money.Round(l.UnitPrice.Value)))) errors["unitPrice"] = ["Prices must be non-negative and have at most two decimal places."];
+        if (request.Lines.Any(l => l.UnitPrice is { } price && (price <= 0 || price != Money.Round(price)))) errors["unitPrice"] = ["Prices must be greater than zero and have at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount != Money.Round(l.DiscountAmount))) errors["discount"] = ["Discounts support at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount < 0)) errors["discount"] = ["Discounts cannot be negative."];
         AddPaymentValidationErrors(request.Payments, errors);
@@ -703,7 +703,7 @@ public sealed class CompleteSaleService
         if (request.Lines.Count == 0) errors["lines"] = ["At least one sale line is required."];
         if (request.Lines.Any(l => l.Quantity <= 0)) errors["quantity"] = ["Line quantities must be greater than zero."];
         if (request.Lines.Any(l => l.Quantity != decimal.Round(l.Quantity, 3))) errors["quantity"] = ["Quantities support at most three decimal places."];
-        if (request.Lines.Any(l => l.UnitPrice is < 0 || (l.UnitPrice.HasValue && l.UnitPrice.Value != Money.Round(l.UnitPrice.Value)))) errors["unitPrice"] = ["Prices must be non-negative and have at most two decimal places."];
+        if (request.Lines.Any(l => l.UnitPrice is { } price && (price <= 0 || price != Money.Round(price)))) errors["unitPrice"] = ["Prices must be greater than zero and have at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount != Money.Round(l.DiscountAmount))) errors["discount"] = ["Discounts support at most two decimal places."];
         if (request.Lines.Any(l => l.DiscountAmount < 0)) errors["discount"] = ["Discounts cannot be negative."];
         if (errors.Count > 0) throw new AppValidationException(errors);

@@ -38,7 +38,7 @@ export default function PosPage() {
   const savedHeld = useRef(false);
   const [recovering, setRecovering] = useState(false);
   const [mobileBillOpen, setMobileBillOpen] = useState(false);
-  const pending = useRef<{ hold: boolean; body: Record<string, unknown>; tender: { method: string; amount: number; amountTendered: number; reference: null }[] } | null>(null);
+  const pending = useRef<{ body: Record<string, unknown>; tender: { method: string; amount: number; amountTendered: number; reference: null }[] } | null>(null);
   const [payments, setPayments] = useState([{ method: "Cash", amount: "", tendered: "" }]);
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
   const total = totals.grandTotal;
@@ -81,7 +81,7 @@ export default function PosPage() {
     setCart(lines => {
       const found = lines.find(l => l.id === product.id);
       return found ? lines.map(l => l.id === product.id ? { ...l, quantity: l.quantity + 1 } : l)
-        : [...lines, { ...product, quantity: 1, discount: 0, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
+        : [...lines, { ...product, quantity: 1, discount: 0, listPrice: product.price, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
     setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
     setReceipt(null); setError(""); setMobileBillOpen(true); scanner.current?.focus();
@@ -106,24 +106,21 @@ export default function PosPage() {
 
   function clear() { setCart([]); setActiveHeld(null); commandId.current = ""; savedHeld.current = false; pending.current = null; setRecovering(false); setPayments([{ method: "Cash", amount: "", tendered: "" }]); }
 
-  async function submit(hold: boolean) {
+  async function submit() {
     if (!client || !context || submitting.current || cart.length === 0) return;
     submitting.current = true; setBusy(true); setError("");
     commandId.current ||= crypto.randomUUID();
-    hold = pending.current?.hold ?? hold;
     try {
       const body = pending.current?.body ?? { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
-        lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, unitPrice: l.price })) };
+        lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
       const tender = pending.current?.tender ?? payments.map(p => ({ method: p.method, amount: Number(p.amount || total), amountTendered: Number(p.tendered || p.amount || total), reference: null }));
-      pending.current = { hold, body, tender };
-      if (!hold && activeHeld && !savedHeld.current) { await client.updateHeldSale(activeHeld.id, body); savedHeld.current = true; }
-      const result = hold ? activeHeld ? await client.updateHeldSale(activeHeld.id, body) : await client.holdSale(body) : activeHeld
+      pending.current = { body, tender };
+      if (activeHeld && !savedHeld.current) { await client.updateHeldSale(activeHeld.id, body); savedHeld.current = true; }
+      const result = activeHeld
         ? await client.completeHeldSale(activeHeld.id, { payments: tender })
         : await client.completeSale({ ...body, payments: tender });
       clear();
-      if (!hold) {
-        setReceipt(result);
-      }
+      setReceipt(result);
       try { setHeld(await client.sales("Held")); } catch { setError("Sale saved. Refresh to update held carts."); }
     } catch (e) {
       if (e instanceof Error && "status" in e && Number(e.status) < 500) { pending.current = null; setRecovering(false); savedHeld.current = false; }
@@ -134,7 +131,7 @@ export default function PosPage() {
   }
 
   function resume(sale: SaleResponse) {
-    if (cart.length) { setError("Hold or clear the current cart first."); return; }
+    if (cart.length) { setError("Save or remove the items in the current bill first."); return; }
     setActiveHeld(sale); setCustomerId(sale.customerId ?? ""); setReceipt(null);
     const terminal = terminals.find(t => t.terminalId === sale.terminalId);
     if (context && terminal) setContext({ ...context, ...terminal });
@@ -142,7 +139,7 @@ export default function PosPage() {
       id: l.productId, name: l.productName, sku: l.sku, barcode: l.barcode, price: l.unitPrice,
       brand: "", size: "", type: "", description: "", buyingPrice: 0, unitMultiple: 1,
       categoryId: "", taxCategoryId: "", hsnSac: null, unitOfMeasure: "", currency: sale.currency, isStockTracked: true, isActive: true,
-      quantity: l.quantity, discount: l.discountAmount, taxRate: l.taxRate, taxBehavior: l.lineTotal > l.unitPrice * l.quantity - l.discountAmount ? "Exclusive" : "Inclusive"
+      quantity: l.quantity, discount: l.discountAmount, listPrice: l.unitPrice, taxRate: l.taxRate, taxBehavior: l.lineTotal > l.unitPrice * l.quantity - l.discountAmount ? "Exclusive" : "Inclusive"
     })));
   }
 
@@ -187,13 +184,13 @@ export default function PosPage() {
       <section className="current-bill-panel" aria-label="Live bill preview">
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Bill"}</h2><span>{context?.locationName || "Main shop"} · {context?.terminalName || "Terminal 1"}</span></div>
         <div className="bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId} label="Customer"/></div>
-        <div className="bill-cart-wrap"><Cart lines={cart} disabled={busy || recovering} onChange={setCart} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/></div>
+        <div className="bill-cart-wrap">{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
-        <div className="bill-summary-footer" id="bill-payment-area">
-          <div className="bill-total"><small>Bill total</small><strong>{formatMoney(total)}</strong><span>GST included {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span>{!activeHeld && <details className="bill-tax-details"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)}</span><span>Discount {formatMoney(totals.discountTotal)}</span><span>Taxable value {formatMoney(totals.taxableAmount)}</span><span>GST included/added {formatMoney(totals.taxTotal)}</span></details>}</div>
-          <div className="bill-payment"><PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering} onSave={() => submit(false)} saveDisabled={busy || !client || cart.length === 0} saving={busy}/></div>
+        <div className="bill-foot" id="bill-payment-area">
+          <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div><strong>{formatMoney(total)}</strong></div>
+          {!activeHeld && cart.length > 0 && <details className="bill-tax"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)} · Discount {formatMoney(totals.discountTotal)} · Taxable {formatMoney(totals.taxableAmount)}</span></details>}
+          <PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering} onSave={() => submit()} saveDisabled={busy || recovering || !client || cart.length === 0} saving={busy}/>
         </div>
-        {receipt && <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div>}
       </section>
     </section>
     <button className="mobile-bill-toggle" type="button" aria-label={mobileBillOpen ? "Back to items" : "View bill"} onClick={() => setMobileBillOpen(open => !open)}><span>{mobileBillOpen ? "Back to items" : "Review and pay"}</span><strong>{formatMoney(total)}</strong><ChevronDown size={18}/></button>
