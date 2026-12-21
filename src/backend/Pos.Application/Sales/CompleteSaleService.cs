@@ -117,10 +117,13 @@ public sealed class CompleteSaleService
         AuthorizePriceChanges(location, request.Lines, products);
         AuthorizeDiscounts(location, lineInputs);
         EnsurePayments(totals.GrandTotal, request.Payments);
-        var creditAmount = Money.Round(request.Payments.Where(p => p.Method == PaymentMethod.Credit).Sum(p => p.Amount));
+        var paidAmount = Money.Round(request.Payments.Where(p => p.Method != PaymentMethod.Credit).Sum(p => p.Amount));
+        var creditAmount = Money.Round(totals.GrandTotal - paidAmount);
         if (creditAmount > 0)
         {
-            if (customer is null) throw new AppValidationException(new Dictionary<string, string[]> { ["customerId"] = ["Select a customer for a credit sale."] });
+            if (customer is null || customer.IsWalkIn) throw new AppValidationException(new Dictionary<string, string[]> { ["customerId"] = ["Add or select a customer with a name and phone number to leave an amount due."] });
+            if (string.IsNullOrWhiteSpace(customer.DisplayName) || string.IsNullOrWhiteSpace(customer.Phone))
+                throw new AppValidationException(new Dictionary<string, string[]> { ["customerId"] = ["A customer name and phone number are required when an amount is due."] });
             var currentBalance = await _db.CustomerAccountEntries.Where(x => x.TenantId == _tenant.TenantId && x.CustomerId == customer.Id).SumAsync(x => x.Amount, cancellationToken);
             if (customer.CreditLimit > 0 && currentBalance + creditAmount > customer.CreditLimit)
                 throw new AppValidationException(new Dictionary<string, string[]> { ["payments"] = [$"Credit limit exceeded. Available credit is {Money.Round(customer.CreditLimit - currentBalance):0.00}."] });
@@ -175,7 +178,7 @@ public sealed class CompleteSaleService
         sale.ReceiptJson = await ReceiptSnapshotAsync(location, terminal, customer?.DisplayName, cancellationToken);
         _db.SaleLines.AddRange(saleLines);
 
-        var payments = request.Payments.Select(p =>
+        var payments = request.Payments.Where(p => p.Method != PaymentMethod.Credit && p.Amount > 0).Select(p =>
         {
             var amount = Money.Round(p.Amount);
             var tendered = Money.Round(p.AmountTendered ?? p.Amount);
@@ -401,11 +404,14 @@ public sealed class CompleteSaleService
         var lineRequests = lines.Select(l => new CompleteSaleLineRequest(l.ProductId, l.Quantity, l.DiscountAmount)).ToArray();
         AuthorizeDiscounts(location, lines.Select(l => new SaleLineInput(l.ProductId, l.ProductNameSnapshot, l.SkuSnapshot, l.BarcodeSnapshot, l.Quantity, l.UnitPrice, l.DiscountAmount, l.TaxRate, Pos.Domain.Catalog.TaxBehavior.Inclusive)).ToArray());
         EnsurePayments(sale.GrandTotal, request.Payments);
-        var creditAmount = Money.Round(request.Payments.Where(p => p.Method == PaymentMethod.Credit).Sum(p => p.Amount));
+        var paidAmount = Money.Round(request.Payments.Where(p => p.Method != PaymentMethod.Credit).Sum(p => p.Amount));
+        var creditAmount = Money.Round(sale.GrandTotal - paidAmount);
         if (creditAmount > 0)
         {
-            if (sale.CustomerId is not { } creditCustomerId) throw new AppValidationException(new Dictionary<string, string[]> { ["customerId"] = ["Select a customer for a credit sale."] });
+            if (sale.CustomerId is not { } creditCustomerId) throw new AppValidationException(new Dictionary<string, string[]> { ["customerId"] = ["Add or select a customer with a name and phone number to leave an amount due."] });
             var customer = await _db.Customers.SingleAsync(c => c.TenantId == _tenant.TenantId && c.Id == creditCustomerId, cancellationToken);
+            if (customer.IsWalkIn || string.IsNullOrWhiteSpace(customer.DisplayName) || string.IsNullOrWhiteSpace(customer.Phone))
+                throw new AppValidationException(new Dictionary<string, string[]> { ["customerId"] = ["A customer name and phone number are required when an amount is due."] });
             var currentBalance = await _db.CustomerAccountEntries.Where(x => x.TenantId == _tenant.TenantId && x.CustomerId == customer.Id).SumAsync(x => x.Amount, cancellationToken);
             if (customer.CreditLimit > 0 && currentBalance + creditAmount > customer.CreditLimit)
                 throw new AppValidationException(new Dictionary<string, string[]> { ["payments"] = [$"Credit limit exceeded. Available credit is {Money.Round(customer.CreditLimit - currentBalance):0.00}."] });
@@ -423,7 +429,7 @@ public sealed class CompleteSaleService
             : null;
         sale.ReceiptJson = await ReceiptSnapshotAsync(location, terminal, customerName, cancellationToken);
 
-        var payments = request.Payments.Select(p =>
+        var payments = request.Payments.Where(p => p.Method != PaymentMethod.Credit && p.Amount > 0).Select(p =>
         {
             var amount = Money.Round(p.Amount);
             var tendered = Money.Round(p.AmountTendered ?? p.Amount);
@@ -683,7 +689,6 @@ public sealed class CompleteSaleService
         var errors = new Dictionary<string, string[]>();
         if (request.ClientGeneratedId == Guid.Empty) errors["clientGeneratedId"] = ["Client-generated ID is required."];
         if (request.Lines.Count == 0) errors["lines"] = ["At least one sale line is required."];
-        if (request.Payments.Count == 0) errors["payments"] = ["At least one payment is required."];
         if (request.Lines.Any(l => l.Quantity <= 0)) errors["quantity"] = ["Line quantities must be greater than zero."];
         if (request.Lines.Any(l => l.Quantity != decimal.Round(l.Quantity, 3))) errors["quantity"] = ["Quantities support at most three decimal places."];
         if (request.Lines.Any(l => l.UnitPrice is { } price && (price <= 0 || price != Money.Round(price)))) errors["unitPrice"] = ["Prices must be greater than zero and have at most two decimal places."];
@@ -714,7 +719,6 @@ public sealed class CompleteSaleService
         if (payments is null)
             throw new AppValidationException(new Dictionary<string, string[]> { ["payments"] = ["Payments are required."] });
         var errors = new Dictionary<string, string[]>();
-        if (payments.Count == 0) errors["payments"] = ["At least one payment is required."];
         AddPaymentValidationErrors(payments, errors);
         if (errors.Count > 0) throw new AppValidationException(errors);
     }
@@ -723,7 +727,7 @@ public sealed class CompleteSaleService
     {
         if (payments.Any(p => !Enum.IsDefined(p.Method))) errors["method"] = ["Unknown payment method."];
         if (payments.Any(p => p.Amount != Money.Round(p.Amount) || (p.AmountTendered is { } tendered && tendered != Money.Round(tendered)))) errors["payments"] = ["Payment amounts must have at most two decimal places."];
-        if (payments.Any(p => p.Amount <= 0)) errors["payments"] = ["Payment amounts must be greater than zero."];
+        if (payments.Any(p => p.Method == PaymentMethod.Credit ? p.Amount < 0 : p.Amount <= 0)) errors["payments"] = ["Payment amounts must be greater than zero."];
         if (payments.Any(p => p.AmountTendered < 0)) errors["amountTendered"] = ["Amount tendered cannot be negative."];
     }
 

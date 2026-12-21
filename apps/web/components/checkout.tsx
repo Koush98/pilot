@@ -45,19 +45,21 @@ export function Cart({ lines, disabled, onChange, focusProductId, focusRequest, 
   </div>;
 }
 
-export function PaymentPanel({ payments, total, disabled, onChange, onSave, saveDisabled, saving }: { payments: Tender[]; total: number; disabled: boolean; onChange: (payments: Tender[]) => void; onSave: () => void; saveDisabled: boolean; saving: boolean }) {
+export function PaymentPanel({ payments, total, paid, balanceDue, disabled, onChange, onSave, saveDisabled, saving }: { payments: Tender[]; total: number; paid: number; balanceDue: number; disabled: boolean; onChange: (payments: Tender[]) => void; onSave: () => void; saveDisabled: boolean; saving: boolean }) {
   function update(index: number, patch: Partial<Tender>) { onChange(payments.map((p, i) => i === index ? { ...p, ...patch } : p)); }
-  const change = payments.reduce((sum, p) => sum + (p.method === "Cash" ? Math.max(0, Number(p.tendered || p.amount || total) - Number(p.amount || total)) : 0), 0);
-  const methods = [["Cash", "Cash"], ["Upi", "UPI"], ["Card", "Card"], ["Credit", "Credit"]];
+  const change = payments.reduce((sum, p) => {
+    const amount = p.amount.trim() === "" ? (payments.length === 1 ? total : 0) : Math.max(0, Number(p.amount) || 0);
+    return sum + (p.method === "Cash" ? Math.max(0, Number(p.tendered || amount) - amount) : 0);
+  }, 0);
+  const methods = [["Cash", "Cash"], ["Upi", "UPI"], ["Card", "Card"]];
   return <fieldset disabled={disabled} className="payment-panel"><legend>Payment</legend>{payments.map((p, i) => <div className="payment-row" key={i}>
     <div className="payment-methods" role="group" aria-label={`Payment method ${i + 1}`}>{methods.map(([value, label]) => <button type="button" key={value} className={p.method === value ? "selected" : ""} aria-pressed={p.method === value} onClick={() => update(i, { method: value, tendered: "" })}>{label}</button>)}</div>
-    <label>Amount<input aria-label={`Payment amount ${i + 1}`} type="number" min="0.01" step="0.01" placeholder={String(total)} value={p.amount} onChange={e => update(i, { amount: e.target.value })}/></label>
-    {p.method === "Cash" && <label>Cash received<input aria-label={`Tendered ${i + 1}`} type="number" min="0" step="0.01" value={p.tendered} placeholder={p.amount || String(total)} onChange={e => update(i, { tendered: e.target.value })}/></label>}
+    <label>Paid now<input aria-label={`Payment amount ${i + 1}`} type="number" min="0" step="0.01" placeholder={payments.length === 1 ? String(total) : "0.00"} value={p.amount} onChange={e => update(i, { amount: e.target.value })}/></label>
+    {p.method === "Cash" && <label>Cash received (optional)<input aria-label={`Tendered ${i + 1}`} type="number" min="0" step="0.01" value={p.tendered} placeholder={p.amount || (payments.length === 1 ? String(total) : "Paid now")} onChange={e => update(i, { tendered: e.target.value })}/></label>}
     {payments.length > 1 && <button type="button" className="icon-button" title="Remove payment" aria-label="Remove payment" onClick={() => onChange(payments.filter((_, n) => n !== i))}><Trash2 size={16}/></button>}
-  </div>)}<div className="payment-actions"><button type="button" className="secondary-link split-payment" onClick={() => {
-    const allocated = payments.map(p => ({ ...p, amount: p.amount || String(total) }));
-    const remaining = Math.max(0, Math.round((total - allocated.reduce((sum, p) => sum + Number(p.amount), 0)) * 100) / 100);
-    onChange([...allocated, { method: "Upi", amount: String(remaining), tendered: "" }]);
+  </div>)}<div className="payment-settlement"><span>Paid <strong>{formatMoney(paid)}</strong></span><span>Left <strong>{formatMoney(balanceDue)}</strong></span></div><div className="payment-actions"><button type="button" className="secondary-link split-payment" onClick={() => {
+    if (payments.length > 1) return;
+    onChange([{ ...payments[0], amount: payments[0].amount || String(total) }, { method: "Upi", amount: "", tendered: "" }]);
   }}><Plus size={16}/>Split payment</button><button type="button" className="complete-sale bill-save" disabled={saveDisabled} onClick={onSave}>{saving ? "Saving bill…" : `Save bill · ${formatMoney(total)}`}</button></div>
     {change > 0 && <div className="summary-row"><span>Change due</span><strong>{formatMoney(change)}</strong></div>}
   </fieldset>;
@@ -66,6 +68,8 @@ export function PaymentPanel({ payments, total, disabled, onChange, onSave, save
 export function ReceiptView({ sale }: { sale: SaleResponse }) {
   const [paper, setPaper] = useState("80");
   const [shareStatus, setShareStatus] = useState("");
+  const paidAmount = sale.payments.filter(payment => payment.method.toLowerCase() !== "credit").reduce((sum, payment) => sum + payment.amount, 0);
+  const balanceDue = Math.max(0, sale.grandTotal - paidAmount);
   const taxBreakdown = sale.lines.reduce((sum, line) => ({ taxable: sum.taxable + line.taxableAmount, cgst: sum.cgst + line.cgstAmount, sgst: sum.sgst + line.sgstAmount, igst: sum.igst + line.igstAmount }), { taxable: 0, cgst: 0, sgst: 0, igst: 0 });
   async function share() {
     const text = [
@@ -73,6 +77,8 @@ export function ReceiptView({ sale }: { sale: SaleResponse }) {
       sale.receipt?.customerName ? `Customer: ${sale.receipt.customerName}` : "Walk-in customer",
       ...sale.lines.map(line => `${line.productName} × ${line.quantity}: ${formatMoney(line.lineTotal)}`),
       `Total: ${formatMoney(sale.grandTotal)}`,
+      `Paid: ${formatMoney(paidAmount)}`,
+      `Left: ${formatMoney(balanceDue)}`,
       `GST: ${formatMoney(sale.taxTotal)}`
     ].join("\n");
     try {
@@ -98,6 +104,6 @@ export function ReceiptView({ sale }: { sale: SaleResponse }) {
     {sale.lines.map(l => <div key={l.id}><strong>{l.productName}</strong><span> {l.quantity} x {formatMoney(l.unitPrice)} = {formatMoney(l.lineTotal)}</span><small> Discount {formatMoney(l.discountAmount)} | Taxable {formatMoney(l.taxableAmount)} | CGST {formatMoney(l.cgstAmount)} | SGST {formatMoney(l.sgstAmount)} | IGST {formatMoney(l.igstAmount)}</small></div>)}
     {sale.lines.filter(l => l.hsnSac).map(l => <small key={l.id}>{l.productName} | HSN/SAC {l.hsnSac}</small>)}
     <div className="receipt-tax-summary"><strong>GST summary</strong><span>Taxable value {formatMoney(taxBreakdown.taxable)}</span><span>CGST {formatMoney(taxBreakdown.cgst)} · SGST {formatMoney(taxBreakdown.sgst)}</span><span>IGST {formatMoney(taxBreakdown.igst)}</span></div>
-    <strong>Total {formatMoney(sale.grandTotal)}</strong><span>Total GST {formatMoney(sale.taxTotal)}</span>{sale.payments.map(p => <span key={p.id}>{p.method} {formatMoney(p.amount)}{p.method.toLowerCase() === "credit" ? " | Balance due" : ` | Tendered ${formatMoney(p.amountTendered)} | Change ${formatMoney(p.changeDue)}`}</span>)}
+    <strong>Total {formatMoney(sale.grandTotal)}</strong><strong>Paid {formatMoney(paidAmount)} · Left {formatMoney(balanceDue)}</strong><span>Total GST {formatMoney(sale.taxTotal)}</span>{sale.payments.map(p => <span key={p.id}>{p.method} {formatMoney(p.amount)} | Tendered {formatMoney(p.amountTendered)} | Change {formatMoney(p.changeDue)}</span>)}
   </section>;
 }

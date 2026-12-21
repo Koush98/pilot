@@ -114,14 +114,15 @@ public sealed class SaleCalculator
 
     public static void EnsurePaymentsCoverTotal(decimal grandTotal, IReadOnlyList<SalePaymentInput> payments)
     {
-        var captured = payments.Sum(p => p.Amount);
-        if (Money.Round(captured) != Money.Round(grandTotal))
+        var captured = payments.Where(p => p.Method != PaymentMethod.Credit).Sum(p => p.Amount);
+        if (Money.Round(captured) > Money.Round(grandTotal))
         {
-            throw new InvalidOperationException($"Payments must equal grand total. Expected {grandTotal}, received {captured}.");
+            throw new InvalidOperationException($"Payments cannot exceed grand total. Expected at most {grandTotal}, received {captured}.");
         }
 
         foreach (var payment in payments)
         {
+            if (payment.Method == PaymentMethod.Credit) continue;
             if (payment.Amount <= 0) throw new InvalidOperationException("Payment amount must be greater than zero.");
 
             var tendered = payment.AmountTendered ?? payment.Amount;

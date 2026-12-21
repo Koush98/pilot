@@ -2507,6 +2507,7 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
 .item-editor, .product-editor, .admin-dialog, .report-list-dialog { border: 0; border-radius: 24px; background: #fff; box-shadow: 0 14px 44px rgba(21,29,47,.18); }
 .party-card { border: 0; border-radius: 18px; background: #f6f7f9; }
 .party-card-actions .secondary-link { border-radius: 999px; }
+.ledger-items { display: block; margin-top: 4px; color: var(--muted, #6b7f80); white-space: normal; }
 .danger-button { border-radius: 999px; }
 .login-page { min-height: 100vh; background: radial-gradient(circle at 50% 0, #e5e8f1 0, #efeff1 46%, #efeff1 100%); }
 .login-page .auth-card { width: min(100%, 440px); padding: 34px; border: 0; border-radius: 26px; background: #fff; box-shadow: 0 14px 42px rgba(21,29,47,.1); }

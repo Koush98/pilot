@@ -26,23 +26,23 @@ public sealed class RetailOperationsTests
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     [Fact]
-    public async Task Customer_statement_tracks_credit_sales_and_collections_with_running_balance()
+    public async Task Customer_statement_tracks_part_paid_sales_and_collections_with_running_balance()
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();
         using var client = await Login(factory);
         var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", Json))!;
-        var customer = await Post<CustomerResponse>(client, "/api/v1/customers", new CreateCustomerRequest("Ledger Customer", null, null, null, null, 100));
+        var customer = await Post<CustomerResponse>(client, "/api/v1/customers", new CreateCustomerRequest("Ledger Customer", "555-0101", null, null, null, 100));
         var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products?sku=MILK-1L", Json))!.Items.Single();
         var product = await Post<ProductResponse>(client, "/api/v1/products", new CreateProductRequest(milk.CategoryId, milk.TaxCategoryId, "Ledger item", $"LED-{Guid.NewGuid():N}", null, "0000", "pc", 10, "INR", true));
         await Post<InventoryTransactionResponse>(client, "/api/v1/inventory/opening-stock", new OpeningStockRequest(boot.LocationId, boot.WarehouseId, product.Id, 3, 5));
-        var sale = await Post<SaleResponse>(client, "/api/v1/sales/complete", new CompleteSaleRequest(boot.LocationId, boot.TerminalId, customer.Id, Guid.NewGuid(), [new(product.Id, 2, 0)], [new(PaymentMethod.Credit, 20, 20, null)]));
+        var sale = await Post<SaleResponse>(client, "/api/v1/sales/complete", new CompleteSaleRequest(boot.LocationId, boot.TerminalId, customer.Id, Guid.NewGuid(), [new(product.Id, 2, 0)], [new(PaymentMethod.Cash, 5, 5, null)]));
         var repayment = new RepaymentRequest(Guid.NewGuid(), 5, "UPI", "UPI-LEDGER-1");
         var repaymentResponse = await client.PostAsJsonAsync($"/api/v1/accounts/customers/{customer.Id}/repayments", repayment, Json);
         repaymentResponse.EnsureSuccessStatusCode();
         var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
         var statement = await client.GetFromJsonAsync<CustomerStatementResponse>($"/api/v1/accounts/customers/{customer.Id}/statement?from={today}&to={today}", Json);
-        Assert.Equal(15, statement!.ClosingBalance);
-        Assert.Contains(statement.Entries, x => x.Kind == "CreditSale" && x.SaleId == sale.Id);
+        Assert.Equal(10, statement!.ClosingBalance);
+        Assert.Contains(statement.Entries, x => x.Kind == "CreditSale" && x.SaleId == sale.Id && x.Amount == 15 && x.Items == "Ledger item × 2");
         Assert.Contains(statement.Entries, x => x.Kind == "Repayment" && x.Amount == -5);
         Assert.Equal(statement.Entries.OrderBy(x => x.OccurredAtUtc).Last().Balance, statement.ClosingBalance);
     }

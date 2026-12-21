@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, ChevronDown } from "lucide-react";
 import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, SaleResponse, StockBalanceResponse, TaxCategoryResponse, TerminalContextResponse, createClient, login } from "../../lib/api";
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
@@ -21,6 +21,7 @@ export default function PosPage() {
   const [taxes, setTaxes] = useState<TaxCategoryResponse[]>([]);
   const [terminals, setTerminals] = useState<TerminalContextResponse[]>([]);
   const [customerId, setCustomerId] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [held, setHeld] = useState<SaleResponse[]>([]);
   const [activeHeld, setActiveHeld] = useState<SaleResponse | null>(null);
@@ -42,6 +43,15 @@ export default function PosPage() {
   const [payments, setPayments] = useState([{ method: "Cash", amount: "", tendered: "" }]);
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
   const total = totals.grandTotal;
+  const paidNow = useMemo(() => {
+    const captured = payments.reduce((sum, payment) => {
+      const amount = payment.amount.trim() === "" ? (payments.length === 1 ? total : 0) : Math.max(0, Number(payment.amount) || 0);
+      return sum + amount;
+    }, 0);
+    return Math.min(total, Math.round(captured * 100) / 100);
+  }, [payments, total]);
+  const balanceDue = Math.max(0, Math.round((total - paidNow) * 100) / 100);
+  const onCustomerPhoneChange = useCallback((phone: string) => setCustomerPhone(phone), []);
   const searchKey = `${query.trim().toLocaleLowerCase()}|${JSON.stringify(itemFilters)}`;
   const searchIsActive = Boolean(query.trim() || itemFilters.categoryId || itemFilters.unit || itemFilters.brand);
   const visibleProducts = useMemo(() => products.filter(product => {
@@ -113,7 +123,12 @@ export default function PosPage() {
     try {
       const body = pending.current?.body ?? { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
         lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
-      const tender = pending.current?.tender ?? payments.map(p => ({ method: p.method, amount: Number(p.amount || total), amountTendered: Number(p.tendered || p.amount || total), reference: null }));
+      const tender = pending.current?.tender ?? payments.map(p => ({ amount: p.amount.trim() === "" ? (payments.length === 1 ? total : 0) : Number(p.amount), method: p.method, tendered: p.tendered, reference: null }))
+        .filter(p => p.amount > 0).map(p => ({ method: p.method, amount: p.amount, amountTendered: Number(p.tendered || p.amount), reference: p.reference }));
+      if (balanceDue > 0 && (!customerId || !customerPhone.trim())) {
+        setError("Add or select a customer with a name and phone number to save this bill with an amount due.");
+        return;
+      }
       pending.current = { body, tender };
       if (activeHeld && !savedHeld.current) { await client.updateHeldSale(activeHeld.id, body); savedHeld.current = true; }
       const result = activeHeld
@@ -183,13 +198,13 @@ export default function PosPage() {
       </section>
       <section className="current-bill-panel" aria-label="Live bill preview">
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Bill"}</h2><span>{context?.locationName || "Main shop"} · {context?.terminalName || "Terminal 1"}</span></div>
-        <div className="bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId} label="Customer"/></div>
+        <div className="bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={setCustomerId} onPhoneChange={onCustomerPhoneChange} label="Customer"/></div>
         <div className="bill-cart-wrap">{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
         <div className="bill-foot" id="bill-payment-area">
-          <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div><strong>{formatMoney(total)}</strong></div>
+          <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span><span>Paid {formatMoney(paidNow)} · Left {formatMoney(balanceDue)}</span></div><strong>{formatMoney(total)}</strong></div>
           {!activeHeld && cart.length > 0 && <details className="bill-tax"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)} · Discount {formatMoney(totals.discountTotal)} · Taxable {formatMoney(totals.taxableAmount)}</span></details>}
-          <PaymentPanel payments={payments} onChange={setPayments} total={total} disabled={busy || recovering} onSave={() => submit()} saveDisabled={busy || recovering || !client || cart.length === 0} saving={busy}/>
+          <PaymentPanel payments={payments} onChange={setPayments} total={total} paid={paidNow} balanceDue={balanceDue} disabled={busy || recovering} onSave={() => submit()} saveDisabled={busy || recovering || !client || cart.length === 0 || (balanceDue > 0 && (!customerId || !customerPhone.trim()))} saving={busy}/>
         </div>
       </section>
     </section>

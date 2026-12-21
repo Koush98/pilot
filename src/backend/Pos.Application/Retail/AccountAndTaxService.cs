@@ -8,7 +8,7 @@ namespace Pos.Application.Retail;
 
 public sealed record CustomerBalance(Guid CustomerId, string CustomerName, string? Phone, decimal CreditLimit, decimal Outstanding, decimal AvailableCredit);
 public sealed record AccountEntryResponse(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc);
-public sealed record CustomerStatementEntry(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc, decimal Balance);
+public sealed record CustomerStatementEntry(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc, decimal Balance, string? Items);
 public sealed record CustomerStatementResponse(Guid CustomerId, string CustomerName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, CustomerStatementEntry[] Entries);
 public sealed record RepaymentRequest(Guid ClientGeneratedId, decimal Amount, string Method, string? Reference);
 public sealed record SupplierPaymentRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, decimal Amount, string Method, string? Reference);
@@ -44,11 +44,17 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
         var source = await query.Where(x => x.OccurredAtUtc >= start && x.OccurredAtUtc < end)
             .OrderBy(x => x.OccurredAtUtc).ThenBy(x => x.Id)
             .Select(x => new { x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc }).ToArrayAsync(ct);
+        var saleIds = source.Where(x => x.SaleId != null).Select(x => x.SaleId!.Value).Distinct().ToArray();
+        var saleItems = await db.SaleLines.AsNoTracking().Where(line => line.TenantId == tenant.TenantId && saleIds.Contains(line.SaleId))
+            .OrderBy(line => line.ProductNameSnapshot).Select(line => new { line.SaleId, line.ProductNameSnapshot, line.Quantity }).ToArrayAsync(ct);
+        var itemDescriptions = saleItems.GroupBy(line => line.SaleId).ToDictionary(group => group.Key,
+            group => string.Join(", ", group.Select(line => $"{line.ProductNameSnapshot} × {line.Quantity:0.###}")));
         var balance = opening;
         var entries = source.Select(x =>
         {
             balance += x.Amount;
-            return new CustomerStatementEntry(x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc, balance);
+            return new CustomerStatementEntry(x.Id, x.SaleId, x.Kind, x.Amount, x.Reference, x.OccurredAtUtc, balance,
+                x.SaleId is { } id ? itemDescriptions.GetValueOrDefault(id) : null);
         }).ToArray();
         return new CustomerStatementResponse(customer.Id, customer.DisplayName, from, to, opening, balance, entries);
     }
