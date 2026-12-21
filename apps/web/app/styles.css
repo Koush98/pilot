@@ -2634,8 +2634,9 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
 .report-pagination button.active { background: #2fd0a8; color: #103936; }
 .party-editor { max-height: 88dvh; overflow-y: auto; }
 @media (max-width: 980px) {
-  .pos { padding: 20px; }
-  .pos-workspace { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 14px; }
+  .pos { height: auto; min-height: 100vh; overflow: visible; padding: 20px; }
+  .pos-workspace { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .bill-search-panel, .current-bill-panel { height: auto; }
   .current-bill-panel .bill-summary-footer { grid-template-columns: minmax(0,1fr); }
   .current-bill-panel .bill-total { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   .current-bill-panel .bill-total strong { grid-column: 2; grid-row: 1 / span 2; }
