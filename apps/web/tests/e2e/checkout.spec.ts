@@ -24,6 +24,10 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   const quantity = page.getByRole("spinbutton", { name: "Quantity Milk 1L", exact: true });
   await expect(quantity).toHaveValue("1");
   await expect(quantity).toBeFocused();
+  await quantity.press("ArrowUp");
+  await expect(quantity).toHaveValue("2");
+  await quantity.press("ArrowDown");
+  await expect(quantity).toHaveValue("1");
   await quantity.fill("2");
   await quantity.press("Enter");
   const price = page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true });
