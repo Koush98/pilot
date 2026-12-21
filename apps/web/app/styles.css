@@ -2739,16 +2739,55 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
 @media (max-width: 720px) {
   .app-frame { grid-template-columns: minmax(0,1fr); }
   .workspace { padding: 16px 12px calc(78px + env(safe-area-inset-bottom)); }
-  .pos { display: block; height: auto; min-height: 0; padding: 16px 12px calc(142px + env(safe-area-inset-bottom)); }
-  .pos-header { display: flex; align-items: stretch; flex-direction: column; gap: 11px; margin-bottom: 12px; }
-  .pos-header .toolbar { width: 100%; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .pos-header .toolbar > * { width: 100%; min-width: 0; height: 42px; padding-inline: 7px; font-size: 11px; }
-  .pos-header .terminal-select-wrap select { width: 100%; height: 42px; font-size: 12px; }
+  .pos { display: block; height: auto; min-height: 0; padding: 12px 10px calc(78px + env(safe-area-inset-bottom)); }
+  .pos-header { display: flex; align-items: center; flex-direction: row; gap: 8px; margin: 0 2px 10px; }
+  .pos-header h1 { margin: 0; font-size: 21px; line-height: 1.2; }
+  .pos-header .sync-status, .pos-header .toolbar { display: none; }
   .pos-workspace { display: block; }
-  .bill-search-panel { height: auto; min-height: 0; padding: 16px; }
-  .bill-item-search .quick-grid.product-results { max-height: 48dvh; }
+  .pos-left { width: 100%; min-width: 0; }
+  .bill-search-panel { height: auto; min-height: calc(100dvh - 116px - env(safe-area-inset-bottom)); padding: 12px; border-radius: 18px; }
+  .bill-panel-heading { margin-bottom: 7px; }
+  .bill-panel-heading h2 { font-size: 15px; }
+  .bill-item-search { min-height: calc(100dvh - 172px - env(safe-area-inset-bottom)); }
+  .bill-item-search .scan-box { min-height: 46px; height: 46px; }
+  .bill-item-search .quick-grid.product-results { max-height: none; }
+  .bill-item-search .product-tile { min-height: 54px; padding: 8px 10px; border-radius: 13px; }
+  .bill-item-search .product-tile > span, .bill-item-search .product-tile > strong { font-size: 13px; }
+  .bill-item-search .product-tile > small, .bill-item-search .product-tile .stock-pill { font-size: 10px; }
+  .pos-item-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 5px; }
+  .pos-item-filters label { font-size: 9px; }
+  .pos-item-filters select { height: 34px; min-height: 34px; padding-left: 8px; padding-right: 21px; font-size: 11px; }
+  .pos-item-filters > button { min-height: 34px; padding-inline: 8px; font-size: 9px; }
   .current-bill-panel { display: none; position: fixed; z-index: 60; inset: 0; width: 100%; height: 100dvh; overflow: auto; border-radius: 0; padding: 18px 14px calc(84px + env(safe-area-inset-bottom)); }
   .mobile-bill-open .current-bill-panel { display: flex; }
+  .current-bill-panel .receipt-preview-bar { align-items: flex-start; }
+  .current-bill-panel .receipt-preview-bar > div:first-child { display: none; }
+  .current-bill-panel .receipt-actions { width: 100%; justify-content: flex-end; }
+  .current-bill-panel .receipt.paper-A4 { padding: 8px; font-size: 10px; }
+  .current-bill-panel .a4-invoice { gap: 7px; }
+  .current-bill-panel .a4-invoice-header { min-height: 66px; grid-template-columns: 34px minmax(0,1fr) auto; gap: 6px; padding: 8px; }
+  .current-bill-panel .a4-invoice-mark { width: 32px; height: 32px; }
+  .current-bill-panel .a4-invoice-mark svg { width: 18px; height: 18px; }
+  .current-bill-panel .a4-invoice-brand h2 { font-size: 13px; }
+  .current-bill-panel .a4-invoice-brand p, .current-bill-panel .a4-invoice-brand small { font-size: 8px; }
+  .current-bill-panel .a4-invoice-meta { font-size: 7px; }
+  .current-bill-panel .a4-invoice-meta > strong { padding: 3px 5px; font-size: 8px; }
+  .current-bill-panel .a4-invoice-parties { padding: 6px 3px; }
+  .current-bill-panel .a4-invoice-parties > div { gap: 3px; padding-inline: 4px; }
+  .current-bill-panel .a4-invoice-parties svg { width: 12px; height: 12px; }
+  .current-bill-panel .a4-invoice-parties > div > span, .current-bill-panel .a4-invoice-parties strong { font-size: 8px; }
+  .current-bill-panel .a4-invoice-items { font-size: 7px; }
+  .current-bill-panel .a4-invoice-items th { padding: 4px 2px; font-size: 6px; }
+  .current-bill-panel .a4-invoice-items td { padding: 5px 2px; }
+  .current-bill-panel .a4-invoice-summaries { gap: 6px; }
+  .current-bill-panel .a4-gst-summary, .current-bill-panel .a4-payment-summary { gap: 3px; padding: 6px; }
+  .current-bill-panel .a4-gst-summary h3, .current-bill-panel .a4-payment-summary h3 { font-size: 9px; }
+  .current-bill-panel .a4-gst-summary > div, .current-bill-panel .a4-payment-summary > div { gap: 4px; font-size: 7px; }
+  .current-bill-panel .a4-payment-summary .a4-grand-total strong { font-size: 12px; }
+  .current-bill-panel .a4-payment-status { padding: 2px 4px; font-size: 7px; }
+  .current-bill-panel .a4-invoice-footer { gap: 2px; padding: 6px 3px 1px; }
+  .current-bill-panel .a4-invoice-footer strong { font-size: 9px; }
+  .current-bill-panel .a4-invoice-footer > span { font-size: 7px; }
   .current-bill-panel .bill-cart-wrap { flex: initial; overflow: visible; }
   .current-bill-panel .cart-line { grid-template-columns: minmax(0,1fr) auto 40px; }
   .current-bill-panel .cart-line > span:not(.cart-item-info) { grid-column: 1; grid-row: 2; text-align: left; }

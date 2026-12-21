@@ -149,6 +149,7 @@ export default function PosPage() {
         : await client.completeSale({ ...body, payments: tender });
       clear();
       setReceipt(result);
+      setMobileBillOpen(false);
       try { setHeld(await client.sales("Held")); } catch { setError("Sale saved. Refresh to update held carts."); }
     } catch (e) {
       if (e instanceof Error && "status" in e && Number(e.status) < 500) { pending.current = null; setRecovering(false); savedHeld.current = false; }
@@ -221,6 +222,6 @@ export default function PosPage() {
         </div>
       </section>
     </section>
-    <button className="mobile-bill-toggle" type="button" aria-label={mobileBillOpen ? "Back to items" : "View bill"} onClick={() => setMobileBillOpen(open => !open)}><span>{mobileBillOpen ? "Back to items" : "Review and pay"}</span><strong>{formatMoney(total)}</strong><ChevronDown size={18}/></button>
+    {cart.length > 0 && <button className="mobile-bill-toggle" type="button" aria-label={mobileBillOpen ? "Back to items" : "View bill"} onClick={() => setMobileBillOpen(open => !open)}><span>{mobileBillOpen ? "Back to items" : "Review and pay"}</span><strong>{formatMoney(total)}</strong><ChevronDown size={18}/></button>}
   </main>;
 }
