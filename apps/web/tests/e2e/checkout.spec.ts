@@ -55,7 +55,6 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.pdf({ path: "test-results/receipt-58mm.pdf", preferCSSPageSize: true });
   await page.getByLabel("Receipt paper width").selectOption("80");
   await page.pdf({ path: "test-results/receipt-80mm.pdf", preferCSSPageSize: true });
-  await page.getByRole("link", { name: "Back office" }).click();
   await page.goto("/sales");
   await expect(page.getByText(invoice!, { exact: true })).toBeVisible();
   const after = await (await request.get("http://localhost:5088/api/v1/inventory/balances", { headers })).json();
