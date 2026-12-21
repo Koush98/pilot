@@ -45,7 +45,8 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   expect(invoice).toBeTruthy();
   await page.screenshot({ path: "test-results/checkout-desktop.png", fullPage: true });
   await expect(page.getByLabel("Receipt paper width")).toHaveValue("A4");
-  await page.pdf({ path: "test-results/receipt-a4.pdf", preferCSSPageSize: true });
+  const a4Pdf = await page.pdf({ path: "test-results/receipt-a4.pdf", preferCSSPageSize: true });
+  expect((a4Pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? []).length).toBe(1);
   await page.getByLabel("Receipt paper width").selectOption("58");
   await page.pdf({ path: "test-results/receipt-58mm.pdf", preferCSSPageSize: true });
   await page.getByLabel("Receipt paper width").selectOption("80");
