@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Children, isValidElement, ReactNode, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Download, FileBarChart, RefreshCw } from "lucide-react";
 import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, PurchaseSummary, SaleCorrectionReportEntry, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
@@ -15,8 +15,21 @@ const dateTime = (value: string | null) => value ? new Date(value).toLocaleStrin
 
 function ReportTable({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const table = Children.toArray(children).find(isValidElement) as ReactElement<{ children?: ReactNode }> | undefined;
+  const sections = table ? Children.toArray(table.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[] : [];
+  const header = sections.find(section => section.type === "thead");
+  const body = sections.find(section => section.type === "tbody");
+  const headerRow = header ? Children.toArray(header.props.children).find(isValidElement) as ReactElement<{ children?: ReactNode }> | undefined : undefined;
+  const headerCells = headerRow ? Children.toArray(headerRow.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[] : [];
+  const headers = headerCells.map(cell => cell.props.children);
+  const rows = body ? Children.toArray(body.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[] : [];
   return <>
     <div className="report-table-desktop"><DataTable label={`${title} table`}>{children}</DataTable></div>
+    <div className="report-cards" role="list" aria-label={`${title} records`}>
+      {rows.map((row, rowIndex) => <article role="listitem" className="report-record-card" key={row.key ?? rowIndex}>
+        {(Children.toArray(row.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[]) .map((cell, index) => <div className="report-record-field" key={index}><span>{headers[index] ?? `Detail ${index + 1}`}</span><div>{cell.props.children}</div></div>)}
+      </article>)}
+    </div>
     <div className="report-mobile-launch"><span>{count} {count === 1 ? "record" : "records"}</span><Button disabled={count === 0} onClick={() => setOpen(true)}>View {title.toLowerCase()}</Button></div>
     <Dialog open={open} onClose={() => setOpen(false)} title={title} className="report-list-dialog">
       <div className="report-list-dialog-body"><DataTable label={`${title} table`}>{children}</DataTable></div>

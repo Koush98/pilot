@@ -123,7 +123,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await page.getByRole("button", { name: "Close drawer", exact: true }).click();
   await page.getByRole("dialog", { name: "Close cash drawer" }).getByRole("button", { name: "Close drawer" }).click();
   await expect(reconciliation.locator(".metric").filter({ hasText: "Status" })).toContainText("Closed");
-  await expect(reconciliation.locator(".metric").filter({ hasText: "Variance" })).toContainText("-1.00");
+  await expect(reconciliation.locator(".metric").filter({ hasText: "Variance" })).toContainText("-₹1.00");
   for (const width of [1366, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();

@@ -65,7 +65,7 @@ export function RetailOverview({ report, sales, purchases, customerDue, supplier
             <div className="dashboard-bar-track"><span style={{ width: `${width}%`, background: row.color }}/></div>
           </div>;
         })}
-        <div className="dashboard-chart-scale" aria-hidden="true"><span>Rs 0</span><span>{formatMoney(max / 2)}</span><span>{formatMoney(max)}</span></div>
+        <div className="dashboard-chart-scale" aria-hidden="true"><span>{formatMoney(0)}</span><span>{formatMoney(max / 2)}</span><span>{formatMoney(max)}</span></div>
       </div>}
     </section>
   </section>;

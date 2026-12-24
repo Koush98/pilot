@@ -42,5 +42,5 @@ export function calculateCartTotals(lines) {
 }
 
 export function formatMoney(value) {
-  return `Rs ${roundMoney(value).toFixed(2)}`;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(roundMoney(value));
 }

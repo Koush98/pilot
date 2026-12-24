@@ -161,4 +161,4 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
   </section>;
 }
 
-function formatSupplierMoney(value: number) { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value); }
+function formatSupplierMoney(value: number) { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value); }

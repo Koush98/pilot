@@ -109,7 +109,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   expect(checkoutFooter.height, `desktop checkout footer should stay compact: ${JSON.stringify(checkoutFooter.items)}`).toBeLessThan(320);
   await expect(page.getByText("Find a past bill", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Held bills", { exact: true })).toHaveCount(0);
-  await expect(page.locator("body")).not.toContainText("Paid Rs 0.00Left Rs 0.00");
+  await expect(page.locator("body")).not.toContainText("Paid ₹0.00Left ₹0.00");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(100);

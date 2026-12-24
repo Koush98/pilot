@@ -38,6 +38,7 @@ test("capture requested billing, items and reports viewport references", async (
       if (route === "/items") await expect(page.locator(".item-loading-state")).toBeHidden();
       if (route === "/reports") {
         await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
+        if (viewport.width <= 720) await expect(page.locator(".report-cards")).toBeVisible();
         await page.waitForTimeout(500);
       }
       const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height < 43.9).map(element => ({ text: element.textContent?.trim(), height: element.getBoundingClientRect().height })));

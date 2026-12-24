@@ -34,6 +34,7 @@
 .reports-workspace .report-status { padding: 5px 10px; }
 .reports-workspace .report-mobile-launch { border-color: #dce5f0; border-radius: 15px; background: #f8faff; }
 .reports-workspace .report-mobile-launch button { border-color: #d5e0f2; background: #fff; color: #234580; font-weight: 750; }
+.reports-workspace .report-cards { display: none; }
 .reports-workspace .history-section { border-radius: 20px; box-shadow: var(--shadow-md); }
 .reports-workspace .table-scroll { overflow: auto; overscroll-behavior: contain; }
 .reports-workspace .table-scroll table { min-width: 680px; }
@@ -57,6 +58,11 @@
   .reports-workspace .report-presets { grid-column: 1 / -1; margin-inline: -2px; }
   .reports-workspace .report-filter-panel > button { min-height: 46px; border-radius: var(--radius-md); }
   .reports-workspace .history-section { padding: 15px; border-radius: var(--radius-lg); }
+  .reports-workspace .report-cards { display: grid; gap: 10px; margin: 10px 0; }
+  .reports-workspace .report-record-card { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 13px; border: 1px solid #dce5f0; border-radius: var(--radius-lg); background: #fff; box-shadow: var(--shadow-sm); }
+  .reports-workspace .report-record-field { min-width: 0; overflow-wrap: anywhere; color: #26344d; font-size: 14px; }
+  .reports-workspace .report-record-field > span { display: block; margin-bottom: 3px; color: #6d7b91; font-size: 12px; font-weight: 700; }
+  .reports-workspace .report-record-field > div > small { display: block; margin-top: 3px; color: #71819a; }
   .reports-workspace .report-list-dialog[open] { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; }
   .reports-workspace .report-list-dialog > header { min-height: calc(60px + env(safe-area-inset-top)); padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
   .reports-workspace .report-list-dialog-body { padding: 10px 12px calc(18px + env(safe-area-inset-bottom)); }

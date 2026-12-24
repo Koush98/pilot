@@ -22,7 +22,8 @@ run("cart totals keep subtotal, discount, tax and grand total distinct", () => {
 });
 
 run("money display uses stable two-decimal INR-compatible formatting", () => {
-  assert.equal(formatMoney(12.5), "Rs 12.50");
+  assert.equal(formatMoney(12.5), "₹12.50");
+  assert.equal(formatMoney(123456.5), "₹1,23,456.50");
 });
 
 run("exclusive tax is added after the line discount", () => {
