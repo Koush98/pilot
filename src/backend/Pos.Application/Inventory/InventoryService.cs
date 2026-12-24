@@ -41,9 +41,17 @@ public sealed class InventoryService
             .Join(_db.Products.AsNoTracking().Where(p => p.TenantId == _tenant.TenantId),
                 balance => balance.ProductId,
                 product => product.Id,
-                (balance, product) => new { balance.WarehouseId, balance.ProductId, ProductName = product.Name, product.Sku, balance.QuantityOnHand })
+                (balance, product) => new { balance.WarehouseId, balance.ProductId, ProductName = product.Name, product.Sku, balance.QuantityOnHand, product.CategoryId, product.UnitOfMeasure, product.Brand, product.ItemType })
+            .Join(_db.Categories.AsNoTracking().Where(c => c.TenantId == _tenant.TenantId),
+                product => product.CategoryId,
+                category => category.Id,
+                (product, category) => new { product.WarehouseId, product.ProductId, product.ProductName, product.Sku, product.QuantityOnHand, product.CategoryId, product.UnitOfMeasure, product.Brand, product.ItemType, CategoryName = category.Name })
+            .Join(_db.Warehouses.AsNoTracking().Where(w => w.TenantId == _tenant.TenantId),
+                product => product.WarehouseId,
+                warehouse => warehouse.Id,
+                (product, warehouse) => new { product.WarehouseId, WarehouseName = warehouse.Name, product.ProductId, product.ProductName, product.Sku, product.QuantityOnHand, product.CategoryId, product.UnitOfMeasure, product.Brand, product.ItemType, product.CategoryName })
             .OrderBy(x => x.ProductName)
-            .Select(x => new StockBalanceResponse(x.WarehouseId, x.ProductId, x.ProductName, x.Sku, x.QuantityOnHand))
+            .Select(x => new StockBalanceResponse(x.WarehouseId, x.WarehouseName, x.ProductId, x.ProductName, x.Sku, x.Brand, x.CategoryName, x.ItemType, x.UnitOfMeasure, x.QuantityOnHand, x.CategoryId))
             .ToArrayAsync(cancellationToken);
     }
 
@@ -157,13 +165,16 @@ public sealed class InventoryService
         var productIds = movements.Select(x => x.ProductId).Distinct().ToArray();
         var warehouseIds = movements.Select(x => x.WarehouseId).Distinct().ToArray();
         var products = await _db.Products.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && productIds.Contains(x.Id))
-            .Select(x => new { x.Id, x.Name, x.Sku }).ToDictionaryAsync(x => x.Id, ct);
+            .Select(x => new { x.Id, x.Name, x.Sku, x.Brand, x.CategoryId, x.ItemType, x.UnitOfMeasure }).ToDictionaryAsync(x => x.Id, ct);
+        var categoryIds = products.Values.Select(x => x.CategoryId).Distinct().ToArray();
+        var categories = await _db.Categories.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && categoryIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Name }).ToDictionaryAsync(x => x.Id, ct);
         var warehouses = await _db.Warehouses.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && warehouseIds.Contains(x.Id))
             .Select(x => new { x.Id, x.Name }).ToDictionaryAsync(x => x.Id, ct);
         return movements.Where(x => products.ContainsKey(x.ProductId) && warehouses.ContainsKey(x.WarehouseId)).Select(x =>
         {
             var product = products[x.ProductId]; var warehouse = warehouses[x.WarehouseId];
-            return new InventoryMovementReportEntry(x.Id, x.OccurredAtUtc, product.Id, product.Name, product.Sku, warehouse.Id, warehouse.Name, x.Type, x.QuantityDelta, x.UnitCost, x.SourceDocumentType, x.SourceDocumentId);
+            return new InventoryMovementReportEntry(x.Id, x.OccurredAtUtc, product.Id, product.Name, product.Sku, product.Brand, categories.GetValueOrDefault(product.CategoryId)?.Name ?? "", product.ItemType, product.CategoryId, product.UnitOfMeasure, warehouse.Id, warehouse.Name, x.Type, x.QuantityDelta, x.UnitCost, x.SourceDocumentType, x.SourceDocumentId);
         }).ToArray();
     }
 

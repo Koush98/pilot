@@ -25,8 +25,11 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
         var credits = await db.SupplierPayments.AsNoTracking().Where(p => p.TenantId == tenant.TenantId && p.Method == "CreditNote")
             .GroupBy(p => p.SupplierName.ToLower()).Select(g => new { Name = g.Key, Amount = g.Sum(p => p.Amount) })
             .ToDictionaryAsync(x => x.Name, x => x.Amount, ct);
+        var openingPayments = await db.SupplierPayments.AsNoTracking().Where(p => p.TenantId == tenant.TenantId && p.PurchaseReceiptId == null && p.Method != "CreditNote")
+            .GroupBy(p => p.SupplierName.ToLower()).Select(g => new { Name = g.Key, Amount = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.Name, x => x.Amount, ct);
         return suppliers.Select(s => new SupplierResponse(s.Id, s.Name, s.CompanyName, s.Phone, s.Address, s.OpeningBalance,
-            s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()) + credits.GetValueOrDefault(s.Name.ToLower()), s.IsActive)).ToArray();
+            s.OpeningBalance + balances.GetValueOrDefault(s.Name.ToLower()) + credits.GetValueOrDefault(s.Name.ToLower()) - openingPayments.GetValueOrDefault(s.Name.ToLower()), s.IsActive)).ToArray();
     }
 
     public async Task<SupplierStatementResponse> StatementAsync(string supplierName, DateOnly from, DateOnly to, CancellationToken ct)
@@ -54,7 +57,7 @@ public sealed class SupplierService(CommerceDbContext db, ITenantContext tenant)
             var date = DateOnly.FromDateTime(payment.PaidAtUtc.UtcDateTime);
             var creditNote = payment.Method == "CreditNote";
             var decrease = Math.Abs(payment.Amount);
-            var reference = payment.PurchaseReceiptId is Guid purchaseId ? invoiceNumbers.GetValueOrDefault(purchaseId) ?? "Unlinked" : "Unlinked";
+            var reference = payment.PurchaseReceiptId is Guid purchaseId ? invoiceNumbers.GetValueOrDefault(purchaseId) ?? "Unlinked" : "Opening balance";
             var description = creditNote ? "Supplier credit note · " + (payment.Reference ?? "Purchase return") : "Payment · " + payment.Method + (string.IsNullOrWhiteSpace(payment.Reference) ? "" : " · " + payment.Reference);
             events.Add((date, creditNote ? 2 : 1, new SupplierStatementEntry(date, creditNote ? "Purchase return" : "Payment", reference, description, 0, decrease, 0)));
         }

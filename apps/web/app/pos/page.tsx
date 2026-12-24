@@ -180,12 +180,11 @@ export default function PosPage() {
   }, [client, context, held]);
 
   return <main className="pos">
-    <header className="pos-header"><div><h1>Billing</h1><span className="sync-status">Scan or search items, build the bill, take payment.</span></div></header>
+    <header className="pos-header"><div><p className="eyebrow">COUNTER</p><h1>Billing</h1><span className="sync-status">Find an item, add it to the bill, and take payment.</span></div><div className="pos-header-context"><span className="pos-context-indicator"/><span>{context?.locationName || "Shop"}</span><span className="pos-context-divider">·</span><span>{context?.terminalName || "Select terminal"}</span></div></header>
     <section className="pos-workspace">
       <section className="pos-left">
         {error && <p role="alert" className="sync-error">{error}</p>}
         <section className="bill-search-panel" aria-label="Find items">
-          <div className="bill-panel-heading"><h2>Items</h2></div>
           <div className="bill-item-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSearchOpen(false); }}>
             <form className="scan-box" onSubmit={scan}><Search size={20}/><input id="billing-item-query" ref={scanner} autoFocus value={query} onFocus={() => setSearchOpen(true)} onChange={e => { setSearchOpen(true); setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
               if (!products.length) return;

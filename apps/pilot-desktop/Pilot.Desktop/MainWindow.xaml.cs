@@ -328,7 +328,9 @@ public partial class MainWindow : Window
     }
     private void UpdateBillSummary()
     {
-        if (CurrentBillTotal is null) return;
+        // WPF can raise SalePaid_Changed while InitializeComponent is still
+        // constructing the controls, before the catalog and shop settings exist.
+        if (!ready || CurrentBillTotal is null) return;
         try
         {
             var interstate = IsInterstate();

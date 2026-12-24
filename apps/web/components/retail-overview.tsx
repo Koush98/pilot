@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, CreditCard, Package, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, Package, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { TodayReportResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
@@ -26,7 +26,8 @@ export function RetailOverview({ report, sales, purchases, customerDue, supplier
     { label: "Purchases", value: purchases, color: "#d29a3a", icon: Package }
   ];
   const cards = [
-    { label: "Today's sales", value: formatMoney(report?.revenue ?? 0), note: `${report?.transactionCount ?? 0} bills`, icon: ArrowUpRight, tone: "positive" },
+    { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: "Net after returns and refunds", icon: Banknote, tone: "positive" },
+    { label: "Sales today", value: String(report?.transactionCount ?? 0), note: `${report?.itemsSold ?? 0} items sold`, icon: ArrowUpRight, tone: "positive" },
     { label: "Today's purchases", value: formatMoney(purchases), note: "Received today", icon: ArrowDownLeft, tone: "neutral" },
     { label: "Customer credit", value: formatMoney(customerDue), note: "Outstanding", icon: CreditCard, tone: "warning" },
     { label: "Supplier due", value: formatMoney(supplierDue), note: "Outstanding", icon: Package, tone: "neutral" }

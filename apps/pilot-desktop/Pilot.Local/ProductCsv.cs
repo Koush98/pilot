@@ -86,7 +86,10 @@ public sealed class ProductCsv(LocalCatalog catalog)
                     throw new FormatException("Opening stock must be zero or a positive quantity with up to three decimals.");
                 var openingQuantity = openingText.Length == 0 ? 0m : decimal.Parse(openingText, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 
-                var unit = Optional("unit", "piece");\n                if (unit.Length == 0) unit = "pc";\n\n                var gstRate = Get(cells, "gst_rate", "gst");
+                var unit = Optional("unit", "piece");
+                if (unit.Length == 0) unit = "pc";
+
+                var gstRate = Get(cells, "gst_rate", "gst");
                 var rateBasisPoints = gstRate.Length == 0 ? 0 :
                     GstCalculator.ToBasisPoints(decimal.Parse(gstRate.TrimEnd('%'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture));
 

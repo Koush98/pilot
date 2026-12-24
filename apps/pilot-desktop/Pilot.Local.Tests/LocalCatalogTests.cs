@@ -169,7 +169,7 @@ public sealed class LocalCatalogTests
         try
         {
             var path = Path.Combine(directory, "items.csv");
-            File.WriteAllText(path, "name,category,brand,size,type,description,buying,selling,gst,unit\\nSwitch,Switch,GM,6 Amp,Single way,white,0,20,0%,pc\\n");
+            File.WriteAllText(path, "name,category,brand,size,type,description,buying,selling,gst,unit\nSwitch,Switch,GM,6 Amp,Single way,white,0,20,0%,pc\n");
             var catalog = new LocalCatalog(Path.Combine(directory, "data.db")); catalog.Initialize();
             var result = new ProductCsv(catalog).Import(path);
             Assert.Equal(1, result.Imported);
@@ -190,7 +190,7 @@ public sealed class LocalCatalogTests
         try
         {
             var path = Path.Combine(directory, "items.csv");
-            File.WriteAllText(path, "name,sku,category,brand,size,type,description,buying,selling,gst,unit,barcode\\nSwitch,SW-6A,Switch,GM,6 Amp,Single way,white,0,20,0%,pc,8901234567890\\n");
+            File.WriteAllText(path, "name,sku,category,brand,size,type,description,buying,selling,gst,unit,barcode\nSwitch,SW-6A,Switch,GM,6 Amp,Single way,white,0,20,0%,pc,8901234567890\n");
             var catalog = new LocalCatalog(Path.Combine(directory, "data.db")); catalog.Initialize();
             var result = new ProductCsv(catalog).Import(path);
             Assert.Equal(1, result.Imported);

@@ -11,7 +11,7 @@ public sealed record AccountEntryResponse(Guid Id, Guid? SaleId, string Kind, de
 public sealed record CustomerStatementEntry(Guid Id, Guid? SaleId, string Kind, decimal Amount, string? Reference, DateTimeOffset OccurredAtUtc, decimal Balance, string? Items);
 public sealed record CustomerStatementResponse(Guid CustomerId, string CustomerName, DateOnly From, DateOnly To, decimal OpeningBalance, decimal ClosingBalance, CustomerStatementEntry[] Entries);
 public sealed record RepaymentRequest(Guid ClientGeneratedId, decimal Amount, string Method, string? Reference);
-public sealed record SupplierPaymentRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, decimal Amount, string Method, string? Reference);
+public sealed record SupplierPaymentRequest(Guid ClientGeneratedId, Guid? PurchaseReceiptId, decimal Amount, string Method, string? Reference, string? SupplierName = null);
 public sealed record SupplierPaymentSummary(Guid Id, string SupplierName, string InvoiceNumber, decimal Amount, string Method, string? Reference, DateTimeOffset PaidAtUtc);
 public sealed record GstRateSummary(decimal Rate, decimal TaxableAmount, decimal Cgst, decimal Sgst, decimal Igst);
 public sealed record GstPreparation(DateOnly From, DateOnly To, decimal SalesTaxable, decimal SalesCgst, decimal SalesSgst, decimal SalesIgst, decimal PurchaseTaxable, decimal PurchaseCgst, decimal PurchaseSgst, decimal PurchaseIgst, decimal EligibleInputTax, GstRateSummary[] SalesByRate, GstRateSummary[] PurchasesByRate, string Notice);
@@ -77,17 +77,33 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
 
     public async Task RecordSupplierPaymentAsync(SupplierPaymentRequest r, CancellationToken ct)
     {
-        if (r.ClientGeneratedId == Guid.Empty || r.Amount <= 0 || r.Amount != Money.Round(r.Amount) || r.Method is not ("Cash" or "UPI" or "Card" or "Bank")) throw RetailTransactions.Invalid("supplierPayment", "Choose a supplier invoice, payment method, and valid amount.");
+        if (r.ClientGeneratedId == Guid.Empty || r.Amount <= 0 || r.Amount != Money.Round(r.Amount) || r.Method is not ("Cash" or "UPI" or "Card" or "Bank")) throw RetailTransactions.Invalid("supplierPayment", "Choose a supplier, payment method, and valid amount.");
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-        var purchase = await db.PurchaseReceipts.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == r.PurchaseReceiptId, ct) ?? throw new NotFoundException("Purchase invoice was not found.");
         await TransactionLocks.LockAsync(db, $"supplier-payment:{tenant.TenantId}:{r.ClientGeneratedId}", ct);
+        var purchase = r.PurchaseReceiptId is Guid purchaseId
+            ? await db.PurchaseReceipts.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == purchaseId, ct) ?? throw new NotFoundException("Purchase invoice was not found.")
+            : null;
+        var supplierName = purchase?.SupplierName ?? r.SupplierName?.Trim();
+        if (string.IsNullOrWhiteSpace(supplierName) || supplierName.Length > 160 || !await db.Suppliers.AnyAsync(s => s.TenantId == tenant.TenantId && s.IsActive && s.Name.ToLower() == supplierName.ToLower(), ct))
+            throw new NotFoundException("Supplier was not found.");
         var existing = await db.SupplierPayments.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.ClientGeneratedId == r.ClientGeneratedId, ct);
-        if (existing is not null) { if (existing.PurchaseReceiptId != purchase.Id || existing.Amount != r.Amount || existing.Method != r.Method || existing.Reference != r.Reference?.Trim()) throw new ConflictException("Supplier payment request ID was already used with different details."); await tx.CommitAsync(ct); return; }
-        var creditNotes = await db.SupplierPayments.Where(x => x.TenantId == tenant.TenantId && x.PurchaseReceiptId == purchase.Id && x.Method == "CreditNote").SumAsync(x => (decimal?)-x.Amount, ct) ?? 0;
-        if (r.Amount > purchase.GrandTotal - purchase.PaidAmount - creditNotes) throw RetailTransactions.Invalid("amount", "Payment exceeds this supplier invoice balance after purchase returns.");
-        var payment = new SupplierPayment { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, PurchaseReceiptId = purchase.Id, SupplierName = purchase.SupplierName, Amount = r.Amount, Method = r.Method, Reference = r.Reference?.Trim(), PaidAtUtc = DateTimeOffset.UtcNow, CreatedByUserId = tenant.UserId };
-        purchase.PaidAmount = Money.Round(purchase.PaidAmount + r.Amount); db.SupplierPayments.Add(payment);
-        RetailTransactions.Audit(db, tenant, "SupplierPaymentRecorded", "PurchaseReceipt", purchase.Id, Guid.Empty, new { payment.Amount, payment.Method, payment.Reference });
+        if (existing is not null) { if (existing.PurchaseReceiptId != r.PurchaseReceiptId || !existing.SupplierName.Equals(supplierName, StringComparison.OrdinalIgnoreCase) || existing.Amount != r.Amount || existing.Method != r.Method || existing.Reference != r.Reference?.Trim()) throw new ConflictException("Supplier payment request ID was already used with different details."); await tx.CommitAsync(ct); return; }
+        if (purchase is not null)
+        {
+            var creditNotes = await db.SupplierPayments.Where(x => x.TenantId == tenant.TenantId && x.PurchaseReceiptId == purchase.Id && x.Method == "CreditNote").SumAsync(x => (decimal?)-x.Amount, ct) ?? 0;
+            if (r.Amount > purchase.GrandTotal - purchase.PaidAmount - creditNotes) throw RetailTransactions.Invalid("amount", "Payment exceeds this supplier invoice balance after purchase returns.");
+        }
+        else
+        {
+            var supplier = await db.Suppliers.SingleAsync(s => s.TenantId == tenant.TenantId && s.IsActive && s.Name.ToLower() == supplierName.ToLower(), ct);
+            var openingPayments = await db.SupplierPayments.Where(p => p.TenantId == tenant.TenantId && p.PurchaseReceiptId == null && p.SupplierName.ToLower() == supplierName.ToLower() && p.Method != "CreditNote").SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
+            var openingDue = supplier.OpeningBalance - openingPayments;
+            if (r.Amount > openingDue) throw RetailTransactions.Invalid("amount", "Payment exceeds the supplier's remaining balance.");
+        }
+        var payment = new SupplierPayment { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ClientGeneratedId = r.ClientGeneratedId, PurchaseReceiptId = purchase?.Id, SupplierName = supplierName, Amount = r.Amount, Method = r.Method, Reference = r.Reference?.Trim(), PaidAtUtc = DateTimeOffset.UtcNow, CreatedByUserId = tenant.UserId };
+        if (purchase is not null) purchase.PaidAmount = Money.Round(purchase.PaidAmount + r.Amount);
+        db.SupplierPayments.Add(payment);
+        RetailTransactions.Audit(db, tenant, "SupplierPaymentRecorded", purchase is null ? "Supplier" : "PurchaseReceipt", purchase?.Id ?? Guid.Empty, Guid.Empty, new { payment.SupplierName, payment.Amount, payment.Method, payment.Reference });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
     }
 
@@ -97,7 +113,7 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
         from purchase in invoices.DefaultIfEmpty()
         where payment.TenantId == tenant.TenantId
         orderby payment.PaidAtUtc descending
-        select new SupplierPaymentSummary(payment.Id, payment.SupplierName, purchase == null ? "Unlinked" : purchase.InvoiceNumber, payment.Amount, payment.Method, payment.Reference, payment.PaidAtUtc)
+        select new SupplierPaymentSummary(payment.Id, payment.SupplierName, purchase == null ? (payment.PurchaseReceiptId == null ? "Opening balance" : "Unlinked") : purchase.InvoiceNumber, payment.Amount, payment.Method, payment.Reference, payment.PaidAtUtc)
     ).Take(200).ToArrayAsync(ct);
 
     public async Task<GstPreparation> GstAsync(DateOnly from, DateOnly to, CancellationToken ct)

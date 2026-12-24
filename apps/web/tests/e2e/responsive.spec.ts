@@ -91,4 +91,20 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(price).toBeFocused();
   await price.press("Enter");
   await expect(mobileSearch).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Items", exact: true })).toHaveCount(0);
+  const footer = page.locator("#bill-payment-area");
+  const footerBefore = await footer.boundingBox();
+  const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
+  expect(Math.abs(footerBefore!.y + footerBefore!.height - navigation!.y)).toBeLessThan(20);
+  const cart = page.locator(".bill-cart-wrap");
+  await cart.evaluate(element => {
+    const row = element.querySelector(".bill-row:not(.bill-row-head)");
+    for (let i = 0; row && i < 15; i++) row.parentElement?.appendChild(row.cloneNode(true));
+    element.scrollTop = element.scrollHeight;
+  });
+  const scroll = await cart.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, visible: element.clientHeight }));
+  expect(scroll.height).toBeGreaterThan(scroll.visible);
+  expect(scroll.top).toBeGreaterThan(0);
+  const footerAfter = await footer.boundingBox();
+  expect(Math.abs(footerAfter!.y - footerBefore!.y)).toBeLessThan(1);
 });
