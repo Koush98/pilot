@@ -76,6 +76,10 @@ export function Sheet({ open, onClose, title, children, className = "", footer }
   return <Dialog open={open} onClose={onClose} title={title} className={`ui-sheet ${className}`.trim()} footer={footer}>{children}</Dialog>;
 }
 
+export function ConfirmDialog({ open, title, message, confirmLabel = "Confirm", danger = false, onConfirm, onCancel }: { open: boolean; title: string; message: string; confirmLabel?: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  return <Dialog open={open} onClose={onCancel} title={title} footer={<><Button onClick={onCancel}>Cancel</Button><Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>{confirmLabel}</Button></>}><p>{message}</p></Dialog>;
+}
+
 export function EmptyState({ title, description, action, className = "" }: { title: string; description?: string; action?: ReactNode; className?: string }) {
   return <section className={`ui-empty-state ${className}`.trim()} aria-label={title}>
     <strong>{title}</strong>

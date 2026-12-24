@@ -35,6 +35,10 @@ test("capture requested billing, items and reports viewport references", async (
 
     for (const route of ["/items", "/reports"]) {
       await page.goto(route);
+      if (route === "/reports") {
+        await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
+        await page.waitForTimeout(500);
+      }
       const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height < 43.9).map(element => ({ text: element.textContent?.trim(), height: element.getBoundingClientRect().height })));
       expect(shortButtons, `${route} button touch targets under 44px at ${viewport.width}px`).toEqual([]);
       await page.screenshot({ path: resolve(output, `${route.slice(1)}-${viewport.width}x${viewport.height}.png`), fullPage: true });

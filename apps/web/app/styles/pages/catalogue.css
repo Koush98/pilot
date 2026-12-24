@@ -13,7 +13,9 @@
   .item-catalog > .panel-title .primary-link { min-height: 44px; border-radius: var(--radius-md); }
   .item-import { margin-block: 12px; }
   .item-search { width: 100%; }
-  .item-mobile-filters { padding: 12px; border-color: #e0e7f1; border-radius: var(--radius-md); background: #f8faff; }
+  .item-mobile-filters { padding: 0 12px 12px; border: 1px solid #e0e7f1; border-radius: var(--radius-md); background: #f8faff; }
+  .item-mobile-filters summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; color: var(--accent-strong); font-weight: 700; }
+  .item-filter-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; padding-top: 8px; }
   .item-mobile-filters .item-filter-control select { min-height: 42px; border-radius: var(--radius-sm); background-color: #fff; font-size: 13px; }
   .item-selection-toolbar { display: flex; gap: 7px; }
   .item-selection-toolbar label { flex: 1 1 auto; min-height: 40px; }

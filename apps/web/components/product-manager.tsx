@@ -27,6 +27,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [categoryId, setCategoryId] = useState("");
@@ -58,7 +59,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    const timer = setTimeout(() => client.productPage(query, 1, 100, false).then(data => { if (!cancelled) setResult(data); }).catch(e => { if (!cancelled) setError(e.message); }), 180);
+    const timer = setTimeout(() => client.productPage(query, 1, 100, false).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(e => { if (!cancelled) setLoadError(e instanceof Error ? e.message : "Could not load items."); }), 180);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [client, query, revision]);
   useEffect(() => { setSelected([]); }, [query]);
@@ -136,7 +137,8 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     <div className="panel-title"><h2>Items</h2><button className="primary-link" disabled={!client} onClick={openNewItem}><Plus size={18}/>Add item</button></div>
     <ProductImport client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
     <label className="item-search">Find item<input aria-label="Find an item" placeholder="Type an item name, brand, size or type" value={query} onChange={e => setQuery(e.target.value)}/></label>
-    <div className="item-mobile-filters"><span>Filter items</span>{columnFilter("category", "Category")}{columnFilter("brand", "Brand")}{columnFilter("size", "Size")}{columnFilter("type", "Type")}{columnFilter("unit", "Unit")}{columnFilter("gst", "GST")}</div>
+    {loadError && <p role="alert" className="sync-error">{loadError} <button type="button" className="secondary-link" onClick={() => setRevision(value => value + 1)}>Retry</button></p>}
+    <details className="item-mobile-filters"><summary>Filter items{activeFilterCount > 0 ? ` · ${activeFilterCount} active` : ""}</summary><div className="item-filter-grid">{columnFilter("category", "Category")}{columnFilter("brand", "Brand")}{columnFilter("size", "Size")}{columnFilter("type", "Type")}{columnFilter("unit", "Unit")}{columnFilter("gst", "GST")}</div></details>
     {activeFilterCount > 0 && <button type="button" className="item-clear-filters" onClick={() => setFilters({ category: "", brand: "", size: "", type: "", unit: "", gst: "" })}>Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
     {error && <p role="alert" className="sync-error">{error}</p>}
     {success && <div className="item-success" role="status"><span>✓ {success}</span><button type="button" aria-label="Dismiss message" onClick={() => setSuccess("")}>×</button></div>}
@@ -173,3 +175,4 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
       </form></section></div>}
   </section>;
 }
+

@@ -24,13 +24,14 @@ test("liquor profile, case/free receipt, breakage and stock book reconcile", asy
   await page.getByRole("combobox", { name: "Line item 1", exact: true }).selectOption(product.id);
   await page.getByLabel("cases 1", { exact: true }).fill("2"); await page.getByLabel("loose 1", { exact: true }).fill("3"); await page.getByLabel("free 1", { exact: true }).fill("1");
   await page.getByRole("button", { name: "Record stock document", exact: true }).click();
+  await page.getByRole("dialog", { name: "Record liquor document" }).getByRole("button", { name: "Record document" }).click();
   const receipt = page.getByRole("region", { name: "Stock document receipt", exact: true });
   await expect(receipt).toContainText("PurchaseReceipt"); await expect(receipt.getByRole("cell", { name: "28", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Record stock document", exact: true })).toBeEnabled();
   await page.getByRole("combobox", { name: "Document type", exact: true }).selectOption("Breakage");
   await page.getByLabel("cases 1", { exact: true }).fill("0"); await page.getByLabel("loose 1", { exact: true }).fill("2");
   const breakageReason = `Broken bottles ${suffix}`;
-  await page.getByLabel("Reason", { exact: true }).fill(breakageReason); await page.getByRole("button", { name: "Record stock document", exact: true }).click();
+  await page.getByLabel("Reason", { exact: true }).fill(breakageReason); await page.getByRole("button", { name: "Record stock document", exact: true }).click(); await page.getByRole("dialog", { name: "Record liquor document" }).getByRole("button", { name: "Record document" }).click();
   await expect(receipt).toContainText("Breakage"); await expect(receipt).toContainText(breakageReason);
   await page.getByRole("tab", { name: "Stock Book", exact: true }).click(); await page.getByRole("button", { name: "Run stock book", exact: true }).click();
   const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: product.name, exact: true }) });

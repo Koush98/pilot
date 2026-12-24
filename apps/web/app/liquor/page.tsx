@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Download, Plus, RefreshCw, Trash2 } from "lucide-reac
 import { FormEvent, useEffect, useState } from "react";
 import { LiquorDocument, LiquorItem, LiquorWarehouse, ProductResponse, StockBookRow, TerminalContextResponse, createClient, login } from "../../lib/api";
 import { useRetailCommand } from "../../lib/use-retail-command";
+import { ConfirmDialog } from "../../components/ui";
 
 const today = () => new Date().toISOString().slice(0, 10);
 type Line = { productId: string; cases: number; loose: number; free: number };
@@ -18,6 +19,7 @@ export default function LiquorOperations() {
   const [lines, setLines] = useState<Line[]>([{ productId: "", cases: 0, loose: 0, free: 0 }]);
   const [productId, setProductId] = useState(""); const [search, setSearch] = useState(""); const [profileBusy, setProfileBusy] = useState(false);
   const [error, setError] = useState(""); const [loading, setLoading] = useState(true); const [book, setBook] = useState<StockBookRow[] | null>(null);
+  const [recordRequest, setRecordRequest] = useState<{ operation: string; targetId: string; body: Record<string, unknown> } | null>(null);
   const command = useRetailCommand(`pilot-liquor:${tenant}`);
   const canCatalog = permissions.includes("ManageCatalog"), canStock = permissions.includes("ManageInventory"), canReport = permissions.includes("ViewReports");
   async function refresh(api = client, grants = permissions) {
@@ -45,8 +47,7 @@ export default function LiquorOperations() {
   }
   async function submitDocument(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const data = new FormData(e.currentTarget);
-    if (!window.confirm(`Record ${kind}?`)) return;
-    await record({ operation: "stock", targetId: tenant, body: { terminalId: terminal, clientGeneratedId: crypto.randomUUID(), kind, warehouseId: warehouse, destinationWarehouseId: kind === "Transfer" ? data.get("destination") : null,
+    setRecordRequest({ operation: "stock", targetId: tenant, body: { terminalId: terminal, clientGeneratedId: crypto.randomUUID(), kind, warehouseId: warehouse, destinationWarehouseId: kind === "Transfer" ? data.get("destination") : null,
       businessDate: data.get("date"), financialYearStart: data.get("yearStart"), financialYearEnd: data.get("yearEnd"), supplier: data.get("supplier") ?? "", invoice: data.get("invoice") ?? "", transportPass: data.get("pass"), reason: data.get("reason"), lines } });
   }
   async function record(pending: { operation: string; targetId: string; body: Record<string, unknown> }) {
@@ -59,8 +60,8 @@ export default function LiquorOperations() {
     try { setBook(await client.liquorStockBook(warehouse, String(data.get("from")), String(data.get("to")))); } catch (e) { setError(e instanceof Error ? e.message : "Report failed."); } finally { setLoading(false); }
   }
   const year = new Date().getUTCFullYear() - (new Date().getUTCMonth() < 3 ? 1 : 0);
-  return <main className="admin-workspace liquor-workspace"><header className="topbar"><div><Link className="secondary-link" href="/"><ArrowLeft size={16}/>Back office</Link><h1>Liquor Operations</h1></div><button className="icon-button" title="Refresh liquor operations" aria-label="Refresh liquor operations" disabled={loading || command.busy} onClick={() => { setLoading(true); refresh().catch(e => setError(e.message)).finally(() => setLoading(false)); }}><RefreshCw size={18}/></button></header>
-    {(error || command.error) && <p role="alert" className="sync-error">{error || command.error}</p>}{loading && <p role="status">Loading...</p>}
+  return <main className="admin-workspace liquor-workspace"><ConfirmDialog open={!!recordRequest} title="Record liquor document" message={`Record ${kind} with the listed stock quantities?`} confirmLabel="Record document" danger onCancel={() => setRecordRequest(null)} onConfirm={() => { if (recordRequest) void record(recordRequest); setRecordRequest(null); }}/><header className="topbar"><div><Link className="secondary-link" href="/"><ArrowLeft size={16}/>Back office</Link><h1>Liquor Operations</h1></div><button className="icon-button" title="Refresh liquor operations" aria-label="Refresh liquor operations" disabled={loading || command.busy} onClick={() => { setLoading(true); refresh().catch(e => setError(e.message)).finally(() => setLoading(false)); }}><RefreshCw size={18}/></button></header>
+    {(error || command.error) && <p role="alert" className="sync-error">{error || command.error}</p>}{loading && !error && !command.error && <p role="status">Loading liquor operations…</p>}
     <div role="tablist" aria-label="Liquor views" className="admin-tabs">{["Items", ...(canStock ? ["Stock Documents"] : []), ...(canReport ? ["Stock Book"] : [])].map(t => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "selected" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
     {command.pending && <div className="toolbar"><span role="status">Pending command {String(command.pending.body.clientGeneratedId)}</span><button className="secondary-link" disabled={command.busy || !command.ready} onClick={() => record(command.pending!)}><RefreshCw size={16}/>Retry pending command</button></div>}
     {tab === "Items" && <section aria-label="Liquor items">{canCatalog && <><div className="stock-form"><label>Find product<input value={search} onChange={e => setSearch(e.target.value)}/></label><label>Catalog product<select value={productId} onChange={e => setProductId(e.target.value)}><option value="">Select product</option>{products.map(p => <option key={p.id} value={p.id}>{p.name} / {p.sku}</option>)}</select></label></div>

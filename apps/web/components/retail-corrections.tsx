@@ -6,6 +6,7 @@ import { Correction, CorrectionHistory, CorrectionQuote, RefundAllocation, SaleR
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { printReceipt } from "../lib/print-receipt";
 import { RetailCommand, useRetailCommand } from "../lib/use-retail-command";
+import { ConfirmDialog } from "./ui";
 
 export function RetailCorrections({ client, sale, onRecorded }: { client: ReturnType<typeof createClient>; sale: SaleResponse; onRecorded?: () => void }) {
   const [history, setHistory] = useState<CorrectionHistory | null>(null);
@@ -21,6 +22,7 @@ export function RetailCorrections({ client, sale, onRecorded }: { client: Return
   const [recorded, setRecorded] = useState<Correction | null>(null);
   const [error, setError] = useState("");
   const [quoting, setQuoting] = useState(false);
+  const [confirmRecord, setConfirmRecord] = useState(false);
   const command = useRetailCommand(`pilot-correction:${sale.id}`);
   useEffect(() => {
     let active = true;
@@ -48,8 +50,8 @@ export function RetailCorrections({ client, sale, onRecorded }: { client: Return
       setQuote(result); setRefunds(allocations);
     } catch (e) { setError(e instanceof Error ? e.message : "Quote failed."); } finally { setQuoting(false); }
   }
-  async function record() {
-    if (!command.pending && !window.confirm(`Record ${operation === "void" ? "void" : "return"} for ${sale.invoiceNumber}?`)) return;
+  async function record(confirmed = false) {
+    if (!command.pending && !confirmed) { setConfirmRecord(true); return; }
     const request = body(); request.refunds = refunds.filter(r => r.amount > 0);
     const result = await command.run<Correction>({ operation, targetId: sale.id, body: request }, (pending: RetailCommand) => client.recordCorrection(pending.targetId, pending.operation, pending.body));
     if (result) {
@@ -59,9 +61,9 @@ export function RetailCorrections({ client, sale, onRecorded }: { client: Return
     }
   }
   const returned = (id: string) => history?.corrections.flatMap(c => c.lines).filter(l => l.saleLineId === id).reduce((sum, l) => sum + l.quantity, 0) ?? 0;
-  return <section className="history-section retail-corrections" aria-label="Sale corrections"><div className="panel-title"><h2>Returns and Voids</h2><span>{history?.effectiveStatus ?? "Loading..."}</span></div>
+  return <section className="history-section retail-corrections" aria-label="Sale corrections"><ConfirmDialog open={confirmRecord} title={operation === "void" ? "Void sale" : "Record return"} message={`Record ${operation === "void" ? "void" : "return"} for ${sale.invoiceNumber}?`} confirmLabel={operation === "void" ? "Void sale" : "Record return"} danger onCancel={() => setConfirmRecord(false)} onConfirm={() => { setConfirmRecord(false); void record(true); }}/><div className="panel-title"><h2>Returns and Voids</h2><span>{history?.effectiveStatus ?? "Loading..."}</span></div>
     {(error || command.error) && <p className="sync-error" role="alert">{error || command.error}</p>}
-    {command.pending && <div className="toolbar"><span role="status">Pending command {String(command.pending.body.clientGeneratedId)}</span><button className="secondary-link" disabled={command.busy || !command.ready} onClick={record}><RefreshCw size={16}/>Retry pending command</button></div>}
+    {command.pending && <div className="toolbar"><span role="status">Pending command {String(command.pending.body.clientGeneratedId)}</span><button className="secondary-link" disabled={command.busy || !command.ready} onClick={() => void record()}><RefreshCw size={16}/>Retry pending command</button></div>}
     {(canReturn || canVoid) && !["Voided", "Returned"].includes(history?.effectiveStatus ?? "") && <>
       <form onSubmit={getQuote} className="retail-operation-form"><fieldset disabled={locked || !command.ready || !history || !!quote}>
         <div className="stock-form"><label>Operation<select value={operation} onChange={e => { setOperation(e.target.value); setQuote(null); }}>{canReturn && <option value="returns">Return</option>}{canVoid && <option value="void">Void sale</option>}</select></label>
@@ -71,7 +73,7 @@ export function RetailCorrections({ client, sale, onRecorded }: { client: Return
         <button className="secondary-link" disabled={!terminal}><RotateCcw size={16}/>Calculate reversal</button>
       </fieldset></form>
       {quote && <section aria-label="Refund allocation"><h3>Refund {formatMoney(quote.total)}</h3><fieldset disabled={locked}>{refunds.map((refund, i) => <div className="refund-row" key={refund.method}><label>{refund.method}<input aria-label={`Refund ${refund.method}`} type="number" min="0" max={quote.tenderAvailable[i].amount} step="0.01" value={refund.amount} onChange={e => setRefunds(list => list.map((r, n) => n === i ? { ...r, amount: Number(e.target.value) } : r))}/></label>{!["Cash", "Credit"].includes(refund.method) && <label>Operator refund reference<input aria-label={`Refund reference ${refund.method}`} maxLength={160} value={refund.reference ?? ""} onChange={e => setRefunds(list => list.map((r, n) => n === i ? { ...r, reference: e.target.value } : r))}/></label>}</div>)}</fieldset>
-        <div className="toolbar"><button className="primary-link" onClick={record} disabled={locked || Math.round(refunds.reduce((sum, r) => sum + r.amount, 0) * 100) !== Math.round(quote.total * 100) || refunds.some(r => r.amount > 0 && !["Cash", "Credit"].includes(r.method) && !r.reference?.trim())}><Check size={16}/>{operation === "void" ? "Void sale" : "Record return"}</button><button className="secondary-link" disabled={locked} onClick={() => setQuote(null)}>Edit reversal</button></div>
+        <div className="toolbar"><button className="primary-link" onClick={() => void record()} disabled={locked || Math.round(refunds.reduce((sum, r) => sum + r.amount, 0) * 100) !== Math.round(quote.total * 100) || refunds.some(r => r.amount > 0 && !["Cash", "Credit"].includes(r.method) && !r.reference?.trim())}><Check size={16}/>{operation === "void" ? "Void sale" : "Record return"}</button><button className="secondary-link" disabled={locked} onClick={() => setQuote(null)}>Edit reversal</button></div>
       </section>}
     </>}
     {recorded && <CorrectionReceipt correction={recorded} sale={sale}/>}
@@ -82,3 +84,4 @@ export function RetailCorrections({ client, sale, onRecorded }: { client: Return
 function CorrectionReceipt({ correction: c, sale }: { correction: Correction; sale: SaleResponse }) {
   return <section className="receipt correction-receipt" aria-label="Correction receipt"><div className="panel-title"><strong>{c.kind} {c.number}</strong><button className="icon-button" title="Print correction" aria-label="Print correction" onClick={() => printReceipt("correction")}><Printer size={16}/></button></div><span>Original invoice {sale.invoiceNumber}</span><time>{new Date(c.occurredAtUtc).toLocaleString()}</time><span>{c.reason}</span>{c.lines.map(l => <div key={l.saleLineId}>{sale.lines.find(s => s.id === l.saleLineId)?.productName} | {l.quantity} | {formatMoney(l.total)}<small>Taxable {formatMoney(l.taxableAmount)} | CGST {formatMoney(l.cgstAmount)} | SGST {formatMoney(l.sgstAmount)} | IGST {formatMoney(l.igstAmount)} | {l.restock ? "Restock" : "No restock"}</small></div>)}<strong>Refund {formatMoney(c.total)}</strong>{c.refunds.map(r => <span key={r.method}>{r.method} {formatMoney(r.amount)} {r.reference}</span>)}</section>;
 }
+

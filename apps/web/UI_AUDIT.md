@@ -34,3 +34,20 @@ Use these public product pages as workflow references for counter-first billing,
 - `npm run build`: passed.
 - `npm run test:e2e`: 7 passed before the screenshot capture test was added.
 - Existing checkout coverage verifies receipt preview actions and PDF output at three paper widths. Actual browser printer interaction remains outside automated coverage.
+
+## After changes
+
+- Step A split design tokens and page styles; Step B raises body, secondary text, input and touch target sizes; Step C adds shared page, field, tab, table, dialog, sheet, empty and error components.
+- Step D puts item search above the bill on phones, keeps the bill list as the primary scroll area, adds a fixed total/Pay bar, and opens payment in a bottom sheet. Desktop retains its two-column counter. Duplicate Paid/Left totals were removed from the billing footer.
+- Step E makes report tabs horizontally scrollable, collapses catalogue and report filters on phones, removes the duplicate Current stock heading, adds Cash drawer, People and Liquor to desktop navigation, and uses consistent `Rs` labels in the checkout UI.
+- The earlier receipt print reset was scoped to the saved receipt preview so it no longer turns the live POS bill into a full-screen fixed panel. Checkout E2E still verifies Share and Print output at 58mm, 80mm and A4.
+- Cash Drawer and Liquor no longer show a loading label together with a failed request. Item catalogue request errors have a retry action. Native confirmation prompts in Cash Drawer, Liquor documents, and returns/voids now use the shared accessible confirmation dialog. Administration still has one native prompt before disabling a user; several routes also still expose raw API error messages.
+- The real browser printer dialog remains unverified; automated coverage verifies the app’s generated print documents.
+
+After screenshots at the four requested viewport sizes are in [`artifacts/ui-audit/after`](artifacts/ui-audit/after/). The responsive test covers phone, tablet portrait and desktop layout, body and input font sizes, visible button touch heights, phone billing order and scroll, payment sheet access, and report tab overflow.
+
+## Final verification
+
+- `npm test`: passed (7 tests).
+- `npm run build`: passed.
+- `npm run test:e2e`: passed (8 tests).
