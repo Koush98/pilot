@@ -1,0 +1,41 @@
+/* Shared interaction and surface foundations. Page sizing lives beside each page. */
+button,
+input,
+select,
+textarea,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  outline-offset: 2px;
+}
+
+:where(.primary-link, .secondary-link, .icon-button, .table-action, .toolbar button) {
+  box-shadow: var(--shadow-sm);
+}
+
+:where(.primary-link, .secondary-link) {
+  border-radius: var(--radius-md);
+  font-weight: 700;
+}
+
+:where(.metric, .history-section, .item-catalog, .bill-search-panel, .current-bill-panel) {
+  box-shadow: var(--shadow-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
