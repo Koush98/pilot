@@ -81,6 +81,15 @@
 .mobile-payment-summary span { color: #d7e2ff; font-size: 14px; font-weight: 650; }
 .mobile-payment-summary strong { grid-column: 2; grid-row: 1 / span 2; color: #ffc247; font-size: 28px; font-variant-numeric: tabular-nums; }
 .payment-sheet .payment-panel { margin: 0; border: 0; padding: 0; }
+.payment-settlement {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  width: 100%;
+  margin: 4px 0;
+}
+.payment-settlement > span { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
+.payment-settlement strong { font-variant-numeric: tabular-nums; }
 
 @media screen and (max-width: 720px) {
   .pos {

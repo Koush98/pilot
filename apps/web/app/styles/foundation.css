@@ -2389,7 +2389,6 @@ h2 { color: #171c29; letter-spacing: -.025em; }
 .pilot-mobile-nav > a.active, .pilot-mobile-nav > button.active { background: #e7ebf4; color: #122f73; }
 .mobile-more-menu { border: 0; border-radius: 22px; background: #fff; box-shadow: 0 12px 36px rgba(21,29,47,.18); }
 .mobile-more-menu a { border-radius: 14px; }
-.pilot-sidebar nav a[href="/sales"], .pilot-sidebar nav a[href="/accounts"], .pilot-sidebar nav a[href="/#payments"], .mobile-more-menu a[href="/sales"], .mobile-more-menu a[href="/accounts"], .mobile-more-menu a[href="/#payments"] { display: none; }
 .workspace { min-width: 0; padding: clamp(18px, 2.5vw, 34px); background: var(--bg); }
 .topbar { margin-bottom: 22px; }
 .topbar h1 { margin: 0; }
