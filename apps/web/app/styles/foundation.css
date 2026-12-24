@@ -2667,7 +2667,9 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
   .current-bill-panel .bill-actions > .complete-sale { grid-column: 1 / -1; grid-row: 1; min-height: 46px; }
   .current-bill-panel .bill-actions > button:not(.complete-sale):first-child { grid-column: 1; grid-row: 2; }
   .current-bill-panel .bill-actions > button:not(.complete-sale):nth-child(2) { grid-column: 2; grid-row: 2; }
-  .reports-workspace .report-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 15px 0 13px; }
+  .reports-workspace .report-tabs { display: flex; grid-template-columns: none; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 15px 0 13px; padding: 5px 12px; scrollbar-width: none; }
+  .reports-workspace .report-tabs::-webkit-scrollbar { display: none; }
+  .reports-workspace .report-tabs button { flex: 0 0 auto; width: auto; }
   .reports-workspace .report-filter-panel { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; padding: 14px; }
   .reports-workspace .report-filter-panel > button { grid-column: 1 / -1; width: 100%; }
   .reports-workspace .metrics { grid-template-columns: 1fr; gap: 9px; }
@@ -2807,6 +2809,7 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
 
 /* One-screen mobile checkout: keep the bill and item lookup together. */
 @media screen and (max-width: 720px) {
+  .current-bill-panel { position: static !important; inset: auto !important; width: auto !important; height: auto !important; }
   .pos { display: flex; flex-direction: column; height: calc(100dvh - 110px - env(safe-area-inset-bottom)); min-height: 400px; padding: 8px 10px; }
   .pos-header { margin-bottom: 8px; }
   .pos-workspace { display: grid; flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(64px, 1fr) auto auto; align-content: stretch; gap: 6px; }
@@ -2847,22 +2850,22 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
 }
 @media print {
   html, body { min-height: 0 !important; margin: 0 !important; }
-  html body:has(.receipt:not(.correction-receipt)) .app-frame { display: block !important; width: auto !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }
-  html body:has(.receipt:not(.correction-receipt)) .app-frame > .pilot-sidebar,
-  html body:has(.receipt:not(.correction-receipt)) .app-frame > .pilot-mobile-nav,
-  html body:has(.receipt:not(.correction-receipt)) .app-frame > .app-main > :not(:has(.receipt:not(.correction-receipt))),
-  html body:has(.receipt:not(.correction-receipt)) .workspace:has(.receipt:not(.correction-receipt)) > :not(:has(.receipt:not(.correction-receipt))),
-  html body:has(.receipt:not(.correction-receipt)) .pos:has(.receipt:not(.correction-receipt)) > :not(:has(.receipt:not(.correction-receipt))),
-  html body:has(.receipt:not(.correction-receipt)) .pos-workspace:has(.receipt:not(.correction-receipt)) > :not(:has(.receipt:not(.correction-receipt))),
-  html body:has(.receipt:not(.correction-receipt)) .current-bill-panel:has(.receipt:not(.correction-receipt)) > :not(:has(.receipt:not(.correction-receipt))),
-  html body:has(.receipt:not(.correction-receipt)) .bill-cart-wrap:has(.receipt:not(.correction-receipt)) > :not(:has(.receipt:not(.correction-receipt))) { display: none !important; }
-  html body:has(.receipt:not(.correction-receipt)) .app-frame > .app-main,
-  html body:has(.receipt:not(.correction-receipt)) .workspace:has(.receipt:not(.correction-receipt)),
-  html body:has(.receipt:not(.correction-receipt)) .pos:has(.receipt:not(.correction-receipt)),
-  html body:has(.receipt:not(.correction-receipt)) .pos-workspace:has(.receipt:not(.correction-receipt)),
-  html body:has(.receipt:not(.correction-receipt)) .current-bill-panel:has(.receipt:not(.correction-receipt)),
-  html body:has(.receipt:not(.correction-receipt)) .bill-cart-wrap:has(.receipt:not(.correction-receipt)),
-  html body:has(.receipt:not(.correction-receipt)) .saved-receipt-preview:has(.receipt:not(.correction-receipt)) { display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .app-frame { display: block !important; width: auto !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .app-frame > .pilot-sidebar,
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .app-frame > .pilot-mobile-nav,
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .app-frame > .app-main > :not(:has(.saved-receipt-preview .receipt:not(.correction-receipt))),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .workspace:has(.saved-receipt-preview .receipt:not(.correction-receipt)) > :not(:has(.saved-receipt-preview .receipt:not(.correction-receipt))),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .pos:has(.saved-receipt-preview .receipt:not(.correction-receipt)) > :not(:has(.saved-receipt-preview .receipt:not(.correction-receipt))),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .pos-workspace:has(.saved-receipt-preview .receipt:not(.correction-receipt)) > :not(:has(.saved-receipt-preview .receipt:not(.correction-receipt))),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .current-bill-panel:has(.saved-receipt-preview .receipt:not(.correction-receipt)) > :not(:has(.saved-receipt-preview .receipt:not(.correction-receipt))),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .bill-cart-wrap:has(.saved-receipt-preview .receipt:not(.correction-receipt)) > :not(:has(.saved-receipt-preview .receipt:not(.correction-receipt))) { display: none !important; }
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .app-frame > .app-main,
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .workspace:has(.saved-receipt-preview .receipt:not(.correction-receipt)),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .pos:has(.saved-receipt-preview .receipt:not(.correction-receipt)),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .pos-workspace:has(.saved-receipt-preview .receipt:not(.correction-receipt)),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .current-bill-panel:has(.saved-receipt-preview .receipt:not(.correction-receipt)),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .bill-cart-wrap:has(.saved-receipt-preview .receipt:not(.correction-receipt)),
+  html body:has(.saved-receipt-preview .receipt:not(.correction-receipt)) .saved-receipt-preview:has(.receipt:not(.correction-receipt)) { display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
   html body .receipt.paper-A4 { position: relative !important; inset: auto !important; display: block !important; box-sizing: border-box !important; width: 186mm !important; max-width: none !important; min-height: 268mm !important; margin: 0 auto !important; padding: 6mm !important; overflow: visible !important; border: 2px solid #aab8c5 !important; border-radius: 0 !important; background: #fff !important; color: #162638 !important; font-size: 12px !important; line-height: 1.45 !important; box-shadow: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html body .receipt.paper-A4 .a4-invoice { min-height: 254mm; grid-template-rows: auto auto auto auto 1fr; gap: 5mm; }
   html body .receipt.paper-A4 .a4-invoice-table-wrap { overflow: visible; }
