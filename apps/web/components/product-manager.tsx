@@ -5,6 +5,7 @@ import { Pencil, Plus, Save, X } from "lucide-react";
 import { CategoryResponse, PagedResponse, ProductResponse, TaxCategoryResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ProductImport } from "./product-import";
+import { EmptyState, ErrorState } from "./ui";
 
 const newSku = () => `P-${crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`;
 const unitOptions = [
@@ -28,6 +29,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [loadingItems, setLoadingItems] = useState(true);
   const [busy, setBusy] = useState(false);
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [categoryId, setCategoryId] = useState("");
@@ -57,9 +59,10 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     return <label className="item-filter-control"><span>{label}</span><select aria-label={`Filter by ${label}`} value={filters[key]} onChange={event => setFilters(current => ({ ...current, [key]: event.target.value }))}><option value="">All</option>{filterOptions[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
   }
   useEffect(() => {
-    if (!client) return;
+    if (!client) { setLoadingItems(true); return; }
     let cancelled = false;
-    const timer = setTimeout(() => client.productPage(query, 1, 100, false).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(e => { if (!cancelled) setLoadError(e instanceof Error ? e.message : "Could not load items."); }), 180);
+    setLoadingItems(true);
+    const timer = setTimeout(() => client.productPage(query, 1, 100, false).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(() => { if (!cancelled) setLoadError("Items could not be loaded. Check your connection and try again."); }).finally(() => { if (!cancelled) setLoadingItems(false); }), 180);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [client, query, revision]);
   useEffect(() => { setSelected([]); }, [query]);
@@ -137,21 +140,23 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     <div className="panel-title"><h2>Items</h2><button className="primary-link" disabled={!client} onClick={openNewItem}><Plus size={18}/>Add item</button></div>
     <ProductImport client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
     <label className="item-search">Find item<input aria-label="Find an item" placeholder="Type an item name, brand, size or type" value={query} onChange={e => setQuery(e.target.value)}/></label>
-    {loadError && <p role="alert" className="sync-error">{loadError} <button type="button" className="secondary-link" onClick={() => setRevision(value => value + 1)}>Retry</button></p>}
+    {loadError && <ErrorState message={loadError} onRetry={() => setRevision(value => value + 1)} retryLabel="Retry" loading={loadingItems}/>}
     <details className="item-mobile-filters"><summary>Filter items{activeFilterCount > 0 ? ` · ${activeFilterCount} active` : ""}</summary><div className="item-filter-grid">{columnFilter("category", "Category")}{columnFilter("brand", "Brand")}{columnFilter("size", "Size")}{columnFilter("type", "Type")}{columnFilter("unit", "Unit")}{columnFilter("gst", "GST")}</div></details>
     {activeFilterCount > 0 && <button type="button" className="item-clear-filters" onClick={() => setFilters({ category: "", brand: "", size: "", type: "", unit: "", gst: "" })}>Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
-    {error && <p role="alert" className="sync-error">{error}</p>}
+    {error && <ErrorState message={error} />}
     {success && <div className="item-success" role="status"><span>✓ {success}</span><button type="button" aria-label="Dismiss message" onClick={() => setSuccess("")}>×</button></div>}
     <div className="item-selection-toolbar"><label><input type="checkbox" checked={shownItems.length > 0 && shownItems.every(item => selected.includes(item.id))} onChange={event => setSelected(current => event.target.checked ? [...new Set([...current, ...shownItems.map(item => item.id)])] : current.filter(id => !shownItems.some(item => item.id === id)))}/> Select visible items</label><span>{selected.length} selected</span><button type="button" className="secondary-link" disabled={selected.length !== 1 || busy} onClick={() => { const item = loadedItems.find(p => p.id === selected[0]); if (item) openEditItem(item); }}>Edit item</button><button type="button" className="secondary-link" disabled={!selected.length || busy} onClick={() => { setError(""); setBulkEdit(true); }}>Edit selected</button><button type="button" className="secondary-link" disabled={!selected.length || busy} onClick={() => setConfirmDelete(true)}>Delete selected</button></div>
-    <div className="table-scroll"><table className="items-table"><thead><tr><th>Select</th><th>Name</th><th>{columnFilter("category", "Category")}</th><th>{columnFilter("brand", "Brand")}</th><th>{columnFilter("size", "Size")}</th><th>{columnFilter("type", "Type")}</th><th>Description</th><th>Buying</th><th>Selling</th><th>{columnFilter("gst", "GST")}</th><th>{columnFilter("unit", "Unit")}</th><th>Multiple</th><th></th></tr></thead><tbody>
+    {loadingItems && !result && !loadError && <div className="item-loading-state" role="status">Loading items…</div>}
+    {!loadingItems && result?.items.length === 0 && !query && activeFilterCount === 0 && <EmptyState title="No items yet" description="Add an item or upload your item list to get started." className="item-empty-state" />}
+    {result && <div className="table-scroll"><table className="items-table"><thead><tr><th>Select</th><th>Name</th><th>{columnFilter("category", "Category")}</th><th>{columnFilter("brand", "Brand")}</th><th>{columnFilter("size", "Size")}</th><th>{columnFilter("type", "Type")}</th><th>Description</th><th>Buying</th><th>Selling</th><th>{columnFilter("gst", "GST")}</th><th>{columnFilter("unit", "Unit")}</th><th>Multiple</th><th></th></tr></thead><tbody>
       {shownItems.map(p => <tr key={p.id}>
         <td data-label="Select" className="item-select-cell"><input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.includes(p.id)} onChange={event => setSelected(current => event.target.checked ? [...current, p.id] : current.filter(id => id !== p.id))}/></td>
         <td data-label="Name" className="item-card-name">{p.name}</td><td data-label="Category">{categories.find(category => category.id === p.categoryId)?.name ?? "—"}</td><td data-label="Brand">{p.brand || "—"}</td><td data-label="Size">{p.size || "—"}</td><td data-label="Type">{p.type || "—"}</td><td data-label="Description">{p.description || "—"}</td>
         <td data-label="Buying">{formatMoney(p.buyingPrice)}</td><td data-label="Selling">{formatMoney(p.price)}</td><td data-label="GST">{(taxes.find(t => t.id === p.taxCategoryId)?.rate ?? 0) * 100}%</td><td data-label="Unit">{p.unitOfMeasure}</td><td data-label="Multiple">{p.unitMultiple}</td>
         <td data-label="Edit"><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" onClick={() => openEditItem(p)}><Pencil size={17}/></button></td>
       </tr>)}
-      {result && shownItems.length === 0 && <tr><td colSpan={13} className="item-empty">{activeFilterCount ? "No items match these filters." : query ? "No items match that search." : "No items yet. Add an item or upload your item list."}</td></tr>}
-    </tbody></table></div>
+      {result && shownItems.length === 0 && (query || activeFilterCount > 0) && <tr><td colSpan={13} className="item-empty">{activeFilterCount ? "No items match these filters." : "No items match that search."}</td></tr>}
+    </tbody></table></div>}
     {activeFilterCount > 0 && result && <p className="item-count">Showing {shownItems.length} of {result.items.length} loaded items.</p>}
     {result && result.totalCount > result.items.length && <p className="item-count">Showing {result.items.length} of {result.totalCount}. Search by item name, brand, size or type to find more.</p>}
     {bulkEdit && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Edit selected items" className="product-editor item-editor"><div className="panel-title"><h2>Edit {selected.length} selected items</h2><button className="icon-button" aria-label="Close" onClick={() => setBulkEdit(false)} disabled={busy}><X size={18}/></button></div><form className="form-panel item-form" onSubmit={updateSelected}><label>Field<select name="field"><option value="brand">Brand</option><option value="size">Size</option><option value="type">Type</option><option value="buyingPrice">Buying price</option><option value="price">Selling price</option></select></label><label>New value<input name="value" required maxLength={160}/></label>{error && <p role="alert" className="sync-error">{error}</p>}<div className="item-form-actions"><button className="primary-link" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button><button type="button" className="secondary-link" onClick={() => setBulkEdit(false)} disabled={busy}>Cancel</button></div></form></section></div>}

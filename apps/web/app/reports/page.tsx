@@ -68,11 +68,11 @@ export default function ReportsPage() {
         const [customerRows, purchaseRows, paymentRows] = await Promise.all([api.customerBalances(), api.purchases(undefined, undefined, party), api.supplierPayments()]);
         setCustomers(customerRows); setPurchases(purchaseRows); setPayments(paymentRows);
       } else setGst(await api.gstPreparation(from, to));
-    } catch (e) { if (currentRequest === requestId.current) setError(e instanceof Error ? e.message : "Report could not be loaded."); }
+    } catch { if (currentRequest === requestId.current) setError("Reports could not be loaded. Check your connection and try again."); }
     finally { if (currentRequest === requestId.current) setLoading(false); }
   }, [client, tab, from, to, party, customerId, salesPage]);
 
-  useEffect(() => { let cancelled = false; login().then(auth => { if (cancelled) return; const api = createClient(auth.accessToken); setClient(api); }).catch(e => setError(e.message)); return () => { cancelled = true; }; }, []);
+  useEffect(() => { let cancelled = false; login().then(auth => { if (cancelled) return; const api = createClient(auth.accessToken); setClient(api); }).catch(() => setError("Reports could not be opened. Check your connection and try again.")); return () => { cancelled = true; }; }, []);
   useEffect(() => { if (client) void refresh(client); }, [client, tab, from, to, refresh]);
 
   const totals = useMemo(() => ({

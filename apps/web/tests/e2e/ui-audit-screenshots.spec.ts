@@ -35,6 +35,7 @@ test("capture requested billing, items and reports viewport references", async (
 
     for (const route of ["/items", "/reports"]) {
       await page.goto(route);
+      if (route === "/items") await expect(page.locator(".item-loading-state")).toBeHidden();
       if (route === "/reports") {
         await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
         await page.waitForTimeout(500);

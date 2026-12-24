@@ -204,13 +204,13 @@ export default function PosPage() {
               <label>Brand<select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setSearchOpen(true); setItemFilters(current => ({ ...current, brand: e.target.value })); }}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
               <button type="button" className={inStockOnly ? "active" : ""} aria-pressed={inStockOnly} onClick={() => setInStockOnly(value => !value)}>In stock</button>
             </div>
-            <div className={`quick-grid product-results ${searchOpen && searchIsActive ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map((p, index) => {
+            {searchIsActive && (visibleProducts.length > 0 || matchedSearchKey === searchKey) && <div className={`quick-grid product-results ${searchOpen ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map((p, index) => {
               const stock = stockBalances.find(balance => balance.productId === p.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
               const stockText = !p.isStockTracked ? "Non-stock" : stock <= 0 ? "Out of stock" : stock <= 3 ? `Low · ${stock} left` : `${stock} in stock`;
               const stockTone = !p.isStockTracked ? "neutral" : stock <= 0 ? "out" : stock <= 3 ? "low" : "available";
               return <button className={`product-tile ${searchIsActive && index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onPointerDown={e => e.preventDefault()} onClick={() => { add(p); setQuery(""); setMatchedSearchKey(""); }}><span>{p.name}</span><small>{[p.brand, p.size || p.type].filter(Boolean).join(" · ")}</small><strong>{formatMoney(p.price)}</strong><em className={`stock-pill ${stockTone}`}>{stockText}</em></button>;
-            })}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() ? "No matching items. Try another search or category." : "No items yet. Add items or upload a CSV from Items."}</p>}</div>
-            <div className="product-results-count">Showing {Math.min(5, inStockOnly ? visibleProducts.length : resultCount)} of {inStockOnly ? visibleProducts.length : resultCount} items</div>
+            })}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : "No matching items. Try another search or category."}</p>}</div>}
+            {searchIsActive && visibleProducts.length > 0 && <div className="product-results-count">Showing {Math.min(5, inStockOnly ? visibleProducts.length : resultCount)} of {inStockOnly ? visibleProducts.length : resultCount} items</div>}
           </div>
         </section>
       </section>

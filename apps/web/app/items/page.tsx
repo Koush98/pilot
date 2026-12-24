@@ -17,7 +17,7 @@ export default function ItemsPage() {
       const [categoryList, taxList] = await Promise.all([api.categories(), api.taxCategories()]);
       if (cancelled) return;
       setClient(api); setCategories(categoryList); setTaxes(taxList);
-    }).catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load items."); });
+    }).catch(() => { if (!cancelled) setError("Items could not be loaded. Check your connection and try again."); });
     return () => { cancelled = true; };
   }, []);
   return <main className="shell"><section className="workspace items-workspace">
