@@ -84,6 +84,18 @@ test("administration persists users and roles, reviews audit and immediately rev
     const denied = await colleague.request.get("/api/v1/audit", { headers: { Authorization: `Bearer ${token}` } });
     expect(denied.status()).toBe(403);
   } finally { await colleagueContext.close(); }
+  await page.getByRole("tab", { name: "Users", exact: true }).click();
+  await page.getByLabel("Search users").fill(email);
+  await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+  await page.getByRole("button", { name: `Edit ${userName} revised`, exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Edit user", exact: true });
+  await dialog.getByLabel("Active", { exact: true }).uncheck();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  const disableConfirmation = page.getByRole("dialog", { name: "Disable user?", exact: true });
+  await expect(disableConfirmation).toBeVisible();
+  await expect(disableConfirmation).toContainText("revoke their active sessions");
+  await disableConfirmation.getByRole("button", { name: "Disable user", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Disabled", exact: true })).toBeVisible();
 });
 
 test("cashier cannot open administration or audit APIs", async ({ page }) => {

@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, FileSearch, KeyRound, Pencil, Plu
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AdminRole, AdminUser, AuditEntry, CategoryResponse, createClient, login, PagedResponse } from "../../lib/api";
+import { ConfirmDialog } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
 type Tab = "Users" | "Roles" | "Audit" | "Categories";
@@ -124,12 +125,17 @@ function Editor({ editor, client, roles, permissions, onClose, onSaved }: { edit
   const [error, setError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   const [userRole, setUserRole] = useState(editor.user?.roleIds[0] ?? "worker");
+  const [confirmDisable, setConfirmDisable] = useState(false);
+  const pendingForm = useRef<FormData | null>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   const title = editor.kind === "password" ? `Reset password: ${editor.user!.displayName}` : editor.kind === "role" ? (editor.role ? "Edit role" : "New role") : editor.user ? "Edit user" : "New user";
-  async function save(event: FormEvent<HTMLFormElement>) {
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (editor.kind === "user" && editor.user?.isActive && !form.has("active") && !window.confirm(`Disable ${editor.user.displayName} and revoke their sessions?`)) return;
+    if (editor.kind === "user" && editor.user?.isActive && !form.has("active")) { pendingForm.current = form; setConfirmDisable(true); return; }
+    void persist(form);
+  }
+  async function persist(form: FormData) {
     setBusy(true); setError("");
     try {
       if (editor.kind === "role") await client.saveRole(editor.role?.id ?? null, { name: form.get("name"), permissions: form.getAll("permissions"), version: editor.role?.version });
@@ -147,7 +153,7 @@ function Editor({ editor, client, roles, permissions, onClose, onSaved }: { edit
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); } finally { setBusy(false); }
   }
-  return <dialog ref={ref} className="admin-dialog" aria-labelledby="editor-title" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}><form onSubmit={save}>
+  return <><dialog ref={ref} className="admin-dialog" aria-labelledby="editor-title" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}><form onSubmit={save}>
     <header className="panel-title"><h2 id="editor-title">{title}</h2><button type="button" className="icon-button" aria-label="Close editor" title="Close editor" disabled={busy} onClick={onClose}><X size={18}/></button></header>
     {editor.kind !== "password" && <label>Name<input name="name" required maxLength={editor.kind === "role" ? 80 : 160} defaultValue={editor.user?.displayName ?? editor.role?.name} autoComplete="off"/></label>}
     {editor.kind === "user" && <><label>Email<input name="email" type="email" required maxLength={220} readOnly={!!editor.user} defaultValue={editor.user?.email} autoComplete="off"/></label>{editor.user && <label className="check-label"><input name="active" type="checkbox" defaultChecked={editor.user.isActive}/>Active</label>}</>}
@@ -155,7 +161,7 @@ function Editor({ editor, client, roles, permissions, onClose, onSaved }: { edit
     {editor.kind === "role" && <fieldset><legend>Permissions</legend><div className="admin-checks">{permissions.map(p => <label className="check-label" key={p}><input type="checkbox" name="permissions" value={p} defaultChecked={editor.role?.permissions.includes(p)}/>{p}</label>)}</div></fieldset>}
     {editor.kind === "user" && <label>Role<select aria-label="Role" value={userRole} onChange={event => setUserRole(event.target.value)}><option value="worker">Worker</option><option value="manager">Manager</option>{roles.filter(role => !["manager", "worker"].includes(role.name.toLowerCase()) || editor.user?.roleIds.includes(role.id)).map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</select><small>Worker can make sales. Manager can manage items, stock and reports. Create a custom role in the Roles tab.</small></label>}
     {error && <p className="sync-error" role="alert">{error}</p>}<button className="primary-link" disabled={busy}><Save size={16}/>{busy ? "Saving..." : editor.kind === "password" ? "Reset password" : "Save"}</button>
-  </form></dialog>;
+  </form></dialog><ConfirmDialog open={confirmDisable} title="Disable user?" message={`Disable ${editor.user?.displayName ?? "this user"} and revoke their active sessions?`} confirmLabel="Disable user" danger onCancel={() => { pendingForm.current = null; setConfirmDisable(false); }} onConfirm={() => { const form = pendingForm.current; pendingForm.current = null; setConfirmDisable(false); if (form) void persist(form); }}/></>;
 }
 
 function AuditDialog({ entry, onClose }: { entry: AuditEntry; onClose: () => void }) {

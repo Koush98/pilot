@@ -54,19 +54,21 @@ export function CardList<T>({ items, render, getKey, label, className = "" }: { 
   </div>;
 }
 
-type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; footer?: ReactNode };
+type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; footer?: ReactNode; describedBy?: string };
 
-export function Dialog({ open, onClose, title, children, className = "", footer }: DialogProps) {
+export function Dialog({ open, onClose, title, children, className = "", footer, describedBy }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeNotified = useRef(false);
   const titleId = useId();
+  const requestClose = () => { if (closeNotified.current) return; closeNotified.current = true; onClose(); };
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (open && !element.open) element.showModal();
+    if (open && !element.open) { closeNotified.current = false; element.showModal(); queueMicrotask(() => element.querySelector<HTMLButtonElement>(".ui-dialog-header button")?.focus()); }
     if (!open && element.open) element.close();
   }, [open]);
-  return <dialog ref={dialog} className={`ui-dialog ${className}`.trim()} aria-labelledby={titleId} onClick={event => { if (event.target === dialog.current) onClose(); }} onCancel={event => { event.preventDefault(); onClose(); }} onClose={() => { if (open) onClose(); }}>
-    <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2><Button variant="quiet" className="icon-button" aria-label={`Close ${title}`} onClick={onClose}>×</Button></header>
+  return <dialog ref={dialog} className={`ui-dialog ${className}`.trim()} aria-labelledby={titleId} aria-describedby={describedBy} onClick={event => { if (event.target === dialog.current) requestClose(); }} onCancel={event => { event.preventDefault(); requestClose(); }} onClose={() => { if (open) requestClose(); }}>
+    <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2><Button variant="quiet" className="icon-button" aria-label={`Close ${title}`} onClick={requestClose}>×</Button></header>
     <div className="ui-dialog-body">{children}</div>
     {footer && <footer className="ui-dialog-footer">{footer}</footer>}
   </dialog>;
@@ -77,7 +79,8 @@ export function Sheet({ open, onClose, title, children, className = "", footer }
 }
 
 export function ConfirmDialog({ open, title, message, confirmLabel = "Confirm", danger = false, onConfirm, onCancel }: { open: boolean; title: string; message: string; confirmLabel?: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
-  return <Dialog open={open} onClose={onCancel} title={title} footer={<><Button onClick={onCancel}>Cancel</Button><Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>{confirmLabel}</Button></>}><p>{message}</p></Dialog>;
+  const descriptionId = useId();
+  return <Dialog open={open} onClose={onCancel} title={title} describedBy={descriptionId} footer={<><Button onClick={onCancel}>Cancel</Button><Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>{confirmLabel}</Button></>}><p id={descriptionId}>{message}</p></Dialog>;
 }
 
 export function EmptyState({ title, description, action, className = "" }: { title: string; description?: string; action?: ReactNode; className?: string }) {
