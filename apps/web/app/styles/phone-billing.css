@@ -1,9 +1,0 @@
-/* Phone billing layout overrides legacy grid placement in foundation.css. */
-@media screen and (max-width: 720px) {
-  .pos-workspace { grid-template-rows: auto minmax(0, 1fr) !important; }
-  .pos-left { grid-row: 1 !important; }
-  .bill-search-panel { grid-row: auto !important; }
-  .current-bill-panel { display: flex !important; grid-row: 2 !important; }
-  .current-bill-panel > .panel-title { display: flex !important; }
-  .bill-customer-controls { grid-row: auto !important; }
-}
