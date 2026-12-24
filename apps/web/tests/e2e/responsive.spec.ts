@@ -124,8 +124,8 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   const customerBox = await page.getByLabel("Customer", { exact: true }).boundingBox();
   const mobileSearchBox = await page.getByLabel("Scan barcode or search product").boundingBox();
   const billListBox = await page.locator(".bill-cart-wrap").boundingBox();
-  expect(mobileSearchBox!.y).toBeLessThan(customerBox!.y);
-  expect(customerBox!.y).toBeLessThan(billListBox!.y);
+  expect(customerBox!.y).toBeLessThan(mobileSearchBox!.y);
+  expect(mobileSearchBox!.y).toBeLessThan(billListBox!.y);
   const mobileSearch = page.getByLabel("Scan barcode or search product");
   await mobileSearch.fill("MILK-1L");
   await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();

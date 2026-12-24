@@ -1292,11 +1292,14 @@
   .pos { height: calc(100dvh - 172px - env(safe-area-inset-bottom, 0px)); gap: 0; padding: 6px 8px; }
   .pos-header { display: none !important; }
   .pos-workspace {
-    grid-template-rows: minmax(0, 1.3fr) minmax(132px, .7fr);
+    grid-template-rows: minmax(0, 1.45fr) minmax(110px, .55fr);
     gap: 6px;
   }
   .pos-left { height: 100%; overflow: hidden; }
-  .bill-search-panel { height: 100%; padding: 7px; border-radius: 15px; }
+  .bill-search-panel { height: 100%; display: grid; grid-template-rows: 44px minmax(0, 1fr); gap: 5px; padding: 7px; border-radius: 15px; }
+  .bill-search-panel .bill-customer-controls { min-width: 0; padding: 0 6px; }
+  .bill-search-panel .bill-customer-controls .customer-picker { gap: 5px; }
+  .bill-search-panel .bill-customer-controls .customer-picker-select { font-size: 12px; }
   .bill-item-search {
     height: 100%;
     grid-template-rows: 44px auto minmax(0, 1fr);
@@ -1331,9 +1334,6 @@
 
   .current-bill-panel { gap: 5px; padding: 7px; border-radius: 15px; }
   .current-bill-panel > .panel-title { display: none !important; }
-  .current-bill-panel .bill-customer-controls { padding: 4px 6px; }
-  .current-bill-panel .bill-customer-controls .customer-picker { gap: 5px; }
-  .current-bill-panel .bill-customer-controls .customer-picker-select { font-size: 12px; }
   .current-bill-panel .bill-cart-wrap { padding: 5px; }
   .current-bill-panel .bill-row { min-height: 46px; gap: 4px; }
   .current-bill-panel .bill-row-item strong { font-size: 13px; }
