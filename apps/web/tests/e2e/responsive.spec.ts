@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-const widths = [360, 390, 768, 1024, 1366];
+const viewports = [
+  { width: 360, height: 780 },
+  { width: 390, height: 844 },
+  { width: 412, height: 915 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 900 },
+  { width: 1366, height: 768 }
+];
 const privateRoutes = [
   "/",
   "/items",
@@ -22,8 +29,9 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   for (const route of ["/login", "/register"]) {
     await page.goto(route, { waitUntil: "domcontentloaded" });
     await page.getByRole("main").waitFor();
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      const width = viewport.width;
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
     }
@@ -39,10 +47,24 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   for (const route of privateRoutes) {
     await page.goto(route, { waitUntil: "domcontentloaded" });
     await page.getByRole("main").first().waitFor();
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      const width = viewport.width;
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
+      if (width <= 720) {
+        const clearance = await page.evaluate(() => {
+          document.documentElement.style.scrollBehavior = "auto";
+          const appMain = document.querySelector<HTMLElement>(".app-main")!;
+          const nav = document.querySelector<HTMLElement>(".pilot-mobile-nav")!;
+          const marker = document.createElement("div"); marker.style.height = "1px"; marker.setAttribute("aria-hidden", "true"); appMain.append(marker);
+          window.scrollTo(0, document.body.scrollHeight);
+          const result = { contentBottom: marker.getBoundingClientRect().bottom, navTop: nav.getBoundingClientRect().top, paddingBottom: Number.parseFloat(getComputedStyle(appMain).paddingBottom), navHeight: nav.getBoundingClientRect().height };
+          marker.remove(); return result;
+        });
+        expect(clearance.paddingBottom, `${route} app shell needs room for the fixed navigation`).toBeGreaterThanOrEqual(clearance.navHeight - 1);
+        expect(clearance.contentBottom, `${route} content should scroll above mobile navigation at ${width}px`).toBeLessThanOrEqual(clearance.navTop + 1);
+      }
       if (route === "/reports") {
         const tabs = page.getByRole("navigation", { name: "Report type" });
         const sizes = await tabs.getByRole("button").evaluateAll(buttons => buttons.map(button => ({ x: button.getBoundingClientRect().x, y: button.getBoundingClientRect().y, width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
@@ -60,7 +82,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
     }
   }
 
-  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   const desktopNav = page.getByRole("navigation", { name: "Pilot sections" });
   await expect(desktopNav.getByRole("link", { name: "Sales history" })).toBeVisible();
