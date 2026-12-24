@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+
+type PageHeaderProps = {
+  title: string;
+  eyebrow?: string;
+  description?: string;
+  actions?: ReactNode;
+  className?: string;
+};
+
+export function PageHeader({ title, eyebrow, description, actions, className = "" }: PageHeaderProps) {
+  return <header className={`topbar page-header ${className}`.trim()}>
+    <div className="page-header-copy">
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+      <h1>{title}</h1>
+      {description && <p className="muted">{description}</p>}
+    </div>
+    {actions && <div className="toolbar page-header-actions">{actions}</div>}
+  </header>;
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "quiet" | "danger" };
+
+export function Button({ variant = "secondary", className = "", type = "button", ...props }: ButtonProps) {
+  const variantClass = variant === "primary" ? "primary-link" : variant === "danger" ? "ghost-danger" : variant === "quiet" ? "ui-button-quiet" : "secondary-link";
+  return <button {...props} type={type} className={`ui-button ${variantClass} ${className}`.trim()} />;
+}
+
+export function Field({ label, htmlFor, hint, error, children, className = "" }: { label: string; htmlFor?: string; hint?: string; error?: string; children: ReactNode; className?: string }) {
+  const helpId = useId();
+  return <label className={`ui-field ${className}`.trim()} htmlFor={htmlFor}>
+    <span className="ui-field-label">{label}</span>
+    {children}
+    {hint && <span id={helpId} className="ui-field-hint">{hint}</span>}
+    {error && <span className="ui-field-error" role="alert">{error}</span>}
+  </label>;
+}
+
+export function Tabs<T extends string>({ label, value, items, onChange, className = "" }: { label: string; value: T; items: readonly T[]; onChange: (value: T) => void; className?: string }) {
+  return <nav className={`ui-tabs ${className}`.trim()} aria-label={label}>
+    {items.map(item => <button key={item} type="button" className={value === item ? "active" : ""} aria-pressed={value === item} onClick={() => onChange(item)}>{item}</button>)}
+  </nav>;
+}
+
+export function DataTable({ label, children, className = "" }: { label?: string; children: ReactNode; className?: string }) {
+  return <div className={`table-scroll ui-data-table ${className}`.trim()} role={label ? "region" : undefined} aria-label={label} tabIndex={0}>{children}</div>;
+}
+
+export function CardList<T>({ items, render, getKey, label, className = "" }: { items: readonly T[]; render: (item: T, index: number) => ReactNode; getKey: (item: T, index: number) => string; label: string; className?: string }) {
+  return <div className={`ui-card-list ${className}`.trim()} role="list" aria-label={label}>
+    {items.map((item, index) => <div role="listitem" key={getKey(item, index)}>{render(item, index)}</div>)}
+  </div>;
+}
+
+type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; footer?: ReactNode };
+
+export function Dialog({ open, onClose, title, children, className = "", footer }: DialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) element.showModal();
+    if (!open && element.open) element.close();
+  }, [open]);
+  return <dialog ref={dialog} className={`ui-dialog ${className}`.trim()} aria-labelledby={titleId} onClick={event => { if (event.target === dialog.current) onClose(); }} onCancel={event => { event.preventDefault(); onClose(); }} onClose={() => { if (open) onClose(); }}>
+    <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2><Button variant="quiet" className="icon-button" aria-label={`Close ${title}`} onClick={onClose}>×</Button></header>
+    <div className="ui-dialog-body">{children}</div>
+    {footer && <footer className="ui-dialog-footer">{footer}</footer>}
+  </dialog>;
+}
+
+export function Sheet({ open, onClose, title, children, className = "", footer }: DialogProps) {
+  return <Dialog open={open} onClose={onClose} title={title} className={`ui-sheet ${className}`.trim()} footer={footer}>{children}</Dialog>;
+}
+
+export function EmptyState({ title, description, action, className = "" }: { title: string; description?: string; action?: ReactNode; className?: string }) {
+  return <section className={`ui-empty-state ${className}`.trim()} aria-label={title}>
+    <strong>{title}</strong>
+    {description && <p>{description}</p>}
+    {action}
+  </section>;
+}
+
+export function ErrorState({ message, onRetry, retryLabel = "Try again", loading = false, className = "" }: { message: string; onRetry?: () => void; retryLabel?: string; loading?: boolean; className?: string }) {
+  return <div className={`ui-error-state sync-error ${className}`.trim()} role="alert">
+    <span>{message}</span>
+    {onRetry && <Button variant="secondary" onClick={onRetry} disabled={loading}>{loading ? "Retrying…" : retryLabel}</Button>}
+  </div>;
+}

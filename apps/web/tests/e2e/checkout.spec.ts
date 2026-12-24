@@ -57,6 +57,15 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.pdf({ path: "test-results/receipt-80mm.pdf", preferCSSPageSize: true });
   await page.goto("/sales");
   await expect(page.getByText(invoice!, { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/reports");
+  const viewSalesReport = page.getByRole("button", { name: "View sales invoices", exact: true });
+  await expect(viewSalesReport).toBeEnabled();
+  await viewSalesReport.click();
+  const salesReportDialog = page.getByRole("dialog", { name: "Sales invoices", exact: true });
+  await expect(salesReportDialog).toBeVisible();
+  await salesReportDialog.getByRole("button", { name: "Close Sales invoices", exact: true }).click();
+  await expect(salesReportDialog).not.toBeVisible();
   const after = await (await request.get("http://localhost:5088/api/v1/inventory/balances", { headers })).json();
   expect(after.find((b: { productId: string; warehouseId: string }) => b.productId === milk.id && b.warehouseId === boot.warehouseId).quantityOnHand).toBe(before - 2);
   await page.setViewportSize({ width: 768, height: 1024 });
