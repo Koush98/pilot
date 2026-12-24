@@ -63,6 +63,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
     } else { replayId = command.clientGeneratedId; await route.continue(); }
   });
   await corrections.getByRole("button", { name: "Record return", exact: true }).click();
+  await page.getByRole("dialog", { name: "Record return" }).getByRole("button", { name: "Record return", exact: true }).click();
   await expect(corrections.getByRole("button", { name: "Retry pending command", exact: true })).toBeEnabled();
   expect(lost).toBeTruthy();
   await page.reload();
@@ -97,6 +98,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await corrections.getByLabel("Reason", { exact: true }).fill("Full sale cancelled");
   await corrections.getByRole("button", { name: "Calculate reversal", exact: true }).click();
   await corrections.getByRole("button", { name: "Void sale", exact: true }).click();
+  await page.getByRole("dialog", { name: "Void sale" }).getByRole("button", { name: "Void sale", exact: true }).click();
   await expect(page.getByRole("region", { name: "Correction receipt", exact: true })).toContainText("Void");
   const heldResponse = await request.post(`${api}/sales/hold`, { headers, data: { locationId: boot.locationId, terminalId: boot.terminalId, clientGeneratedId: crypto.randomUUID(), lines: [{ productId: product.id, quantity: 1, discountAmount: 0 }] } });
   expect(heldResponse.ok()).toBeTruthy(); const held = await heldResponse.json();
@@ -110,6 +112,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await corrections.getByLabel("Reason", { exact: true }).fill("Abandoned cart");
   await corrections.getByRole("button", { name: "Calculate reversal", exact: true }).click();
   await corrections.getByRole("button", { name: "Void sale", exact: true }).click();
+  await page.getByRole("dialog", { name: "Void sale" }).getByRole("button", { name: "Void sale", exact: true }).click();
   await expect(heldRow).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Correction receipt", exact: true })).toContainText("OpenVoid");
   await page.goto("/cash-drawer");
@@ -118,6 +121,7 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await page.getByLabel("Counted cash", { exact: true }).fill("114");
   await page.getByLabel("Close note", { exact: true }).fill("E2E one rupee variance");
   await page.getByRole("button", { name: "Close drawer", exact: true }).click();
+  await page.getByRole("dialog", { name: "Close cash drawer" }).getByRole("button", { name: "Close drawer" }).click();
   await expect(reconciliation.locator(".metric").filter({ hasText: "Status" })).toContainText("Closed");
   await expect(reconciliation.locator(".metric").filter({ hasText: "Variance" })).toContainText("-1.00");
   for (const width of [1366, 768, 390]) {
@@ -128,3 +132,4 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   const balances = await (await request.get(`${api}/inventory/balances`, { headers })).json();
   expect(balances.find((b: { productId: string }) => b.productId === product.id).quantityOnHand).toBe(4);
 });
+

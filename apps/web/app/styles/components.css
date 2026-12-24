@@ -1,0 +1,73 @@
+/* Shared interaction and surface foundations. Page sizing lives beside each page. */
+.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 15px; }
+.ui-button-quiet { border: 1px solid transparent; background: transparent; color: var(--text); box-shadow: none; }
+.ui-field { display: grid; align-content: start; gap: 6px; min-width: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
+.ui-field-label { display: block; }
+.ui-field-hint { color: var(--muted); font-size: 13px; font-weight: 400; }
+.ui-field-error { color: var(--danger); font-size: 13px; font-weight: 600; }
+.ui-tabs { min-width: 0; }
+.ui-data-table { max-width: 100%; }
+.ui-card-list { display: grid; gap: 12px; min-width: 0; }
+.ui-card-list > [role="listitem"] { min-width: 0; }
+.ui-dialog { width: min(720px, calc(100vw - 32px)); max-width: none; max-height: min(88dvh, 900px); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.ui-dialog::backdrop { background: rgba(13, 25, 48, .52); backdrop-filter: blur(3px); }
+.ui-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.ui-dialog-header h2 { margin: 0; }
+.ui-dialog-body { max-height: calc(88dvh - 76px); overflow: auto; padding: 20px; overscroll-behavior: contain; }
+.ui-dialog-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
+.ui-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 100%; max-height: min(90dvh, 900px); margin: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+.ui-sheet .ui-dialog-body { max-height: calc(90dvh - 76px - env(safe-area-inset-bottom)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.ui-empty-state { display: grid; justify-items: center; gap: 8px; min-height: 120px; padding: 24px; border: 1px dashed var(--line); border-radius: var(--radius-lg); background: var(--surface-3); color: var(--muted); text-align: center; }
+.ui-empty-state strong { color: var(--text); font-size: 16px; }
+.ui-empty-state p { margin: 0; }
+.ui-error-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid #f3c8c3; border-radius: var(--radius-md); background: #fff5f3; }
+
+button,
+input,
+select,
+textarea,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  outline-offset: 2px;
+}
+
+:where(.primary-link, .secondary-link, .icon-button, .table-action, .toolbar button) {
+  box-shadow: var(--shadow-sm);
+}
+
+:where(.primary-link, .secondary-link) {
+  border-radius: var(--radius-md);
+  font-weight: 700;
+}
+
+:where(.metric, .history-section, .item-catalog, .bill-search-panel, .current-bill-panel) {
+  box-shadow: var(--shadow-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .ui-dialog { width: calc(100vw - 24px); max-height: 90dvh; border-radius: var(--radius-lg); }
+  .ui-dialog-header { padding: 12px 16px; }
+  .ui-dialog-body { max-height: calc(90dvh - 66px); padding: 16px; }
+  .ui-sheet { inset: auto 0 0; width: 100%; max-width: none; max-height: 92dvh; margin: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+  .ui-sheet .ui-dialog-body { max-height: calc(92dvh - 66px - env(safe-area-inset-bottom)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .ui-error-state { align-items: stretch; flex-direction: column; }
+}

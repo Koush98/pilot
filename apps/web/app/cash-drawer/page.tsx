@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { DrawerSession, TerminalContextResponse, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
 import { RetailCommand, useRetailCommand } from "../../lib/use-retail-command";
+import { ConfirmDialog } from "../../components/ui";
 
 export default function CashDrawer() {
   const [client, setClient] = useState<ReturnType<typeof createClient> | null>(null);
@@ -18,6 +19,7 @@ export default function CashDrawer() {
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [closeRequest, setCloseRequest] = useState<RetailCommand | null>(null);
   const command = useRetailCommand(`pilot-drawer:${tenantId}:${terminal}`);
   useEffect(() => {
     let active = true;
@@ -51,17 +53,18 @@ export default function CashDrawer() {
   }
   function mutate(event: FormEvent<HTMLFormElement>, operation: string) {
     event.preventDefault();
-    if (operation === "close" && !window.confirm("Close and reconcile this drawer session?")) return;
     const form = new FormData(event.currentTarget);
     const body: Record<string, unknown> = { clientGeneratedId: crypto.randomUUID() };
     if (operation === "open") body.openingFloat = Number(form.get("float"));
     if (operation === "close") { body.countedCash = Number(form.get("counted")); body.note = String(form.get("note") ?? ""); }
     if (operation === "move") { const kind = String(form.get("kind")); const reason = String(form.get("reason") ?? "").trim(); const category = String(form.get("category") ?? "Other"); body.kind = kind; body.amount = Number(form.get("amount")); body.reason = kind === "PaidOut" ? `[Expense: ${category}] ${reason}` : reason; }
-    void execute({ operation, targetId: operation === "open" ? terminal : selectedId, body });
+    const pending = { operation, targetId: operation === "open" ? terminal : selectedId, body };
+    if (operation === "close") { setCloseRequest(pending); return; }
+    void execute(pending);
   }
-  return <main className="admin-workspace cash-workspace"><header className="topbar"><div><Link className="secondary-link" href="/"><ArrowLeft size={16}/>Back office</Link><h1>Cash Drawer</h1></div><button className="icon-button" aria-label="Refresh drawer" title="Refresh drawer" onClick={() => setRevision(r => r + 1)} disabled={loading || command.busy}><RefreshCw size={18}/></button></header>
+  return <main className="admin-workspace cash-workspace"><ConfirmDialog open={!!closeRequest} title="Close cash drawer" message="Close and reconcile this drawer session?" confirmLabel="Close drawer" danger onCancel={() => setCloseRequest(null)} onConfirm={() => { if (closeRequest) void execute(closeRequest); setCloseRequest(null); }}/><header className="topbar"><div><Link className="secondary-link" href="/"><ArrowLeft size={16}/>Back office</Link><h1>Cash Drawer</h1></div><button className="icon-button" aria-label="Refresh drawer" title="Refresh drawer" onClick={() => setRevision(r => r + 1)} disabled={loading || command.busy}><RefreshCw size={18}/></button></header>
     {(error || command.error) && <p role="alert" className="sync-error">{error || command.error}</p>}
-    {loading && <p role="status">Loading drawer...</p>}{allowed === false && <p role="alert">Access denied. Cash drawer permission is required.</p>}
+    {loading && !error && <p role="status">Loading drawer...</p>}{allowed === false && <p role="alert">Access denied. Cash drawer permission is required.</p>}
     {allowed && <><div className="stock-form"><label>Drawer terminal<select disabled={command.busy || !!command.pending} value={terminal} onChange={e => { setSelectedId(""); setTerminal(e.target.value); }}>{terminals.map(t => <option key={t.terminalId} value={t.terminalId}>{t.locationName} / {t.terminalName}</option>)}</select></label><label>Session<select aria-label="Drawer session" value={selectedId} disabled={locked} onChange={e => setSelectedId(e.target.value)}><option value="">No session</option>{sessions.map(s => <option key={s.id} value={s.id}>{s.closedAtUtc ? "Closed" : "Open"} | {new Date(s.openedAtUtc).toLocaleString()}</option>)}</select></label></div>
       {command.pending && <div className="toolbar"><span role="status">Pending command {String(command.pending.body.clientGeneratedId)}</span><button className="secondary-link" disabled={command.busy} onClick={() => execute(command.pending!)}><RefreshCw size={16}/>Retry pending command</button></div>}
       {!open && terminal && <form className="stock-form" onSubmit={e => mutate(e, "open")}><h2>Open Drawer</h2><label>Opening float<input name="float" type="number" min="0" step="0.01" defaultValue="0" required disabled={locked}/></label><button className="primary-link" disabled={locked}><Plus size={16}/>Open drawer</button></form>}

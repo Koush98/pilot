@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const widths = [390, 768, 1024, 1366];
+const widths = [360, 390, 768, 1024, 1366];
 const privateRoutes = [
   "/",
   "/items",
@@ -44,11 +44,17 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
       if (route === "/reports") {
-        const sizes = await page.getByRole("navigation", { name: "Report type" }).getByRole("button").evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
+        const tabs = page.getByRole("navigation", { name: "Report type" });
+        const sizes = await tabs.getByRole("button").evaluateAll(buttons => buttons.map(button => ({ x: button.getBoundingClientRect().x, y: button.getBoundingClientRect().y, width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
         expect(sizes).toHaveLength(7);
-        for (const size of sizes) {
-          expect(Math.abs(size.width - sizes[0].width)).toBeLessThan(1);
-          expect(Math.abs(size.height - sizes[0].height)).toBeLessThan(1);
+        if (width <= 720) {
+          expect(await tabs.evaluate(element => getComputedStyle(element).overflowX)).toBe("auto");
+          expect(sizes[1].x).toBeGreaterThan(sizes[0].x);
+          expect(sizes[1].y).toBeLessThan(sizes[0].y + sizes[0].height + 1);
+        } else {
+          for (const size of sizes) {
+            expect(Math.abs(size.height - sizes[0].height)).toBeLessThan(1);
+          }
         }
       }
     }
@@ -70,16 +76,17 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(page.getByText("Held bills", { exact: true })).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileBillButton = page.getByRole("button", { name: /View bill/ });
-  await expect(mobileBillButton).toHaveCount(0);
+  await page.waitForTimeout(100);
+  await page.waitForTimeout(100);
   await expect(page.getByLabel("Customer", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Scan barcode or search product")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Save bill/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Save bill/ })).toHaveCount(0);
   const customerBox = await page.getByLabel("Customer", { exact: true }).boundingBox();
   const mobileSearchBox = await page.getByLabel("Scan barcode or search product").boundingBox();
-  const paymentBox = await page.locator("#bill-payment-area").boundingBox();
-  expect(customerBox!.y).toBeLessThan(mobileSearchBox!.y);
-  expect(mobileSearchBox!.y).toBeLessThan(paymentBox!.y);
+  const billListBox = await page.locator(".bill-cart-wrap").boundingBox();
+  expect(mobileSearchBox!.y).toBeLessThan(customerBox!.y);
+  expect(customerBox!.y).toBeLessThan(billListBox!.y);
   const mobileSearch = page.getByLabel("Scan barcode or search product");
   await mobileSearch.fill("MILK-1L");
   await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
@@ -91,11 +98,17 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(price).toBeFocused();
   await price.press("Enter");
   await expect(mobileSearch).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Items", exact: true })).toHaveCount(0);
-  const footer = page.locator("#bill-payment-area");
-  const footerBefore = await footer.boundingBox();
+  await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeEnabled();
+  const mobilePayBar = page.locator(".mobile-pay-bar");
+  const mobilePayBarBefore = await mobilePayBar.boundingBox();
   const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
-  expect(Math.abs(footerBefore!.y + footerBefore!.height - navigation!.y)).toBeLessThan(20);
+  expect(mobilePayBarBefore!.y + mobilePayBarBefore!.height).toBeLessThanOrEqual(navigation!.y + 1);
+  await page.getByRole("button", { name: "Pay", exact: true }).click();
+  const paymentDialog = page.getByRole("dialog", { name: "Take payment", exact: true });
+  await expect(paymentDialog).toBeVisible();
+  await expect(paymentDialog.getByRole("button", { name: /^Save bill/ })).toBeVisible();
+  await expect(page.locator(".payment-settlement:visible")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Items", exact: true })).toHaveCount(0);
   const cart = page.locator(".bill-cart-wrap");
   await cart.evaluate(element => {
     const row = element.querySelector(".bill-row:not(.bill-row-head)");
@@ -105,6 +118,13 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   const scroll = await cart.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, visible: element.clientHeight }));
   expect(scroll.height).toBeGreaterThan(scroll.visible);
   expect(scroll.top).toBeGreaterThan(0);
-  const footerAfter = await footer.boundingBox();
-  expect(Math.abs(footerAfter!.y - footerBefore!.y)).toBeLessThan(1);
+  const mobilePayBarAfter = await mobilePayBar.boundingBox();
+  expect(Math.abs(mobilePayBarAfter!.y - mobilePayBarBefore!.y)).toBeLessThan(1);
 });
+
+
+
+
+
+
+

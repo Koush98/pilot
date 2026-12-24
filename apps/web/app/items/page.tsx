@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CategoryResponse, TaxCategoryResponse, createClient, login } from "../../lib/api";
 import { ProductManager } from "../../components/product-manager";
+import { ErrorState, PageHeader } from "../../components/ui";
 
 export default function ItemsPage() {
   const [client, setClient] = useState<ReturnType<typeof createClient> | null>(null);
@@ -20,8 +21,8 @@ export default function ItemsPage() {
     return () => { cancelled = true; };
   }, []);
   return <main className="shell"><section className="workspace items-workspace">
-    <header className="topbar"><div><p className="eyebrow">CATALOGUE</p><h1>Items</h1><p className="muted">Keep product names, prices, units and tax details ready for the counter.</p></div></header>
-    {error && <p role="alert" className="sync-error">{error}</p>}
+    <PageHeader eyebrow="CATALOGUE" title="Items" description="Keep product names, prices, units and tax details ready for the counter." />
+    {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload items" />}
     <ProductManager client={client} categories={categories} taxes={taxes} onCategoryCreated={category => setCategories(current => current.some(item => item.id === category.id) ? current : [...current, category].sort((a, b) => a.name.localeCompare(b.name)))}/>
   </section></main>;
 }
