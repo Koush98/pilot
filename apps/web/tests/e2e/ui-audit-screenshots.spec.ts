@@ -28,10 +28,15 @@ test("capture requested billing, items and reports viewport references", async (
     const product = page.getByRole("button", { name: /Milk/ }).first();
     if (await product.count()) await search.press("Enter");
     await page.screenshot({ path: resolve(output, `pos-${viewport.width}x${viewport.height}.png`), fullPage: true });
+    await expect.poll(() => page.locator("body").evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(15);
+    await expect.poll(() => page.locator("input:not([type=checkbox]):not([type=radio]):not([type=file])").first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
+    const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height < 43.9).map(element => ({ text: element.textContent?.trim(), height: element.getBoundingClientRect().height })));
+    expect(shortButtons, `button touch targets under 44px at ${viewport.width}px`).toEqual([]);
 
     for (const route of ["/items", "/reports"]) {
       await page.goto(route);
-      if (route === "/reports") console.log("report layout", viewport, await page.locator(".report-tabs").evaluate(element => ({ display: getComputedStyle(element).display, direction: getComputedStyle(element).flexDirection, width: element.getBoundingClientRect().width, scroll: element.scrollWidth })));
+      const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height < 43.9).map(element => ({ text: element.textContent?.trim(), height: element.getBoundingClientRect().height })));
+      expect(shortButtons, `${route} button touch targets under 44px at ${viewport.width}px`).toEqual([]);
       await page.screenshot({ path: resolve(output, `${route.slice(1)}-${viewport.width}x${viewport.height}.png`), fullPage: true });
     }
   }
