@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ReceiptText } from "lucide-react";
+import { ChevronLeft, ChevronRight, ReceiptText, X } from "lucide-react";
 import { CustomerResponse, PagedResponse, SaleResponse, TerminalContextResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ReceiptView } from "./checkout";
@@ -29,6 +29,17 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
     client.saleHistory(query + "&page=" + page).then(data => { if (!cancelled) { setResult(data); setError(""); } }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [client, query, page]);
+  useEffect(() => {
+    if (!selected) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setSelected(null); };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [selected]);
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const params = new URLSearchParams();
@@ -49,6 +60,11 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
     <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Total</th><th>Receipt</th></tr></thead><tbody>{result?.items.map(s => <tr key={s.id}><td data-label="Invoice">{s.invoiceNumber}</td><td data-label="Date">{s.completedAtUtc && new Date(s.completedAtUtc).toLocaleString()}</td><td data-label="Total">{formatMoney(s.grandTotal)}</td><td data-label="Receipt"><button className="icon-button" title="View receipt" aria-label={`View receipt ${s.invoiceNumber}`} onClick={() => setSelected(s)}><ReceiptText size={18}/></button></td></tr>)}</tbody></table></div>
     {result?.totalCount === 0 && <p>No sales found</p>}
     <div className="toolbar"><button className="icon-button" aria-label="Previous sales page" title="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={18}/></button><span>Page {page} | {result?.totalCount ?? 0} sales</span><button className="icon-button" aria-label="Next sales page" title="Next page" disabled={!result || page * result.pageSize >= result.totalCount} onClick={() => setPage(page + 1)}><ChevronRight size={18}/></button></div>
-    {selected && <><button className="secondary-link" onClick={() => setSelected(null)}>Close receipt</button><ReceiptView sale={selected}/>{client && <RetailCorrections key={selected.id} client={client} sale={selected}/>}</>}
+    {selected && <div className="sales-receipt-shade" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
+      <section className="sales-receipt-dialog" role="dialog" aria-modal="true" aria-label={`Receipt ${selected.invoiceNumber}`}>
+        <header className="sales-receipt-dialog-header"><div><strong>Sales receipt</strong><span>{selected.invoiceNumber}</span></div><button className="icon-button" type="button" aria-label="Close receipt" onClick={() => setSelected(null)}><X size={20}/></button></header>
+        <div className="sales-receipt-dialog-content"><ReceiptView sale={selected}/>{client && <RetailCorrections key={selected.id} client={client} sale={selected}/>}</div>
+      </section>
+    </div>}
   </section>;
 }

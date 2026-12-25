@@ -896,9 +896,9 @@
 .bill-row-head { position: sticky; top: 0; z-index: 1; min-height: 26px; background: #e8eefc !important; color: #1e3a8a; font-size: 11px; font-weight: 700; }
 .bill-row-item { min-width: 0; }
 .bill-row-item strong { display: block; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.bill-row-item div { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
-.bill-row-item button { padding: 0; border: 0; background: none; color: #2563eb; font-size: 11px; font-weight: 700; }
-.bill-row-item input { width: 68px; height: 20px; padding: 0 4px; border: 1px solid #c7d2e8; border-radius: 4px; font-size: 11px; }
+.bill-row-item div { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
+.bill-row-item .bill-discount { box-sizing: border-box; width: 66px; height: 24px; min-height: 24px; padding: 0 5px; border: 1px solid #c7d2e8; border-radius: 5px; background: #fff; color: #26354b; font-size: 12px; }
+.bill-row-item .bill-discount::placeholder { color: #758197; opacity: 1; }
 .bill-price, .bill-qty { width: 100%; height: 28px; border: 1px solid #c7d2e8; border-radius: 6px; background: #fff; font-size: 13px; }
 .bill-price { padding: 0 6px; text-align: right; }
 .bill-qty { display: flex; overflow: hidden; }
@@ -1567,9 +1567,7 @@
   .current-bill-panel .bill-row-item strong { flex: 1 1 auto; min-width: 0; font-size: 12px !important; line-height: 1.1; }
   .current-bill-panel .bill-row-item > div { display: flex; flex: 0 0 auto; align-items: center; gap: 0; min-width: 0; overflow: visible; }
   .current-bill-panel .bill-row-item > div > span { display: none; }
-  .current-bill-panel .bill-row-item button { box-sizing: border-box; width: 32px; min-width: 32px !important; height: 24px; min-height: 24px !important; padding: 0; overflow: hidden; color: transparent; font-size: 0 !important; }
-  .current-bill-panel .bill-row-item button::after { content: "Disc"; color: #2455bd; font-size: 8px; font-weight: 700; }
-  .current-bill-panel .bill-row-item input { box-sizing: border-box; width: 42px; height: 24px; min-height: 24px !important; padding: 0 2px; font-size: 12px !important; }
+  .current-bill-panel .bill-row-item .bill-discount { box-sizing: border-box; width: 44px; min-width: 44px; height: 24px; min-height: 24px !important; padding: 0 2px; font-size: 11px !important; }
   .current-bill-panel .bill-price { box-sizing: border-box; width: 50px; height: 24px; min-height: 24px !important; padding: 0 2px; font-size: 10px !important; }
   .current-bill-panel .bill-price::-webkit-inner-spin-button,
   .current-bill-panel .bill-price::-webkit-outer-spin-button { margin: 0; appearance: none; }
@@ -1630,7 +1628,7 @@
 
   .pos .current-bill-panel .bill-row { grid-template-columns: minmax(0,1fr) 48px 52px 38px 20px !important; grid-template-rows: 27px !important; min-height: 27px !important; gap: 2px !important; }
   .pos .current-bill-panel .bill-row-item strong { font-size: 12px !important; }
-  .pos .current-bill-panel .bill-row-item button { width: 28px !important; min-width: 28px !important; height: 22px !important; min-height: 22px !important; }
+  .pos .current-bill-panel .bill-row-item .bill-discount { width: 40px; min-width: 40px; height: 22px; min-height: 22px !important; }
   .pos .current-bill-panel .bill-price { width: 48px !important; height: 22px !important; min-height: 22px !important; font-size: 10px !important; }
   .pos .current-bill-panel .bill-qty { width: 52px !important; height: 22px !important; }
   .pos .current-bill-panel .bill-qty button,
@@ -1639,7 +1637,6 @@
   .pos .current-bill-panel .bill-qty { grid-template-columns: 14px minmax(0,1fr) 14px; }
   .pos .current-bill-panel .bill-row > b { font-size: 9px !important; }
   .pos .current-bill-panel .bill-row .bill-remove { width: 20px !important; min-width: 20px !important; height: 22px !important; min-height: 22px !important; }
-  .pos .current-bill-panel .bill-row-item button::after { content: "D"; font-size: 9px; }
 
   .mobile-pay-bar { bottom: env(safe-area-inset-bottom,0px) !important; height: 52px !important; min-height: 52px !important; grid-template-columns: minmax(0,1fr) minmax(0,.92fr) minmax(0,1fr) 38px; gap: 4px; padding: 4px 6px; }
   .mobile-pay-bar .mobile-bill-total span,

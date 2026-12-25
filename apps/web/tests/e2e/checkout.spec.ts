@@ -58,6 +58,11 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await price.fill(String(milk.price + 1));
   await price.press("Enter");
   await expect(scan).toBeFocused();
+  const discount = page.getByRole("spinbutton", { name: "Discount Milk 1L", exact: true });
+  await expect(discount).toBeVisible();
+  await discount.fill("2");
+  await expect(discount).toHaveValue("2");
+  await discount.fill("0");
   await page.getByRole("region", { name: "Live bill preview" }).getByLabel("Customer", { exact: true }).selectOption({ label: "Walk-in customer" });
   const paymentAmount = page.getByRole("spinbutton", { name: "Payment amount 1", exact: true });
   await expect(paymentAmount).toBeVisible();
@@ -89,6 +94,20 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await expect(scan).toBeFocused();
   await page.goto("/sales");
   await expect(page.getByText(invoice!, { exact: true }).first()).toBeVisible();
+  const viewReceipt = page.getByRole("button", { name: `View receipt ${invoice}`, exact: true });
+  await viewReceipt.click();
+  const historyReceipt = page.getByRole("dialog", { name: `Receipt ${invoice}`, exact: true });
+  await expect(historyReceipt).toBeVisible();
+  for (const [width, height] of [[390, 844], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    const bounds = await page.locator(".sales-receipt-dialog").boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(Math.abs(bounds!.width - width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bounds!.height - height)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: `test-results/sales-receipt-${width}.png` });
+  }
+  await historyReceipt.getByRole("button", { name: "Close receipt", exact: true }).click();
+  await expect(historyReceipt).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/reports");
   await expect(page.locator(".report-mobile-launch")).toBeHidden();
