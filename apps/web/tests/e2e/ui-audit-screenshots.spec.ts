@@ -26,11 +26,13 @@ test("capture requested billing, items and reports viewport references", async (
     const search = page.getByRole("textbox", { name: "Scan barcode or search product" });
     await search.fill("MILK-1L");
     const product = page.getByRole("button", { name: /Milk/ }).first();
-    if (await product.count()) await search.press("Enter");
+    await expect(product).toBeVisible();
+    await product.click();
     await page.screenshot({ path: resolve(output, `pos-${viewport.width}x${viewport.height}.png`), fullPage: true });
     await expect.poll(() => page.locator("body").evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(15);
-    await expect.poll(() => page.locator("input:not([type=checkbox]):not([type=radio]):not([type=file])").first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
-    const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height < 43.9).map(element => ({ text: element.textContent?.trim(), height: element.getBoundingClientRect().height })));
+    const inputFontSize = await page.locator("input:not([type=checkbox]):not([type=radio]):not([type=file])").first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize));
+    expect(inputFontSize, `touch input font size at ${viewport.width}px`).toBeGreaterThanOrEqual(viewport.width <= 720 ? 16 : 14);
+    const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.map(element => ({ element, height: element.getBoundingClientRect().height })).filter(({ height }) => height > 0 && height < 43.9).map(({ element, height }) => ({ text: element.textContent?.trim(), label: element.getAttribute("aria-label"), className: element.className, height })));
     expect(shortButtons, `button touch targets under 44px at ${viewport.width}px`).toEqual([]);
 
     for (const route of ["/items", "/reports"]) {

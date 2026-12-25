@@ -192,7 +192,7 @@ export default function PosPage() {
       <section className="pos-left">
         {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload billing" loading={busy} />}
         <section className="bill-search-panel" aria-label="Find items">
-          <div className="bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
+          <div className="bill-customer-controls mobile-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
           <div className="bill-item-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSearchOpen(false); }}>
             <form className="scan-box" onSubmit={scan}><Search size={20}/><input id="billing-item-query" ref={scanner} value={query} onFocus={() => setSearchOpen(true)} onChange={e => { setSearchOpen(true); setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
               if (!products.length) return;
@@ -217,6 +217,7 @@ export default function PosPage() {
       </section>
       <section className="current-bill-panel" aria-label="Live bill preview">
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Bill"}</h2><span>{context?.locationName || "Main shop"} · {context?.terminalName || "Terminal 1"}</span></div>
+        <div className="bill-customer-controls desktop-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
         <div className="bill-cart-wrap">{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
         <div className="bill-foot" id="bill-payment-area">

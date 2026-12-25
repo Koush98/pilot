@@ -120,11 +120,11 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(page.locator(".pos-header")).toBeHidden();
   await expect(page.locator(".current-bill-panel > .panel-title")).toBeHidden();
   await expect(page.locator(".product-results.search-open .product-tile").first()).toBeVisible();
-  await expect(page.getByLabel("Customer", { exact: true })).toBeVisible();
+  await expect(page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Scan barcode or search product")).toBeVisible();
   await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: /^Save bill/ })).toHaveCount(0);
-  const customerBox = await page.getByLabel("Customer", { exact: true }).boundingBox();
+  const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
   const mobileSearchBox = await page.getByLabel("Scan barcode or search product").boundingBox();
   const billListBox = await page.locator(".bill-cart-wrap").boundingBox();
   expect(customerBox!.y).toBeLessThan(mobileSearchBox!.y);

@@ -35,10 +35,15 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await price.fill(String(milk.price + 1));
   await price.press("Enter");
   await expect(scan).toBeFocused();
-  await page.getByLabel("Customer", { exact: true }).selectOption({ label: "Walk-in customer" });
+  await page.getByRole("region", { name: "Live bill preview" }).getByLabel("Customer", { exact: true }).selectOption({ label: "Walk-in customer" });
   const paymentAmount = page.getByRole("spinbutton", { name: "Payment amount 1", exact: true });
   await expect(paymentAmount).toBeVisible();
   await expect(page.getByRole("spinbutton", { name: "Tendered 1", exact: true })).toHaveCount(0);
+  await paymentAmount.fill("20");
+  const settlement = page.locator(".payment-settlement:visible").last();
+  await expect(settlement).toContainText("Paid ₹20.00");
+  await expect(settlement).toContainText("Left ₹");
+  await paymentAmount.fill(String((milk.price + 1) * 2));
   await page.getByRole("button", { name: /^Save bill/ }).click();
   const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
   await expect(receipt).toBeVisible();
