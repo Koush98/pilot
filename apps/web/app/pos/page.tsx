@@ -45,12 +45,14 @@ export default function PosPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const scanner = useRef<HTMLInputElement>(null);
+  const mobileScanner = useRef<HTMLInputElement>(null);
   const receiptPreview = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const commandId = useRef("");
   const savedHeld = useRef(false);
   const [recovering, setRecovering] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
   const [billOpen, setBillOpen] = useState(false);
   const pending = useRef<{ body: Record<string, unknown>; tender: { method: string; amount: number; amountTendered: number; reference: null }[] } | null>(null);
   const [payments, setPayments] = useState([{ method: "Cash", amount: "" }]);
@@ -108,7 +110,7 @@ export default function PosPage() {
         : [...lines, { ...product, quantity: 1, discount: 0, listPrice: product.price, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
     setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
-    setSearchOpen(false); setReceipt(null); setError("");
+    setSearchOpen(false); setMobilePickerOpen(false); setReceipt(null); setError("");
   }
 
   async function scan(event: FormEvent) {
@@ -206,12 +208,24 @@ export default function PosPage() {
     if (window.matchMedia("(min-width: 721px)").matches) scanner.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (mobilePickerOpen) requestAnimationFrame(() => mobileScanner.current?.focus());
+  }, [mobilePickerOpen]);
+
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const stockFor = (product: ProductResponse) => stockBalances.find(balance => balance.productId === product.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
+  const selectProduct = (product: ProductResponse) => { add(product); setQuery(""); setMatchedSearchKey(""); setMobilePickerOpen(false); };
+  const productTile = (product: ProductResponse, index: number) => {
+    const stock = stockFor(product);
+    const stockText = !product.isStockTracked ? "Non-stock" : stock <= 0 ? "Out of stock" : stock <= 3 ? `Low · ${stock} left` : `${stock} in stock`;
+    const stockTone = !product.isStockTracked ? "neutral" : stock <= 0 ? "out" : stock <= 3 ? "low" : "available";
+    return <button className={`product-tile ${searchIsActive && index === highlightedIndex ? "active" : ""}`} key={product.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onPointerDown={event => event.preventDefault()} onClick={() => selectProduct(product)}><span>{product.name}</span><small>{[product.brand, displayRetailSize(product.size || product.type)].filter(Boolean).join(" · ")}</small><strong>{formatMoney(product.price)}</strong><em className={`stock-pill ${stockTone}`}>{stockText}</em></button>;
+  };
   return <main className={`pos${billOpen ? " bill-open" : ""}`}>
     <header className="pos-page-heading"><h1>Sell</h1><p>Press Enter to add top result · ↑ ↓ to move</p></header>
+    {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload billing" loading={busy} />}
     <section className="pos-workspace">
       <section className="pos-left">
-        {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload billing" loading={busy} />}
         <section className="bill-search-panel" aria-label="Find items">
           <div className="bill-item-search" data-search-open={searchOpen} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSearchOpen(false); }}>
             <form className="scan-box" onSubmit={scan}><Search size={20}/><input id="billing-item-query" ref={scanner} value={query} onFocus={() => setSearchOpen(true)} onChange={e => { setSearchOpen(true); setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
@@ -221,17 +235,11 @@ export default function PosPage() {
             }} aria-label="Scan barcode or search product" placeholder="Search name, brand, SKU or barcode" disabled={busy}/><button type="button" aria-label="Clear item search" onClick={() => { setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); scanner.current?.focus(); }}><X size={18}/></button></form>
             <div className="search-hint"><span>Press Enter to add the top result</span><span>↑ ↓ to move</span></div>
             <div className="pos-item-filters" role="group" aria-label="Filter items by category, brand or stock">
-              <div className="bill-customer-controls mobile-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
               <label><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => { setSearchOpen(true); setItemFilters(current => ({ ...current, categoryId: e.target.value })); }}><option value="">Category</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{displayCategoryName(category.name)}</option>)}</select></label>
               <label><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setSearchOpen(true); setItemFilters(current => ({ ...current, brand: e.target.value })); }}><option value="">Brand</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
               <button type="button" className={inStockOnly ? "active" : ""} aria-pressed={inStockOnly} onClick={() => setInStockOnly(value => !value)}>In stock</button>
             </div>
-            {(visibleProducts.length > 0 || matchedSearchKey === searchKey) && <div className={`quick-grid product-results ${searchOpen ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map((p, index) => {
-              const stock = stockBalances.find(balance => balance.productId === p.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
-              const stockText = !p.isStockTracked ? "Non-stock" : stock <= 0 ? "Out of stock" : stock <= 3 ? `Low · ${stock} left` : `${stock} in stock`;
-              const stockTone = !p.isStockTracked ? "neutral" : stock <= 0 ? "out" : stock <= 3 ? "low" : "available";
-              return <button className={`product-tile ${searchIsActive && index === highlightedIndex ? "active" : ""}`} key={p.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onPointerDown={e => e.preventDefault()} onClick={() => { add(p); setQuery(""); setMatchedSearchKey(""); }}><span>{p.name}</span><small>{[p.brand, displayRetailSize(p.size || p.type)].filter(Boolean).join(" · ")}</small><strong>{formatMoney(p.price)}</strong><em className={`stock-pill ${stockTone}`}>{stockText}</em></button>;
-            })}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>}
+            {(visibleProducts.length > 0 || matchedSearchKey === searchKey) && <div className={`quick-grid product-results ${searchOpen ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map(productTile)}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>}
             {searchIsActive && visibleProducts.length > 0 && <div className="product-results-count">Showing {Math.min(5, inStockOnly ? visibleProducts.length : resultCount)} of {inStockOnly ? visibleProducts.length : resultCount} items</div>}
           </div>
         </section>
@@ -239,6 +247,10 @@ export default function PosPage() {
       {billOpen && <button type="button" className="mobile-bill-backdrop" aria-label="Close bill" onClick={() => setBillOpen(false)}/>}
       <section id="mobile-bill-sheet" className="current-bill-panel" aria-label="Live bill preview" aria-modal={billOpen ? true : undefined} role={billOpen ? "dialog" : undefined}>
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current Bill"}</h2><button type="button" className="mobile-bill-close" aria-label="Close bill" onClick={() => setBillOpen(false)}><X size={20}/></button></div>
+        <button type="button" className="mobile-search-launch" onClick={() => setMobilePickerOpen(true)} aria-haspopup="dialog">
+          <Search size={18}/><span>{query || "Search items to add to bill"}</span><span className="mobile-search-count">{itemCount} items</span>
+        </button>
+        <div className="bill-customer-controls mobile-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
         <div className="bill-customer-controls desktop-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
         <div className="bill-cart-wrap">{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
@@ -249,6 +261,15 @@ export default function PosPage() {
         </div>}
       </section>
     </section>
+    {mobilePickerOpen && <div className="mobile-item-picker" role="dialog" aria-modal="true" aria-label="Search items to add to bill">
+      <button type="button" className="mobile-picker-backdrop" aria-label="Close item search" onClick={() => setMobilePickerOpen(false)}/>
+      <section className="mobile-picker-sheet">
+        <header><div><strong>Add items</strong><span>Search and select items for this bill</span></div><button type="button" aria-label="Close item search" onClick={() => setMobilePickerOpen(false)}><X size={20}/></button></header>
+        <form className="scan-box mobile-picker-search" onSubmit={scan}><Search size={19}/><input ref={mobileScanner} value={query} onChange={e => { setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} aria-label="Search bill items" placeholder="Search name, brand, SKU or barcode" disabled={busy}/><button type="button" aria-label="Clear item search" onClick={() => { setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); mobileScanner.current?.focus(); }}><X size={18}/></button></form>
+        <div className="mobile-picker-filters"><label><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => setItemFilters(current => ({ ...current, categoryId: e.target.value }))}><option value="">All categories</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{displayCategoryName(category.name)}</option>)}</select></label><label><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => setItemFilters(current => ({ ...current, brand: e.target.value }))}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label><button type="button" className={inStockOnly ? "active" : ""} aria-pressed={inStockOnly} onClick={() => setInStockOnly(value => !value)}>In stock</button></div>
+        <div className="mobile-picker-results">{visibleProducts.map(productTile)}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>
+      </section>
+    </div>}
     {!receipt && <div className="mobile-pay-bar">
       <div className="mobile-bill-total"><span>{itemCount} {itemCount === 1 ? "item" : "items"}</span><strong>{formatMoney(total)}</strong></div>
       <Button variant="primary" onClick={() => setBillOpen(true)} disabled={busy || recovering} aria-expanded={billOpen} aria-controls="mobile-bill-sheet">View Bill <span aria-hidden="true">→</span></Button>

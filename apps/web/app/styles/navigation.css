@@ -192,7 +192,28 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .pilot-nav-link.disabled { color: #768399; cursor: not-allowed; }
 .pilot-nav-link.disabled small { flex: 0 0 auto; color: #738097; font-size: 9px; font-weight: 500; }
 .pilot-nav-children { display: grid; gap: 2px; margin: 1px 0 4px 11px; padding-left: 9px; border-left: 1px solid rgba(173,190,218,.17); }
-.pilot-nav-children .pilot-nav-link { min-height: 37px; padding-inline: 9px; font-size: 12px; }
+.pilot-nav-children .pilot-nav-link { min-height: 35px; padding-inline: 9px; color: #aab7cb; font-size: 11.5px; font-weight: 500; }
+.pilot-nav-children .pilot-nav-link svg { width: 14px; height: 14px; color: #8291a8; }
+.group-operations .pilot-nav-children { border-left-color: rgba(88,166,255,.46); }
+.group-operations .pilot-nav-children .pilot-nav-link { color: #b4c9df; }
+.group-operations .pilot-nav-children .pilot-nav-link svg { color: #7fb5e8; }
+.group-operations .pilot-nav-children .pilot-nav-link.active { background: rgba(42,105,175,.25); color: #b7dcff; }
+.group-operations .pilot-nav-children .pilot-nav-link.active svg { color: #7dc0ff; }
+.group-management .pilot-nav-children { border-left-color: rgba(65,197,161,.44); }
+.group-management .pilot-nav-children .pilot-nav-link { color: #b3cfc7; }
+.group-management .pilot-nav-children .pilot-nav-link svg { color: #76b8a4; }
+.group-management .pilot-nav-children .pilot-nav-link.active { background: rgba(28,125,103,.22); color: #a9ead7; }
+.group-management .pilot-nav-children .pilot-nav-link.active svg { color: #69d5b3; }
+.group-reports .pilot-nav-children { border-left-color: rgba(170,130,255,.5); }
+.group-reports .pilot-nav-children .pilot-nav-link { color: #c3b8da; }
+.group-reports .pilot-nav-children .pilot-nav-link svg { color: #9f88d0; }
+.group-reports .pilot-nav-children .pilot-nav-link.active { background: rgba(101,65,170,.25); color: #d2bcff; }
+.group-reports .pilot-nav-children .pilot-nav-link.active svg { color: #b79aff; }
+.group-settings .pilot-nav-children { border-left-color: rgba(244,190,92,.46); }
+.group-settings .pilot-nav-children .pilot-nav-link { color: #d2c5a9; }
+.group-settings .pilot-nav-children .pilot-nav-link svg { color: #c4a25e; }
+.group-settings .pilot-nav-children .pilot-nav-link.active { background: rgba(151,102,27,.22); color: #f6d89f; }
+.group-settings .pilot-nav-children .pilot-nav-link.active svg { color: #edc56f; }
 .pilot-nav-group-toggle:focus-visible,
 .pilot-nav-link:focus-visible { outline: 2px solid #8cb4ff; outline-offset: 2px; }
 .pilot-sidebar-nav { flex: 1 1 auto; min-height: 0; align-content: start; gap: 11px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34445f transparent; }

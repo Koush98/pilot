@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BootstrapResponse, ProductResponse, PurchaseCommand, PurchaseDetail, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, createClient } from "../lib/api";
-import { FileUp, Plus, X } from "lucide-react";
+import { FileUp, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Button, PageHeader } from "./ui";
 
 export function PurchaseManager({ client, context, products, open, onClose, onReceived, presentation = "modal" }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null; products: ProductResponse[]; open: boolean; onClose: () => void; onReceived: () => void; presentation?: "modal" | "page" }) {
@@ -30,6 +30,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<{ name: string; base64: string } | null>(null);
   const [pageFormOpen, setPageFormOpen] = useState(false);
+  const [mobileHistoryFiltersOpen, setMobileHistoryFiltersOpen] = useState(false);
   const [supplierMode, setSupplierMode] = useState<"existing" | "new">("existing");
   const csvInput = useRef<HTMLInputElement>(null);
   const key = context ? `pilot-purchase-pending-${context.tenantId}` : null;
@@ -131,13 +132,16 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     </>}
     {message && <p role="status">{message}</p>}
     </div> : null}
-    <details className="purchase-history" open><summary>Purchase register ({filteredHistory.length})</summary>
-      <div className="purchase-register-filters">
+    <details className={`purchase-history${mobileHistoryFiltersOpen ? " purchase-mobile-filters-open" : ""}`} open><summary>Purchase register ({filteredHistory.length})</summary>
+      <div className="purchase-mobile-history-actions"><span>{filteredHistory.length} invoices</span><button type="button" onClick={() => setMobileHistoryFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</button></div>
+      {mobileHistoryFiltersOpen && <button type="button" className="purchase-mobile-filter-backdrop" aria-label="Close purchase filters" onClick={() => setMobileHistoryFiltersOpen(false)}/>}
+      <div className="purchase-register-filters"><div className="purchase-mobile-filter-title"><strong>Filter purchases</strong><button type="button" className="icon-button" aria-label="Close purchase filters" onClick={() => setMobileHistoryFiltersOpen(false)}><X size={19}/></button></div>
         <label>From<input type="date" value={historyFrom} onChange={e => setHistoryFrom(e.target.value)}/></label>
         <label>To<input type="date" value={historyTo} min={historyFrom || undefined} onChange={e => setHistoryTo(e.target.value)}/></label>
         <label>Supplier or invoice<input type="search" placeholder="Search register" value={historySupplier} onChange={e => setHistorySupplier(e.target.value)}/></label>
         <button type="button" className="secondary-link" onClick={() => { setHistoryFrom(""); setHistoryTo(""); setHistorySupplier(""); }}>Clear filters</button>
         <button type="button" className="secondary-link" onClick={() => void refresh()}>Refresh</button>
+        <button type="button" className="primary-link purchase-mobile-filter-done" onClick={() => setMobileHistoryFiltersOpen(false)}>Show {filteredHistory.length} invoices</button>
       </div>
       <div className="purchase-register-summary"><span>{historyTotals.invoices} invoices</span><strong>Value {formatPurchaseMoney(historyTotals.value)}</strong><strong>Outstanding {formatPurchaseMoney(historyTotals.due)}</strong></div>
       <div className="purchase-register-list">{filteredHistory.map(item => <article key={item.id}>

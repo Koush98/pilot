@@ -156,6 +156,9 @@
 .history-section#sales .sales-history-table-sheet tbody td:nth-child(3) { color: var(--accent-strong); font-size: 13px; font-weight: 750; }
 .history-section#sales .sales-history-table-sheet tbody td:last-child { width: 56px; text-align: center; }
 .history-section#sales > .toolbar { flex: 0 0 auto; margin: 0; }
+.sales-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sales-mobile-filter-trigger, .sales-mobile-filter-backdrop, .sales-mobile-filter-title { display: none; }
+.admin-mobile-filter-trigger, .admin-mobile-filter-backdrop, .admin-mobile-filter-title { display: none; }
 @media screen and (max-width: 1100px) {
   .history-section#sales .history-filters { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .history-section#sales .history-filters > input[name="invoice"] { grid-column: span 2; }
@@ -238,4 +241,44 @@
   .sales-receipt-dialog-header { min-height: 54px; }
   .sales-receipt-dialog-content { padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .sales-receipt-dialog-content > .receipt { padding: 10px; }
+}
+
+.purchase-mobile-history-actions, .purchase-mobile-filter-backdrop, .purchase-mobile-filter-title, .purchase-mobile-filter-done { display: none; }
+@media (max-width: 720px) {
+  .purchase-history > summary { min-height: 42px; }
+  .purchase-mobile-history-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0 8px; color: #708099; font-size: 12px; }
+  .purchase-mobile-history-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 10px; border: 1px solid #d8e1ed; border-radius: 9px; background: #fff; color: #2d4d83; font-size: 12px; font-weight: 700; }
+  .purchase-history .purchase-register-filters { display: none !important; }
+  .purchase-history.purchase-mobile-filters-open .purchase-mobile-filter-backdrop { position: fixed; z-index: 300; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: rgba(15,23,42,.48); }
+  .purchase-history.purchase-mobile-filters-open .purchase-register-filters { position: fixed; z-index: 301; inset: auto 0 0; display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; max-height: min(84dvh,720px); margin: 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); overflow: auto; border: 1px solid #dbe4ef; border-bottom: 0; border-radius: 18px 18px 0 0; background: #fff; box-shadow: 0 -12px 36px rgba(15,23,42,.2); }
+  .purchase-history .purchase-mobile-filter-title { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 42px; color: #1e2d47; }
+  .purchase-history .purchase-register-filters label { min-width: 0; }
+  .purchase-history .purchase-register-filters input { box-sizing: border-box; width: 100%; min-height: 44px; font-size: 16px; }
+  .purchase-history .purchase-register-filters > button { min-height: 42px; justify-content: center; }
+  .purchase-history .purchase-register-filters .purchase-mobile-filter-done { display: inline-flex; grid-column: 1 / -1; }
+}
+
+@media (max-width: 720px) {
+  .admin-workspace #admin-content > .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .admin-workspace .admin-mobile-filter-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 10px; border: 1px solid #d8e1ed; border-radius: 9px; background: #fff; color: #2d4d83; font-size: 12px; font-weight: 700; }
+  .admin-workspace #admin-content > .admin-filters { display: none !important; }
+  .admin-workspace #admin-content > .admin-filters.mobile-open { position: fixed; z-index: 301; inset: auto 0 0; display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; max-height: min(82dvh,680px); margin: 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); overflow: auto; border: 1px solid #dbe4ef; border-bottom: 0; border-radius: 18px 18px 0 0; background: #fff; box-shadow: 0 -12px 36px rgba(15,23,42,.2); }
+  .admin-workspace #admin-content > .admin-filters.mobile-open .admin-mobile-filter-title { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; min-height: 42px; color: #1e2d47; }
+  .admin-workspace #admin-content > .admin-filters.mobile-open label { min-width: 0; }
+  .admin-workspace #admin-content > .admin-filters.mobile-open input { box-sizing: border-box; width: 100%; min-height: 44px; font-size: 16px; }
+  .admin-workspace #admin-content > .admin-filters.mobile-open > button[type="submit"] { grid-column: 1 / -1; min-height: 44px; justify-content: center; }
+  .admin-workspace #admin-content > .admin-mobile-filter-backdrop { position: fixed; z-index: 300; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: rgba(15,23,42,.48); }
+  .history-section#sales .sales-history-heading { margin-bottom: 8px; }
+  .history-section#sales .sales-mobile-filter-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 10px; border: 1px solid #d8e1ed; border-radius: 9px; background: #fff; color: #2d4d83; font-size: 12px; font-weight: 700; }
+  .history-section#sales .history-filters { display: none !important; }
+  .history-section#sales.sales-mobile-filters-open .sales-mobile-filter-backdrop { position: fixed; z-index: 300; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: rgba(15,23,42,.48); }
+  .history-section#sales.sales-mobile-filters-open .history-filters { position: fixed; z-index: 301; inset: auto 0 0; display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; max-height: min(86dvh,760px); margin: 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); overflow: auto; border: 1px solid #dbe4ef; border-bottom: 0; border-radius: 18px 18px 0 0; background: #fff; box-shadow: 0 -12px 36px rgba(15,23,42,.2); }
+  .history-section#sales .sales-mobile-filter-title { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 42px; color: #1e2d47; }
+  .history-section#sales .history-filters > input[name="invoice"],
+  .history-section#sales .history-filters > button { grid-column: 1 / -1; }
+  .history-section#sales .history-filters > input,
+  .history-section#sales .history-filters > select,
+  .history-section#sales .sales-date-filter input { min-height: 44px; font-size: 16px; }
+  .history-section#sales .sales-date-filter { min-width: 0; }
+  .history-section#sales .history-filters > button { min-height: 44px; justify-content: center; }
 }

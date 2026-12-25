@@ -187,6 +187,20 @@
 @media (max-width: 390px) {
   .reports-workspace .report-filter-fields { grid-template-columns: minmax(0,1fr); }
 }
+.mobile-report-filter-trigger, .mobile-report-filter-close, .mobile-report-filter-backdrop { display: none !important; }
+@media (max-width: 720px) {
+  .reports-workspace .report-detail-actions { flex-direction: row; align-items: center; gap: 8px; }
+  .reports-workspace .report-detail-actions .toolbar { display: flex; width: auto; flex-wrap: nowrap; gap: 5px; }
+  .reports-workspace .report-detail-actions .toolbar > button { flex: 0 0 auto; min-height: 38px; padding-inline: 9px; font-size: 12px; }
+  .reports-workspace .report-detail-actions .mobile-report-filter-trigger { display: inline-flex !important; align-items: center; justify-content: center; gap: 5px; }
+  .reports-workspace .report-detail-dialog .report-filter-panel { display: none !important; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .mobile-report-filter-backdrop { position: fixed; z-index: 310; inset: 0; display: block !important; width: 100%; height: 100%; border: 0; background: rgba(15,23,42,.48); }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-panel { position: fixed; z-index: 311; inset: auto 0 0; display: grid !important; width: auto; max-height: min(86dvh,760px); gap: 12px; margin: 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); overflow: auto; border: 1px solid #dbe4ef; border-bottom: 0; border-radius: 18px 18px 0 0; background: #fff; box-shadow: 0 -12px 36px rgba(15,23,42,.2); }
+  .reports-workspace .report-filter-heading { display: flex; align-items: center; flex-direction: row; justify-content: space-between; gap: 10px; }
+  .reports-workspace .mobile-report-filter-close { display: grid !important; width: 40px; height: 40px; place-items: center; border: 1px solid #dce4ef; border-radius: 10px; background: #fff; color: #40516c; }
+  .reports-workspace .report-filter-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .reports-workspace .report-filter-actions { position: sticky; bottom: calc(-14px - env(safe-area-inset-bottom)); padding: 8px 0 calc(4px + env(safe-area-inset-bottom)); background: #fff; }
+}
 /* Keep reports inside the app workspace so desktop navigation remains visible. */
 .reports-workspace.report-open { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; }
 .reports-workspace.report-open > .report-detail-dialog[open] {

@@ -1,11 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { FileUp, Pencil, Plus, Save, Search, X } from "lucide-react";
+import { FileUp, Pencil, Plus, Save, Search, SlidersHorizontal, X } from "lucide-react";
 import { CategoryResponse, PagedResponse, ProductFilterOptionsResponse, ProductResponse, TaxCategoryResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ProductImport } from "./product-import";
-import { Button, EmptyState, ErrorState, PageHeader } from "./ui";
+import { Button, EmptyState, ErrorState, PageHeader, Sheet } from "./ui";
 
 const newSku = () => `P-${crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`;
 const unitOptions = [
@@ -25,6 +25,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
   const [editing, setEditing] = useState<ProductResponse | null>(null);
   const [open, setOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkEdit, setBulkEdit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -150,10 +151,14 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     <ProductImport open={importOpen} onClose={() => setImportOpen(false)} client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
     <div className="items-toolbar">
       <label className="item-search"><Search size={18} aria-hidden="true"/><input aria-label="Search items" placeholder="Search name, brand, size or SKU…" value={query} onChange={e => setQuery(e.target.value)}/></label>
+      <button type="button" className="mobile-item-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={17}/><span>Filters</span>{activeFilterCount > 0 && <b>{activeFilterCount}</b>}</button>
       <div className="item-filter-controls">{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST")}{toolbarFilter("unit", "Unit")}
         {(activeFilterCount > 0 || query) && <button type="button" className="item-clear-filters" onClick={() => { setFilters({ category: "", brand: "", unit: "", gst: "" }); setQuery(""); }}>Clear filters</button>}
       </div>
     </div>
+    <Sheet open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filter items" className="mobile-filter-sheet" footer={<><Button onClick={() => { setFilters({ category: "", brand: "", unit: "", gst: "" }); }}>Reset filters</Button><Button variant="primary" onClick={() => setMobileFiltersOpen(false)}>Show {shownItems.length} items</Button></>}>
+      <div className="mobile-filter-fields">{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST rate")}{toolbarFilter("unit", "Unit")}</div>
+    </Sheet>
     {loadError && <ErrorState message={loadError} onRetry={() => setRevision(value => value + 1)} retryLabel="Retry" loading={loadingItems}/>}
     {error && <ErrorState message={error} />}
     {success && <div className="item-success" role="status"><span>✓ {success}</span><button type="button" aria-label="Dismiss message" onClick={() => setSuccess("")}>×</button></div>}

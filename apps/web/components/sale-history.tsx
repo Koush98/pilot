@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ReceiptText, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ReceiptText, SlidersHorizontal, X } from "lucide-react";
 import { CustomerResponse, PagedResponse, SaleResponse, TerminalContextResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ReceiptView } from "./checkout";
@@ -12,6 +12,7 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<SaleResponse | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [error, setError] = useState("");
   const [customers, setCustomers] = useState<CustomerResponse[]>([]);
   const [terminals, setTerminals] = useState<TerminalContextResponse[]>([]);
@@ -47,10 +48,11 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
       if (!value) continue;
       params.set(key, key === "fromUtc" || key === "toUtc" ? new Date(String(value)).toISOString() : String(value));
     }
-    setPage(1); setQuery(params.toString());
+    setPage(1); setQuery(params.toString()); setMobileFiltersOpen(false);
   }
-  return <section className="history-section" id="sales"><h2>Sales History</h2>
-    <form className="history-filters" onSubmit={search}><input name="invoice" aria-label="Invoice search" placeholder="Invoice"/>
+  return <section className={`history-section${mobileFiltersOpen ? " sales-mobile-filters-open" : ""}`} id="sales"><div className="sales-history-heading"><h2>Sales History</h2><button type="button" className="sales-mobile-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</button></div>
+    {mobileFiltersOpen && <button type="button" className="sales-mobile-filter-backdrop" aria-label="Close sales filters" onClick={() => setMobileFiltersOpen(false)}/>}
+    <form className="history-filters" onSubmit={search}><div className="sales-mobile-filter-title"><strong>Filter sales</strong><button type="button" className="icon-button" aria-label="Close sales filters" onClick={() => setMobileFiltersOpen(false)}><X size={19}/></button></div><input name="invoice" aria-label="Invoice search" placeholder="Invoice"/>
       <label className="sales-date-filter"><span>From date</span><input name="fromUtc" aria-label="From date" type="datetime-local"/></label><label className="sales-date-filter"><span>To date</span><input name="toUtc" aria-label="To date" type="datetime-local"/></label>
       <select name="method" aria-label="Payment method filter"><option value="">All payments</option>{["Cash", "Upi", "Card", "Wallet", "Credit"].map(m => <option key={m}>{m}</option>)}</select>
       <select name="customerId" aria-label="Customer filter"><option value="">All customers</option>{customers.map(c => <option value={c.id} key={c.id}>{c.displayName}</option>)}</select>
