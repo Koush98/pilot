@@ -1,0 +1,165 @@
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import { expect, test } from "@playwright/test";
+
+const viewports = [
+  { width: 320, height: 640 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 844, height: 390 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
+  { width: 1366, height: 768 }
+];
+
+test("responsive billing, catalogue, sales, reports and dashboard regressions", async ({ page }) => {
+  test.setTimeout(180000);
+  const screenshots = resolve(process.cwd(), "artifacts", "responsive-regressions");
+  await mkdir(screenshots, { recursive: true });
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/pos$/);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seedSearch = page.getByLabel("Scan barcode or search product");
+  await seedSearch.fill("MILK-1L");
+  await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
+  await seedSearch.press("Enter");
+  await page.getByRole("spinbutton", { name: "Quantity Milk 1L", exact: true }).press("Enter");
+  await page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Pay", exact: true }).click();
+  const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
+  await expect(receipt).toBeVisible();
+  await receipt.getByRole("button", { name: "New bill", exact: true }).click();
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto("/pos");
+    const search = page.getByLabel("Scan barcode or search product");
+    const filters = page.getByRole("group", { name: "Filter items by category or stock" });
+    if (viewport.width <= 720) {
+      const filtersBox = await filters.boundingBox();
+      const searchBox = await search.boundingBox();
+      expect(filtersBox!.y).toBeLessThan(searchBox!.y);
+      await expect(page.locator(".product-results.search-open")).toBeHidden();
+    }
+    await search.fill("MILK-1L");
+    const milk = page.getByRole("button", { name: /Milk/ }).first();
+    await expect(milk).toBeVisible();
+    await search.press("Enter");
+    await expect(page.locator(".product-results.search-open")).toBeHidden();
+    const line = page.locator(".bill-row:not(.bill-row-head)").first();
+    const lineName = line.locator(".bill-row-item strong");
+    await expect(lineName).toBeVisible();
+    await expect(lineName).toContainText("Milk");
+    if (viewport.width <= 720) {
+      const mobilePrice = page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true });
+      await mobilePrice.fill("124.50");
+      await expect(mobilePrice).toHaveValue("124.50");
+      expect((await mobilePrice.boundingBox())!.width).toBeGreaterThanOrEqual(68);
+    }
+    if (viewport.width === 320) {
+      const lineBox = await line.boundingBox();
+      const cartBox = await page.locator(".bill-cart-wrap").boundingBox();
+      expect(lineBox!.y).toBeGreaterThanOrEqual(cartBox!.y - 1);
+      expect(lineBox!.y + lineBox!.height).toBeLessThanOrEqual(cartBox!.y + cartBox!.height + 1);
+    }
+    if (viewport.width === 768 || (viewport.width === 844 && viewport.height === 390)) {
+      await page.screenshot({ path: resolve(screenshots, `pos-${viewport.width}x${viewport.height}.png`) });
+      const total = page.locator(".bill-sum strong");
+      const save = page.getByRole("button", { name: /^Save bill/ });
+      await expect(total).toBeVisible();
+      await expect(save).toBeVisible();
+      const totalBox = await total.boundingBox();
+      const saveBox = await save.boundingBox();
+      expect(totalBox!.y + totalBox!.height).toBeLessThanOrEqual(viewport.height);
+      expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(viewport.height);
+    }
+    if (viewport.width === 1024 || viewport.width === 1366) {
+      const price = page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true });
+      await price.fill("12499.50");
+      await expect(price).toHaveValue("12499.50");
+      const priceBox = await price.boundingBox();
+      expect(priceBox!.width).toBeGreaterThanOrEqual(86);
+      if (viewport.width === 1024) {
+        const customer = page.locator(".desktop-bill-customer-controls").getByLabel("Customer", { exact: true });
+        const customerBox = await customer.boundingBox();
+        expect(customerBox!.width).toBeGreaterThanOrEqual(200);
+      }
+    }
+    await page.screenshot({ path: resolve(screenshots, `pos-${viewport.width}x${viewport.height}.png`) });
+
+    if (viewport.width <= 720) {
+      await page.goto("/items");
+      await expect(page.locator(".items-table tbody tr").first()).toBeVisible();
+      const stickyTitle = page.locator(".item-catalog > .panel-title");
+      const header = page.locator(".pilot-sidebar");
+      await page.evaluate(() => window.scrollTo(0, 900));
+      const stickyBox = await stickyTitle.boundingBox();
+      const headerBox = await header.boundingBox();
+      expect(stickyBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
+      const firstCard = page.locator(".items-table tbody tr").first();
+      await firstCard.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: resolve(screenshots, `items-${viewport.width}x${viewport.height}.png`) });
+      const checkboxBox = await firstCard.locator(".item-select-cell input").boundingBox();
+      const categoryBox = await firstCard.locator('td[data-label="Category"]').boundingBox();
+      const overlap = checkboxBox!.x + checkboxBox!.width > categoryBox!.x && checkboxBox!.x < categoryBox!.x + categoryBox!.width && checkboxBox!.y + checkboxBox!.height > categoryBox!.y && checkboxBox!.y < categoryBox!.y + categoryBox!.height;
+      const tableLayout = await page.locator(".items-table").evaluate(element => ({ table: element.getBoundingClientRect().toJSON(), tableMin: getComputedStyle(element).minWidth, card: element.querySelector("tbody tr")?.getBoundingClientRect().toJSON(), title: element.querySelector("td.item-card-name")?.getBoundingClientRect().toJSON() }));
+      expect(overlap, JSON.stringify({ checkboxBox, categoryBox, tableLayout })).toBeFalsy();
+
+      await page.goto("/reports");
+      const reportSelector = page.locator('select[aria-label="Report type"]');
+      await expect(reportSelector).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Report type" })).toBeHidden();
+      await reportSelector.selectOption("Stock");
+      await expect(page.getByText("Current stock lines", { exact: true })).toBeVisible();
+      await page.screenshot({ path: resolve(screenshots, `reports-${viewport.width}x${viewport.height}.png`) });
+
+      await page.goto("/sales");
+      await expect(page.getByLabel("From date", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("To date", { exact: true })).toBeVisible();
+      await expect(page.locator(".history-section#sales .table-scroll")).toBeVisible();
+      const salesBody = page.locator(".history-section#sales tbody");
+      await salesBody.evaluate(body => {
+        const tableBody = body as HTMLTableSectionElement;
+        if (tableBody.querySelector("tr")) return;
+        const row = tableBody.insertRow();
+        for (const [label, value] of [["Invoice", "INV-RESPONSIVE"], ["Date", "Today"], ["Total", "₹12,499.50"], ["Receipt", "View receipt"]]) {
+          const cell = row.insertCell();
+          cell.dataset.label = label;
+          cell.textContent = value;
+        }
+      });
+      const totalCells = page.locator('.history-section#sales tbody td[data-label="Total"]');
+      await expect(totalCells.first()).toBeVisible();
+      await page.screenshot({ path: resolve(screenshots, `sales-${viewport.width}x${viewport.height}.png`) });
+    }
+
+    if (viewport.width >= 1024 && viewport.width <= 1366) {
+      await page.goto("/items");
+      await expect(page.locator(".items-table tbody tr").first()).toBeVisible();
+      const tableScroll = page.locator(".items-table").locator("xpath=..");
+      const tableWidth = await tableScroll.evaluate(element => ({ client: element.clientWidth, scroll: element.scrollWidth }));
+      expect(tableWidth.scroll).toBeLessThanOrEqual(tableWidth.client + 1);
+      await page.screenshot({ path: resolve(screenshots, `items-${viewport.width}x${viewport.height}.png`) });
+    }
+
+    if (viewport.width === 320 || viewport.width === 1280 || viewport.width === 1366) {
+      await page.goto("/");
+      await expect(page.locator(".dashboard-card > strong").first()).toBeVisible();
+      await page.locator(".dashboard-card > strong").evaluateAll(nodes => nodes.forEach(node => { node.textContent = "₹12,499,999.50"; }));
+      const clippedAmounts = await page.locator(".dashboard-card > strong").evaluateAll(nodes => nodes.map(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const text = range.getBoundingClientRect();
+        const card = node.parentElement!.getBoundingClientRect();
+        const style = getComputedStyle(node.parentElement!);
+        return { textRight: text.right, cardRight: card.right - Number.parseFloat(style.paddingRight), textLeft: text.left, cardLeft: card.left + Number.parseFloat(style.paddingLeft) };
+      }).filter(box => box.textRight > box.cardRight + 1 || box.textLeft < box.cardLeft - 1));
+      expect(clippedAmounts).toEqual([]);
+      await page.screenshot({ path: resolve(screenshots, `dashboard-${viewport.width}x${viewport.height}.png`) });
+    }
+  }
+});

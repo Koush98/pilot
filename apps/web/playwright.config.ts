@@ -7,7 +7,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3000", viewport: { width: 1366, height: 768 }, trace: "retain-on-failure" },
   webServer: [
     {
-      command: "dotnet run --project ../../src/backend/Pos.Api/Pos.Api.csproj --no-launch-profile --urls http://localhost:5088",
+      command: "dotnet run --no-restore --project ../../src/backend/Pos.Api/Pos.Api.csproj --no-launch-profile --urls http://localhost:5088",
       url: "http://localhost:5088/health/ready",
       reuseExistingServer: !process.env.CI,
       timeout: 120000,

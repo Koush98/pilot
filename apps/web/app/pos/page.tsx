@@ -6,7 +6,7 @@ import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, SaleR
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
 import { Cart, CartLine, PaymentPanel, ReceiptView } from "../../components/checkout";
 import { CustomerSelector } from "../../components/customer-selector";
-import { Button, ErrorState, Sheet } from "../../components/ui";
+import { Button, ErrorState } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
 
@@ -40,7 +40,6 @@ export default function PosPage() {
   const savedHeld = useRef(false);
   const [recovering, setRecovering] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [paymentOpen, setPaymentOpen] = useState(false);
   const pending = useRef<{ body: Record<string, unknown>; tender: { method: string; amount: number; amountTendered: number; reference: null }[] } | null>(null);
   const [payments, setPayments] = useState([{ method: "Cash", amount: "" }]);
   const [checkoutError, setCheckoutError] = useState("");
@@ -159,7 +158,6 @@ export default function PosPage() {
         ? await client.completeHeldSale(activeHeld.id, { payments: tender })
         : await client.completeSale({ ...body, payments: tender });
       clear();
-      setPaymentOpen(false);
       setReceipt(result);
       try { setHeld(await client.sales("Held")); } catch { setError("Sale saved. Refresh to update held carts."); }
     } catch (e) {
@@ -202,7 +200,7 @@ export default function PosPage() {
         {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload billing" loading={busy} />}
         <section className="bill-search-panel" aria-label="Find items">
           <div className="bill-customer-controls mobile-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
-          <div className="bill-item-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSearchOpen(false); }}>
+          <div className="bill-item-search" data-search-open={searchOpen} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSearchOpen(false); }}>
             <form className="scan-box" onSubmit={scan}><Search size={20}/><input id="billing-item-query" ref={scanner} value={query} onFocus={() => setSearchOpen(true)} onChange={e => { setSearchOpen(true); setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
               if (!products.length) return;
               if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, visibleProducts.length - 1)); }
@@ -214,7 +212,7 @@ export default function PosPage() {
               <label><span className="pos-filter-label">Brand</span><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setSearchOpen(true); setItemFilters(current => ({ ...current, brand: e.target.value })); }}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
               <button type="button" className={inStockOnly ? "active" : ""} aria-pressed={inStockOnly} onClick={() => setInStockOnly(value => !value)}>In stock</button>
             </div>
-            {(visibleProducts.length > 0 || matchedSearchKey === searchKey) && <div className={`quick-grid product-results ${searchOpen || !searchIsActive ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map((p, index) => {
+            {(visibleProducts.length > 0 || matchedSearchKey === searchKey) && <div className={`quick-grid product-results ${searchOpen ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map((p, index) => {
               const stock = stockBalances.find(balance => balance.productId === p.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
               const stockText = !p.isStockTracked ? "Non-stock" : stock <= 0 ? "Out of stock" : stock <= 3 ? `Low · ${stock} left` : `${stock} in stock`;
               const stockTone = !p.isStockTracked ? "neutral" : stock <= 0 ? "out" : stock <= 3 ? "low" : "available";
@@ -237,12 +235,11 @@ export default function PosPage() {
       </section>
     </section>
     {!receipt && <div className="mobile-pay-bar">
-      <div><span>Bill total</span><strong>{formatMoney(total)}</strong></div>
-      <Button variant="primary" onClick={() => setPaymentOpen(true)} disabled={cart.length === 0 || busy || recovering}>Pay</Button>
+      <div className="mobile-bill-total"><span>Total</span><strong>{formatMoney(total)}</strong></div>
+      <label className="mobile-payment-method"><span>Type</span><select aria-label="Payment type" value={payments[0]?.method ?? "Cash"} disabled={busy || recovering} onChange={event => { setPayments(current => current.map((payment, index) => index === 0 ? { ...payment, method: event.target.value } : payment)); setCheckoutError(""); }}><option value="Cash">Cash</option><option value="Upi">UPI</option><option value="Card">Card</option></select></label>
+      <label className="mobile-payment-amount"><span>Paid</span><input aria-label="Paid amount" type="number" inputMode="decimal" min="0" step="0.01" value={payments[0]?.amount ?? ""} placeholder={payments.length === 1 ? String(total) : "0.00"} disabled={busy || recovering} onChange={event => { setPayments(current => current.map((payment, index) => index === 0 ? { ...payment, amount: event.target.value } : payment)); setCheckoutError(""); }}/></label>
+      {checkoutError && <p className="mobile-payment-error" role="alert">{checkoutError}</p>}
+      <Button variant="primary" onClick={() => void submit()} disabled={cart.length === 0 || busy || recovering}>{busy ? "Saving" : "Pay"}</Button>
     </div>}
-    <Sheet open={paymentOpen} onClose={() => setPaymentOpen(false)} title="Take payment" className="payment-sheet">
-      <div className="mobile-payment-summary"><span>Bill total</span><strong>{formatMoney(total)}</strong></div>
-      <PaymentPanel payments={payments} onChange={next => { setPayments(next); setCheckoutError(""); }} total={total} paid={paidNow} balanceDue={balanceDue} disabled={busy || recovering} onSave={() => submit()} saveDisabled={busy || recovering || !client || cart.length === 0} saving={busy} error={checkoutError}/>
-    </Sheet>
   </main>;
 }

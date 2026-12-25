@@ -20,4 +20,36 @@
   .payment-methods button,
   .current-bill-panel .bill-foot .payment-methods button { min-height: 44px !important; }
   .bill-qty button, .bill-remove { min-width: 44px !important; min-height: 44px !important; }
+  .items-workspace .items-table tbody td::before { font-size: 12px !important; }
+  .pos .bill-row-item > div,
+  .pos .bill-row-item button,
+  .pos .payment-row label,
+  .pos .cart-count,
+  .pos .mobile-pay-bar span { font-size: 12px !important; }
+  .dashboard-card > strong {
+    min-width: 0;
+    overflow: visible;
+    overflow-wrap: normal;
+    text-overflow: clip;
+    white-space: nowrap;
+    font-size: clamp(14px, 1.55vw, 24px) !important;
+    letter-spacing: -.025em;
+    font-variant-numeric: tabular-nums;
+  }
+  .dashboard-card-top,
+  .dashboard-card > small,
+  .dashboard-bar-label,
+  .dashboard-action-copy small { font-size: 12px !important; }
+  .dashboard-bar-label { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .dashboard-bar-label strong { justify-self: end; max-width: 100%; overflow: visible; overflow-wrap: normal; text-overflow: clip; white-space: nowrap; font-size: 12px !important; }
+}
+
+@media screen and (max-width: 720px) {
+  .pilot-mobile-nav > a span,
+  .pilot-mobile-nav > button span { font-size: 12px !important; }
+  .reports-workspace .report-record-field,
+  .reports-workspace .report-record-field > span,
+  .reports-workspace .report-record-field > div > small { font-size: 12px !important; }
+  .history-section#sales tbody td { font-size: 13px !important; }
+  .history-section#sales tbody td::before { font-size: 12px !important; }
 }

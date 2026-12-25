@@ -147,6 +147,7 @@ export default function ReportsPage() {
   return <main className="shell"><section className="workspace reports-workspace">
     <PageHeader eyebrow="SHOP INSIGHTS" title="Reports" description="Review sales, purchases, stock and balances for your shop." actions={<><Button onClick={() => void refresh()} disabled={loading}><RefreshCw size={16}/>{loading ? "Loading…" : "Refresh"}</Button><Button variant="primary" onClick={() => void downloadCsv()}><Download size={16}/>Export CSV</Button></>} />
     {error && <ErrorState message={error} onRetry={() => { if (client) void refresh(); else window.location.reload(); }} retryLabel="Retry" loading={loading} />}
+    <label className="report-mobile-select"><span>Report</span><select aria-label="Report type" value={tab} onChange={event => setTab(event.target.value as ReportTab)}>{reportCards.map(({ tab: report }) => <option key={report} value={report}>{report}</option>)}</select></label>
     <nav className="report-grid" aria-label="Report type">
       {reportCards.map(({ tab: report, description, icon: Icon }) => <button key={report} type="button" className={`report-card${tab === report ? " active" : ""}`} aria-pressed={tab === report} onClick={() => setTab(report)}>
         <span className="report-card-icon"><Icon size={20}/></span>

@@ -39,3 +39,25 @@
   .workspace.parties-workspace { padding-inline: 12px; }
   .stock-page-workspace .stock-action-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+@media screen and (max-width: 720px) {
+  .history-section#sales .history-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .history-section#sales .history-filters > input[name="invoice"],
+  .history-section#sales .history-filters > .sales-date-filter,
+  .history-section#sales .history-filters > button { grid-column: 1 / -1; min-width: 0; }
+  .history-section#sales .sales-date-filter { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 650; }
+  .history-section#sales .sales-date-filter input { width: 100%; min-width: 0; }
+  .history-section#sales .table-scroll { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  .history-section#sales table { width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0 9px; }
+  .history-section#sales thead { display: none; }
+  .history-section#sales tbody { display: grid; gap: 9px; }
+  .history-section#sales tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 12px; padding: 5px 12px; border: 1px solid #dbe4f0; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+  .history-section#sales tbody td { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 9px 2px; border-bottom: 1px solid #edf0f5; border-radius: 0 !important; background: transparent !important; font-size: 13px; }
+  .history-section#sales tbody td::before { content: attr(data-label); flex: 0 0 auto; color: var(--muted); font-size: 12px; font-weight: 700; }
+  .history-section#sales tbody td:nth-child(1),
+  .history-section#sales tbody td:nth-child(2),
+  .history-section#sales tbody td:nth-child(3) { grid-column: 1 / -1; }
+  .history-section#sales tbody td:nth-child(1) { font-weight: 750; }
+  .history-section#sales tbody td:nth-child(3) { color: var(--accent-strong); font-size: 15px; font-weight: 800; }
+  .history-section#sales tbody td:nth-child(4) { grid-column: 1 / -1; justify-content: flex-end; border-bottom: 0; }
+}
