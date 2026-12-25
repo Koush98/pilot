@@ -1,16 +1,24 @@
 "use client";
 
 import { Children, isValidElement, ReactNode, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Download, FileBarChart, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, Boxes, ChevronLeft, ChevronRight, Download, FileBarChart, ReceiptText, RefreshCw, ShoppingBag, Undo2, WalletCards } from "lucide-react";
 import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, PurchaseSummary, SaleCorrectionReportEntry, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
-import { Button, DataTable, Dialog, EmptyState, ErrorState, Field, PageHeader, Tabs } from "../../components/ui";
+import { Button, DataTable, Dialog, EmptyState, ErrorState, Field, PageHeader } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
 type ReportTab = "Sales" | "Sales returns" | "Purchases" | "Stock" | "Stock movements" | "Balances" | "GST";
 const today = new Date().toISOString().slice(0, 10);
 const monthStart = `${today.slice(0, 7)}-01`;
-const tabs: ReportTab[] = ["Sales", "Sales returns", "Purchases", "Stock", "Stock movements", "Balances", "GST"];
+const reportCards = [
+  { tab: "Sales" as ReportTab, description: "Invoices, payments and tax totals", icon: ReceiptText },
+  { tab: "Sales returns" as ReportTab, description: "Returns, refunds and corrections", icon: Undo2 },
+  { tab: "Purchases" as ReportTab, description: "Supplier invoices and payments", icon: ShoppingBag },
+  { tab: "Stock" as ReportTab, description: "Current quantity by item and store", icon: Boxes },
+  { tab: "Stock movements" as ReportTab, description: "Receipts, sales and adjustments", icon: ArrowLeftRight },
+  { tab: "Balances" as ReportTab, description: "Customer and supplier dues", icon: WalletCards },
+  { tab: "GST" as ReportTab, description: "Sales tax and eligible purchase ITC", icon: FileBarChart }
+];
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
 
 function ReportTable({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -139,7 +147,13 @@ export default function ReportsPage() {
   return <main className="shell"><section className="workspace reports-workspace">
     <PageHeader eyebrow="SHOP INSIGHTS" title="Reports" description="Review sales, purchases, stock and balances for your shop." actions={<><Button onClick={() => void refresh()} disabled={loading}><RefreshCw size={16}/>{loading ? "Loading…" : "Refresh"}</Button><Button variant="primary" onClick={() => void downloadCsv()}><Download size={16}/>Export CSV</Button></>} />
     {error && <ErrorState message={error} onRetry={() => { if (client) void refresh(); else window.location.reload(); }} retryLabel="Retry" loading={loading} />}
-    <Tabs label="Report type" value={tab} items={tabs} onChange={setTab} className="report-tabs" />
+    <nav className="report-grid" aria-label="Report type">
+      {reportCards.map(({ tab: report, description, icon: Icon }) => <button key={report} type="button" className={`report-card${tab === report ? " active" : ""}`} aria-pressed={tab === report} onClick={() => setTab(report)}>
+        <span className="report-card-icon"><Icon size={20}/></span>
+        <span className="report-card-copy"><strong>{report}</strong><small>{description}</small></span>
+        <ChevronRight className="report-card-arrow" size={17}/>
+      </button>)}
+    </nav>
     <details className="report-filter-panel"><summary>Filters · {tab}</summary>
       <div className="report-presets" role="group" aria-label="Date range"><button type="button" onClick={() => { setFrom(today); setTo(today); setSalesPage(1); }}>Today</button><button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() - 1); const v = d.toISOString().slice(0, 10); setFrom(v); setTo(v); setSalesPage(1); }}>Yesterday</button><button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() - 6); setFrom(d.toISOString().slice(0, 10)); setTo(today); setSalesPage(1); }}>Last 7 days</button><button type="button" className={from === monthStart && to === today ? "active" : ""} onClick={() => { setFrom(monthStart); setTo(today); setSalesPage(1); }}>This month</button><button type="button" onClick={() => { document.getElementById("report-from")?.focus(); }}>Custom</button></div>
       {tab !== "Balances" && <><Field label="From" htmlFor="report-from"><input id="report-from" type="date" value={from} max={to} onChange={e => { setFrom(e.target.value); setSalesPage(1); }}/></Field><Field label="To"><input type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setSalesPage(1); }}/></Field></>}{(tab === "Purchases" || tab === "Balances") && <label>{tab === "Purchases" ? "Supplier" : "Filter supplier"}<input value={party} placeholder="Any supplier" onChange={e => setParty(e.target.value)}/></label>}{tab === "Sales" && <><label>Customer<select value={customerId} onChange={e => { setCustomerId(e.target.value); setParty(""); setSalesPage(1); }}><option value="">All customers</option>{customers.map(c => <option key={c.customerId} value={c.customerId}>{c.customerName}</option>)}</select></label><label>Invoice number<input value={party} placeholder="Search invoices" onChange={e => { setParty(e.target.value); setCustomerId(""); setSalesPage(1); }}/></label></>}{(tab === "Stock" || tab === "Stock movements") && <><label>Category<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{categoryOptions.map(([id, name]) => <option key={id} value={id}>{name || "Uncategorized"}</option>)}</select></label><label>Unit<select value={unitFilter} onChange={e => setUnitFilter(e.target.value)}><option value="">All units</option>{unitOptions.map(unit => <option key={unit}>{unit}</option>)}</select></label></>}<button type="button" className="primary-link" onClick={() => { setSalesPage(1); void refresh(); }} disabled={loading}><FileBarChart size={16}/>Apply</button>

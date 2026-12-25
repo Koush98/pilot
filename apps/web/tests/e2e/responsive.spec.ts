@@ -65,15 +65,11 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
         const tabs = page.getByRole("navigation", { name: "Report type" });
         const sizes = await tabs.getByRole("button").evaluateAll(buttons => buttons.map(button => ({ x: button.getBoundingClientRect().x, y: button.getBoundingClientRect().y, width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
         expect(sizes).toHaveLength(7);
-        if (width <= 720) {
-          expect(await tabs.evaluate(element => getComputedStyle(element).overflowX)).toBe("auto");
-          expect(sizes[1].x).toBeGreaterThan(sizes[0].x);
-          expect(sizes[1].y).toBeLessThan(sizes[0].y + sizes[0].height + 1);
-        } else {
-          for (const size of sizes) {
-            expect(Math.abs(size.height - sizes[0].height)).toBeLessThan(1);
-          }
-        }
+        const columns = await tabs.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+        expect(columns).toBe(width <= 720 ? 2 : width <= 980 ? 3 : 4);
+        expect(sizes[1].x).toBeGreaterThan(sizes[0].x);
+        expect(sizes[1].y).toBeLessThan(sizes[0].y + sizes[0].height + 1);
+        expect(sizes.every(size => size.height >= 44)).toBeTruthy();
       }
     }
   }
