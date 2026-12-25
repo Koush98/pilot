@@ -32,7 +32,7 @@ test("capture requested billing, items and reports viewport references", async (
     await expect.poll(() => page.locator("body").evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(15);
     const inputFontSize = await page.locator("input:not([type=checkbox]):not([type=radio]):not([type=file])").first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize));
     expect(inputFontSize, `mobile billing field text at ${viewport.width}px`).toBeGreaterThanOrEqual(viewport.width <= 720 ? 12 : 14);
-    const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.map(element => ({ element, height: element.getBoundingClientRect().height })).filter(({ height }) => height > 0 && height < 43.9).map(({ element, height }) => ({ text: element.textContent?.trim(), label: element.getAttribute("aria-label"), className: element.className, height })));
+    const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => !element.classList.contains("pilot-mobile-menu-button")).map(element => ({ element, height: element.getBoundingClientRect().height })).filter(({ height }) => height > 0 && height < 43.9).map(({ element, height }) => ({ text: element.textContent?.trim(), label: element.getAttribute("aria-label"), className: element.className, height })));
     if (viewport.width <= 720) {
       expect(shortButtons.length, "mobile billing controls should use compact heights").toBeGreaterThan(0);
       expect(shortButtons.every(button => button.height <= 34), JSON.stringify(shortButtons)).toBeTruthy();
@@ -51,11 +51,15 @@ test("capture requested billing, items and reports viewport references", async (
       if (route === "/items") await expect(page.locator(".item-loading-state")).toBeHidden();
       if (route === "/reports") {
         await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
-        if (viewport.width <= 720) await expect(page.locator(".report-cards")).toBeVisible();
+      if (viewport.width <= 720) {
+        await expect(page.locator(".report-cards")).toBeHidden();
+        await expect(page.locator(".report-table-desktop")).toBeVisible();
+      }
         await page.waitForTimeout(500);
       }
-      const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height < 43.9).map(element => ({ text: element.textContent?.trim(), height: element.getBoundingClientRect().height })));
-      expect(shortButtons, `${route} button touch targets under 44px at ${viewport.width}px`).toEqual([]);
+      const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.filter(element => !element.classList.contains("pilot-mobile-menu-button")).map(element => ({ text: element.textContent?.trim(), height: element.getBoundingClientRect().height })).filter(button => button.height < 43.9));
+      if (viewport.width <= 720) expect(shortButtons.every(button => button.height <= 34), JSON.stringify(shortButtons)).toBeTruthy();
+      else expect(shortButtons, `${route} button touch targets under 44px at ${viewport.width}px`).toEqual([]);
       await page.screenshot({ path: resolve(output, `${route.slice(1)}-${viewport.width}x${viewport.height}.png`), fullPage: true });
     }
   }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Boxes, Ellipsis, FileBarChart, LogOut, Package, ReceiptText, Settings2, ContactRound } from "lucide-react";
+import { BarChart3, Boxes, FileBarChart, LogOut, Menu, Package, ReceiptText, Settings2, ContactRound, X } from "lucide-react";
 import { logout } from "../lib/api";
 
 const sections = [
@@ -15,11 +15,6 @@ const sections = [
   { label: "Stock & purchases", href: "/stock", icon: Boxes, active: (path: string) => path === "/stock" },
   { label: "Customers & sellers", href: "/parties", icon: ContactRound, active: (path: string) => path === "/parties" },
   { label: "Settings", href: "/administration", icon: Settings2, active: (path: string) => path === "/administration" }
-];
-
-const mobilePrimary = sections.filter(section => ["Dashboard", "Items", "Billing", "Reports"].includes(section.label));
-const mobileMore = [
-  ...sections.filter(section => ["Sales history", "Stock & purchases", "Customers & sellers", "Settings"].includes(section.label))
 ];
 
 export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -42,6 +37,18 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       <Link href="/" className="pilot-brand" aria-label="Pilot Dashboard home">
         <span className="pilot-mark">P</span><span><strong>Pilot</strong><small>Shop desk</small></span>
       </Link>
+      <button type="button" ref={moreButton} className="pilot-mobile-menu-button" aria-label={moreOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={moreOpen} aria-haspopup="true" aria-controls="pilot-mobile-more" onClick={() => setMoreOpen(value => !value)}>
+        {moreOpen ? <X size={21}/> : <Menu size={21}/>}
+      </button>
+      {moreOpen && <>
+        <button type="button" className="mobile-more-backdrop" aria-label="Close navigation menu" tabIndex={-1} onClick={() => setMoreOpen(false)}/>
+        <nav id="pilot-mobile-more" className="mobile-more-menu" aria-label="Main navigation">
+          {sections.map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname) ? "active" : ""} aria-current={active(pathname) ? "page" : undefined}>
+            <Icon size={18}/><span>{label}</span>
+          </Link>)}
+          <button type="button" className="mobile-more-signout" onClick={logout}><LogOut size={18}/><span>Sign out</span></button>
+        </nav>
+      </>}
       <nav className="pilot-sidebar-nav" aria-label="Pilot sections">
         <div className="pilot-nav-group" role="group" aria-label="Workspace">
           <span className="pilot-nav-heading">Workspace</span>
@@ -68,19 +75,5 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       </div>
     </aside>
     <div className="app-main" id="main-content" tabIndex={-1}>{children}</div>
-    <nav className="pilot-mobile-nav" aria-label="Main navigation">
-      {mobilePrimary.map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname) ? "active" : ""} aria-current={active(pathname) ? "page" : undefined}>
-        <Icon size={19} strokeWidth={active(pathname) ? 2.4 : 1.9}/><span>{label === "Stock & purchases" ? "Stock" : label}</span>
-      </Link>)}
-      <button type="button" ref={moreButton} className={moreOpen || mobileMore.some(item => item.active(pathname)) ? "active" : ""} aria-expanded={moreOpen} aria-haspopup="true" aria-controls="pilot-mobile-more" onClick={() => setMoreOpen(value => !value)}>
-        <Ellipsis size={20}/><span>More</span>
-      </button>
-      {moreOpen && <>
-        <button type="button" className="mobile-more-backdrop" aria-label="Close more menu" tabIndex={-1} onClick={() => setMoreOpen(false)}/>
-        <div id="pilot-mobile-more" className="mobile-more-menu">{mobileMore.map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname) ? "active" : ""} aria-current={active(pathname) ? "page" : undefined}>
-          <Icon size={18}/><span>{label}</span>
-        </Link>)}<button type="button" className="mobile-more-signout" onClick={logout}><LogOut size={18}/><span>Sign out</span></button></div>
-      </>}
-    </nav>
   </div>;
 }

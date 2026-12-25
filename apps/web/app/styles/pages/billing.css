@@ -1534,8 +1534,8 @@
   .bill-item-search .scan-box > button svg { width: 14px; height: 14px; }
   .bill-item-search .pos-item-filters { display: contents; }
   .bill-item-search .pos-item-filters label { min-width: 0; }
-  .bill-item-search .pos-item-filters label:nth-of-type(1) { grid-column: 2; grid-row: 1; }
-  .bill-item-search .pos-item-filters label:nth-of-type(2) { grid-column: 3; grid-row: 1; }
+  .bill-item-search .pos-item-filters > label:nth-of-type(1) { grid-column: 2; grid-row: 1; }
+  .bill-item-search .pos-item-filters > label:nth-of-type(2) { grid-column: 3; grid-row: 1; }
   .bill-item-search .pos-item-filters select { box-sizing: border-box; width: 100%; height: 26px; min-height: 26px !important; padding: 0 16px 0 4px; border-radius: 7px; font-size: 12px !important; }
   .bill-item-search .pos-item-filters > button { display: none !important; }
   .bill-item-search:has(.product-results.search-open) { display: grid; grid-column: 1 / -1; grid-row: 2 / 4; grid-template-columns: minmax(0,1fr); grid-template-rows: 26px 26px minmax(0,1fr); }
@@ -1601,4 +1601,58 @@
   .mobile-pay-bar .mobile-payment-amount input { height: 26px; min-height: 26px !important; padding: 0 3px; border-radius: 6px; font-size: 12px !important; line-height: 1; }
   .mobile-pay-bar .ui-button { width: 36px; min-width: 36px !important; height: 30px; min-height: 30px !important; padding: 0; border-radius: 7px; font-size: 12px !important; }
   .mobile-pay-bar .mobile-payment-error { font-size: 12px !important; }
+}
+
+/* Keep customer, filters and lookup aligned in a compact mobile sheet. */
+@media screen and (max-width: 720px) {
+  .bill-search-panel { display: block !important; height: auto; min-height: 0; padding: 2px 4px; }
+  .bill-search-panel:has(.product-results.search-open) { height: 100%; }
+  .bill-item-search,
+  .bill-item-search:has(.product-results.search-open) { display: grid !important; grid-template-columns: minmax(0,1.55fr) minmax(0,1.05fr) minmax(0,.8fr); grid-template-rows: 28px 26px; gap: 2px 3px; height: auto; min-height: 0; }
+  .bill-item-search:has(.product-results.search-open) { grid-template-rows: 28px 26px minmax(0,1fr); height: 100%; }
+  .bill-item-search .search-hint { display: none !important; }
+  .bill-item-search .scan-box { grid-column: 1 / -1; grid-row: 2; }
+  .bill-item-search .pos-item-filters { display: contents !important; }
+  .bill-item-search .pos-item-filters .mobile-bill-customer-controls { display: block !important; grid-column: 1; grid-row: 1; width: 100% !important; min-width: 0; padding: 0; }
+  .bill-item-search .pos-item-filters .customer-picker { display: grid !important; grid-template-columns: minmax(0,1fr) 22px !important; width: 100% !important; min-width: 0; gap: 2px; }
+  .bill-item-search .pos-item-filters .customer-picker-select { display: block !important; grid-column: 1; grid-row: 1; width: 100% !important; min-width: 0; }
+  .bill-item-search .pos-item-filters .customer-select { display: block !important; width: 100% !important; height: 26px !important; min-height: 26px !important; padding: 0 11px 0 4px; border: 1px solid #dce4ee; border-radius: 6px; appearance: auto; background: #fff; color: #172842 !important; -webkit-text-fill-color: #172842; font-size: 11px !important; opacity: 1; }
+  .bill-item-search .pos-item-filters .customer-picker-add { width: 22px !important; min-width: 22px !important; height: 26px !important; min-height: 26px !important; border-radius: 6px; }
+  .bill-item-search .pos-item-filters .customer-picker-add svg { width: 12px; height: 12px; }
+  .bill-item-search .pos-item-filters > label:nth-of-type(1) { grid-column: 2; grid-row: 1; }
+  .bill-item-search .pos-item-filters > label:nth-of-type(2) { grid-column: 3; grid-row: 1; }
+  .bill-item-search .pos-item-filters select { width: 100%; height: 26px !important; min-height: 26px !important; padding: 0 14px 0 3px; border-radius: 6px; font-size: 12px !important; }
+  .bill-item-search .pos-item-filters > button { display: none !important; }
+  .bill-item-search .product-results,
+  .bill-item-search .product-results.search-open { grid-column: 1 / -1; grid-row: 3; min-height: 0; }
+  .bill-item-search .product-results-count { display: none !important; }
+  .bill-search-panel:has(.product-results.search-open) .product-results { overflow-y: auto; }
+
+  .pos .current-bill-panel .bill-row { grid-template-columns: minmax(0,1fr) 48px 52px 38px 20px !important; grid-template-rows: 27px !important; min-height: 27px !important; gap: 2px !important; }
+  .pos .current-bill-panel .bill-row-item strong { font-size: 12px !important; }
+  .pos .current-bill-panel .bill-row-item button { width: 28px !important; min-width: 28px !important; height: 22px !important; min-height: 22px !important; }
+  .pos .current-bill-panel .bill-price { width: 48px !important; height: 22px !important; min-height: 22px !important; font-size: 10px !important; }
+  .pos .current-bill-panel .bill-qty { width: 52px !important; height: 22px !important; }
+  .pos .current-bill-panel .bill-qty button,
+  .pos .current-bill-panel .bill-qty input { height: 22px !important; min-height: 22px !important; }
+  .pos .current-bill-panel .bill-qty button { width: 14px !important; min-width: 14px !important; }
+  .pos .current-bill-panel .bill-qty { grid-template-columns: 14px minmax(0,1fr) 14px; }
+  .pos .current-bill-panel .bill-row > b { font-size: 9px !important; }
+  .pos .current-bill-panel .bill-row .bill-remove { width: 20px !important; min-width: 20px !important; height: 22px !important; min-height: 22px !important; }
+  .pos .current-bill-panel .bill-row-item button::after { content: "D"; font-size: 9px; }
+
+  .mobile-pay-bar { bottom: env(safe-area-inset-bottom,0px) !important; height: 52px !important; min-height: 52px !important; grid-template-columns: minmax(0,1fr) minmax(0,.92fr) minmax(0,1fr) 38px; gap: 4px; padding: 4px 6px; }
+  .mobile-pay-bar .mobile-bill-total span,
+  .mobile-pay-bar .mobile-payment-method span,
+  .mobile-pay-bar .mobile-payment-amount span { font-size: 12px !important; line-height: 1.15; }
+  .mobile-pay-bar .mobile-bill-total strong { font-size: 12px !important; }
+  .mobile-pay-bar .mobile-payment-method select,
+  .mobile-pay-bar .mobile-payment-amount input { height: 28px !important; min-height: 28px !important; font-size: 12px !important; }
+  .mobile-pay-bar .ui-button { width: 38px !important; min-width: 38px !important; height: 32px !important; min-height: 32px !important; }
+}
+
+@media screen and (max-width: 720px) {
+  .pos { box-sizing: border-box; height: calc(100dvh - 58px - env(safe-area-inset-top,0px)); }
+  .pos:has(.mobile-pay-bar) { padding-bottom: 52px; }
+  .mobile-pay-bar { bottom: env(safe-area-inset-bottom,0px) !important; }
 }

@@ -69,3 +69,55 @@
   .items-workspace .items-table th:nth-child(12),
   .items-workspace .items-table td:nth-child(12) { display: none; }
 }
+
+/* Mobile catalogue stays a compact data sheet, with one ruled row per item. */
+@media (max-width: 720px) {
+  .item-catalog { padding: 10px 8px; border-radius: 12px; }
+  .item-catalog > .panel-title { top: calc(58px + env(safe-area-inset-top, 0px)); gap: 8px; padding: 7px 0; }
+  .item-catalog > .panel-title h2 { font-size: 16px; }
+  .items-workspace > .topbar h1 { font-size: 18px; }
+  .items-workspace > .topbar .muted { margin: 0; font-size: 12px; line-height: 1.25; }
+  .item-catalog > .panel-title .primary-link { min-height: 34px; padding: 0 9px; font-size: 12px; }
+  .item-search { margin: 8px 0; font-size: 12px; }
+  .item-search input { min-height: 36px; padding-inline: 9px; font-size: 12px; }
+  .item-mobile-filters { padding: 0 8px 8px; border-radius: 9px; }
+  .item-mobile-filters summary { min-height: 34px; font-size: 12px; }
+  .item-filter-grid { gap: 5px; padding-top: 5px; }
+  .item-mobile-filters .item-filter-control select { min-height: 34px; font-size: 12px; }
+  .item-selection-toolbar { min-height: 34px; padding: 4px; gap: 4px; flex-wrap: wrap; font-size: 12px; }
+  .item-selection-toolbar label { min-height: 30px; font-size: 12px; }
+  .item-selection-toolbar .secondary-link { min-height: 32px; padding-inline: 6px; font-size: 12px; }
+  .items-table { border-collapse: collapse; }
+  .items-table thead { display: block !important; }
+  .items-table tbody { display: block !important; }
+  .items-table thead tr,
+  .items-table tbody tr { display: grid; grid-template-columns: 25px minmax(66px,2fr) minmax(40px,1fr) minmax(40px,1fr) minmax(50px,1.2fr) 30px; align-items: center; gap: 2px; width: 100%; }
+  .items-table thead th,
+  .items-table tbody td { display: block; min-width: 0; padding: 5px 2px; border: 0; border-bottom: 1px solid #e4eaf3; overflow: hidden; font-size: 12px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap !important; overflow-wrap: normal !important; }
+  .items-table thead th { color: #60718d; background: #f5f8fc; font-size: 12px; }
+  .items-table thead th:first-child { font-size: 0 !important; }
+  .items-table thead th:nth-child(3) select,
+  .items-table thead th:nth-child(4) select { display: none !important; }
+  .items-table tbody tr { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .items-table tbody td::before { content: none; }
+  .items-table thead th:nth-child(5), .items-table tbody td:nth-child(5),
+  .items-table thead th:nth-child(6), .items-table tbody td:nth-child(6),
+  .items-table thead th:nth-child(7), .items-table tbody td:nth-child(7),
+  .items-table thead th:nth-child(8), .items-table tbody td:nth-child(8),
+  .items-table thead th:nth-child(10), .items-table tbody td:nth-child(10),
+  .items-table thead th:nth-child(11), .items-table tbody td:nth-child(11),
+  .items-table thead th:nth-child(12), .items-table tbody td:nth-child(12) { display: none; }
+  .items-table thead th:nth-child(1), .items-table tbody td:nth-child(1) { grid-column: 1; }
+  .items-table thead th:nth-child(2), .items-table tbody td:nth-child(2) { grid-column: 2; }
+  .items-table thead th:nth-child(3), .items-table tbody td:nth-child(3) { grid-column: 3; }
+  .items-table thead th:nth-child(4), .items-table tbody td:nth-child(4) { grid-column: 4; }
+  .items-table thead th:nth-child(9), .items-table tbody td:nth-child(9) { grid-column: 5; }
+  .items-table thead th:nth-child(13), .items-table tbody td:nth-child(13) { grid-column: 6; }
+  .items-table tbody td.item-card-name { min-height: 0; padding: 6px 2px; border-radius: 0; background: transparent; color: #172842; font-size: 12px; line-height: 1.2; }
+  .items-table tbody td.item-select-cell { position: static; z-index: auto; padding: 4px 0; }
+  .items-table tbody td.item-select-cell input { width: 16px; height: 16px; }
+  .items-table tbody td:last-child { position: static; display: block; padding: 2px; border-bottom: 1px solid #e4eaf3; background: transparent; }
+  .items-table tbody td:last-child .icon-button { width: 32px; min-width: 32px !important; height: 32px; min-height: 32px !important; padding: 0; border-radius: 6px; }
+  .items-table tbody td:last-child .icon-button svg { width: 14px; height: 14px; }
+  .items-table th .item-filter-control select { min-height: 30px; max-width: 100%; padding-inline: 2px 12px; font-size: 12px; }
+}

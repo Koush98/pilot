@@ -64,3 +64,27 @@
   .reports-workspace .report-filter-panel { grid-template-columns: minmax(0,1fr); }
   .reports-workspace .report-filter-panel > button { grid-column: 1; }
 }
+
+/* On phones, report results remain a table sheet with compact filters. */
+@media (max-width: 720px) {
+  .reports-workspace .report-mobile-select { margin: 6px 0; padding: 4px 8px; gap: 6px; font-size: 12px; }
+  .reports-workspace .report-mobile-select select { min-height: 34px; font-size: 12px; }
+  .reports-workspace .report-filter-panel { gap: 6px; padding: 8px; border-radius: 11px; }
+  .reports-workspace > .report-filter-panel { padding: 0 8px; }
+  .reports-workspace > .report-filter-panel > summary { min-height: 36px; font-size: 12px; }
+  .reports-workspace > .report-filter-panel[open] { gap: 6px; padding-bottom: 8px; }
+  .reports-workspace .report-filter-panel input,
+  .reports-workspace .report-filter-panel select { min-height: 34px; padding-block: 4px; font-size: 12px; }
+  .reports-workspace .report-filter-panel > button { min-height: 34px; font-size: 12px; }
+  .reports-workspace .report-presets { gap: 4px; }
+  .reports-workspace .report-presets button { min-height: 30px; padding-inline: 8px; font-size: 12px; }
+  .reports-workspace .history-section { padding: 8px; border-radius: 11px; }
+  .reports-workspace .report-cards,
+  .reports-workspace .report-mobile-launch { display: none !important; }
+  .reports-workspace .report-table-desktop { display: block !important; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+  .reports-workspace .report-table-desktop .table-scroll { width: 100%; }
+  .reports-workspace .report-table-desktop table { min-width: 620px; }
+  .reports-workspace th { padding: 7px 8px; font-size: 12px; }
+  .reports-workspace td { padding: 7px 8px; font-size: 12px; }
+  .reports-workspace .report-list-dialog[open] { inset: 0; width: 100vw; height: 100dvh; }
+}

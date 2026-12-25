@@ -49,17 +49,8 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
       if (width <= 720) {
-        const clearance = await page.evaluate(() => {
-          document.documentElement.style.scrollBehavior = "auto";
-          const appMain = document.querySelector<HTMLElement>(".app-main")!;
-          const nav = document.querySelector<HTMLElement>(".pilot-mobile-nav")!;
-          const marker = document.createElement("div"); marker.style.height = "1px"; marker.setAttribute("aria-hidden", "true"); appMain.append(marker);
-          window.scrollTo(0, document.body.scrollHeight);
-          const result = { contentBottom: marker.getBoundingClientRect().bottom, navTop: nav.getBoundingClientRect().top, paddingBottom: Number.parseFloat(getComputedStyle(appMain).paddingBottom), navHeight: nav.getBoundingClientRect().height };
-          marker.remove(); return result;
-        });
-        expect(clearance.paddingBottom, `${route} app shell needs room for the fixed navigation`).toBeGreaterThanOrEqual(clearance.navHeight - 1);
-        expect(clearance.contentBottom, `${route} content should scroll above mobile navigation at ${width}px`).toBeLessThanOrEqual(clearance.navTop + 1);
+        await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeVisible();
+        await expect(page.locator(".pilot-mobile-nav")).toBeHidden();
       }
       if (route === "/reports") {
         const selector = page.locator('select[aria-label="Report type"]');
@@ -90,7 +81,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
     await expect(desktopNav.getByRole("link", { name: removed, exact: true })).toHaveCount(0);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
   const moreMenu = page.locator("#pilot-mobile-more");
   await expect(moreMenu.getByRole("link", { name: "Sales history" })).toBeVisible();
   for (const removed of ["Accounts & GST", "Payments", "Cash drawer", "People", "Liquor"]) {
@@ -109,7 +100,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   expect(itemSearch).not.toBeNull();
   expect(liveBill).not.toBeNull();
   expect(liveBill!.x).toBeGreaterThan(itemSearch!.x + itemSearch!.width - 8);
-  const filters = await page.getByRole("group", { name: "Filter items by category or stock" }).boundingBox();
+  const filters = await page.getByRole("group", { name: "Filter items by category, brand or stock" }).boundingBox();
   const searchField = await page.getByLabel("Scan barcode or search product").boundingBox();
   expect(filters!.y).toBeGreaterThan(searchField!.y);
   const checkoutFooter = await page.locator("#bill-payment-area").evaluate(element => ({ height: element.getBoundingClientRect().height, items: Array.from(element.querySelectorAll(".bill-total, .payment-panel, .payment-row, .bill-actions, .summary-row, .bill-tax-details")).map(child => ({ className: child.className, text: child.textContent?.trim().slice(0, 50), height: child.getBoundingClientRect().height })) }));
@@ -129,7 +120,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(page.getByRole("button", { name: /^Save bill/ })).toHaveCount(0);
   const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
   const mobileSearchBox = await page.getByLabel("Scan barcode or search product").boundingBox();
-  const mobileFiltersBox = await page.getByRole("group", { name: "Filter items by category or stock" }).boundingBox();
+  const mobileFiltersBox = await page.getByLabel("Filter by category").boundingBox();
   const billListBox = await page.locator(".bill-cart-wrap").boundingBox();
   expect(customerBox!.y).toBeLessThan(mobileSearchBox!.y);
   expect(mobileFiltersBox!.y).toBeLessThan(mobileSearchBox!.y);
@@ -150,8 +141,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(page.getByLabel("Payment type", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Paid amount", { exact: true })).toBeVisible();
   const mobilePayBarBefore = await mobilePayBar.boundingBox();
-  const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
-  expect(mobilePayBarBefore!.y + mobilePayBarBefore!.height).toBeLessThanOrEqual(navigation!.y + 1);
+  expect(mobilePayBarBefore!.y + mobilePayBarBefore!.height).toBeLessThanOrEqual(844);
   const cart = page.locator(".bill-cart-wrap");
   await cart.evaluate(element => {
     const row = element.querySelector(".bill-row:not(.bill-row-head)");

@@ -43,12 +43,18 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
       const filtersBox = await page.getByLabel("Filter by category").boundingBox();
       expect(Math.abs(customerBox!.y - filtersBox!.y)).toBeLessThanOrEqual(1);
+      expect(customerBox!.width).toBeGreaterThanOrEqual(96);
       await expect(filters.getByRole("button", { name: "In stock" })).toBeHidden();
       await expect(page.locator(".product-results.search-open")).toBeHidden();
     }
     await search.fill("MILK-1L");
     const milk = page.locator(".product-results.search-open .product-tile").filter({ hasText: "Milk" }).first();
     await expect(milk).toBeVisible();
+    if (viewport.width <= 720) {
+      const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
+      const filtersBox = await page.getByLabel("Filter by category").boundingBox();
+      expect(Math.abs(customerBox!.y - filtersBox!.y)).toBeLessThanOrEqual(1);
+    }
     await search.press("Enter");
     await expect(page.locator(".product-results.search-open")).toBeHidden();
     const line = page.locator(".bill-row:not(.bill-row-head)").first();
@@ -121,6 +127,9 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       const overlap = checkboxBox!.x + checkboxBox!.width > categoryBox!.x && checkboxBox!.x < categoryBox!.x + categoryBox!.width && checkboxBox!.y + checkboxBox!.height > categoryBox!.y && checkboxBox!.y < categoryBox!.y + categoryBox!.height;
       const tableLayout = await page.locator(".items-table").evaluate(element => ({ table: element.getBoundingClientRect().toJSON(), tableMin: getComputedStyle(element).minWidth, card: element.querySelector("tbody tr")?.getBoundingClientRect().toJSON(), title: element.querySelector("td.item-card-name")?.getBoundingClientRect().toJSON() }));
       expect(overlap, JSON.stringify({ checkboxBox, categoryBox, tableLayout })).toBeFalsy();
+      const rowSurface = await firstCard.evaluate(element => ({ shadow: getComputedStyle(element).boxShadow, radius: getComputedStyle(element).borderRadius }));
+      expect(rowSurface.shadow).toBe("none");
+      expect(rowSurface.radius).toBe("0px");
 
       await page.goto("/reports");
       const reportSelector = page.locator('select[aria-label="Report type"]');
@@ -128,6 +137,8 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       await expect(page.getByRole("navigation", { name: "Report type" })).toBeHidden();
       await reportSelector.selectOption("Stock");
       await expect(page.getByText("Current stock lines", { exact: true })).toBeVisible();
+      await expect(page.locator(".report-cards")).toBeHidden();
+      await expect(page.locator(".report-table-desktop")).toBeVisible();
       await page.screenshot({ path: resolve(screenshots, `reports-${viewport.width}x${viewport.height}.png`) });
 
       await page.goto("/sales");
