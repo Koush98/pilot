@@ -56,7 +56,8 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
   );
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
   function columnFilter(key: keyof typeof filters, label: string) {
-    return <label className="item-filter-control"><span>{label}</span><select aria-label={`Filter by ${label}`} value={filters[key]} onChange={event => setFilters(current => ({ ...current, [key]: event.target.value }))}><option value="">All</option>{filterOptions[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
+    const allLabel = key === "category" ? "All categories" : key === "brand" ? "All brands" : "All";
+    return <label className="item-filter-control"><span>{label}</span><select aria-label={`Filter by ${label}`} value={filters[key]} onChange={event => setFilters(current => ({ ...current, [key]: event.target.value }))}><option value="">{allLabel}</option>{filterOptions[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
   }
   useEffect(() => {
     if (!client) { setLoadingItems(true); return; }

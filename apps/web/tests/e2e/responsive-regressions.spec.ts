@@ -113,6 +113,13 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
     if (viewport.width <= 720) {
       await page.goto("/items");
       await expect(page.locator(".items-table tbody tr").first()).toBeVisible();
+      const categoryFilter = page.locator(".items-table thead").getByLabel("Filter by Category", { exact: true });
+      const brandFilter = page.locator(".items-table thead").getByLabel("Filter by Brand", { exact: true });
+      await expect(categoryFilter).toBeVisible();
+      await expect(brandFilter).toBeVisible();
+      const sheetScroll = page.locator(".items-table").locator("xpath=..");
+      const sheetSize = await sheetScroll.evaluate(element => ({ client: element.clientWidth, scroll: element.scrollWidth }));
+      expect(sheetSize.scroll).toBeGreaterThan(sheetSize.client);
       const stickyTitle = page.locator(".item-catalog > .panel-title");
       const header = page.locator(".pilot-sidebar");
       await page.evaluate(() => window.scrollTo(0, 900));
@@ -130,6 +137,11 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       const rowSurface = await firstCard.evaluate(element => ({ shadow: getComputedStyle(element).boxShadow, radius: getComputedStyle(element).borderRadius }));
       expect(rowSurface.shadow).toBe("none");
       expect(rowSurface.radius).toBe("0px");
+      expect(await categoryFilter.locator("option").count()).toBeGreaterThan(1);
+      await categoryFilter.selectOption({ index: 1 });
+      await expect(page.locator(".items-table tbody tr").first()).toBeVisible();
+      await categoryFilter.selectOption("");
+      await expect(brandFilter.locator("option").first()).toHaveText("All brands");
 
       await page.goto("/reports");
       const reportSelector = page.locator('select[aria-label="Report type"]');
@@ -186,4 +198,26 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       await page.screenshot({ path: resolve(screenshots, `dashboard-${viewport.width}x${viewport.height}.png`) });
     }
   }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pos");
+  const mobileSearch = page.getByLabel("Scan barcode or search product");
+  await mobileSearch.fill("Milk");
+  await expect(page.locator(".product-results.search-open")).toBeVisible();
+  await page.getByRole("button", { name: "Add customer", exact: true }).click();
+  const customerDialog = page.getByRole("dialog", { name: "Add customer", exact: true });
+  await expect(customerDialog).toBeVisible();
+  const dialogBox = await customerDialog.boundingBox();
+  expect(dialogBox).not.toBeNull();
+  const modalTopmost = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest(".customer-add-dialog")), { x: dialogBox!.x + dialogBox!.width / 2, y: dialogBox!.y + dialogBox!.height / 2 });
+  expect(modalTopmost).toBeTruthy();
+  await page.screenshot({ path: resolve(screenshots, "pos-customer-dialog-390x844.png") });
+  await customerDialog.getByRole("button", { name: "Close add customer", exact: true }).click();
+  await page.getByRole("button", { name: "Open navigation menu", exact: true }).click();
+  const mobileMenu = page.locator("#pilot-mobile-more");
+  await expect(mobileMenu).toBeVisible();
+  const menuLinkBox = await mobileMenu.getByRole("link", { name: "Items", exact: true }).boundingBox();
+  expect(menuLinkBox).not.toBeNull();
+  const menuTopmost = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest("#pilot-mobile-more")), { x: menuLinkBox!.x + menuLinkBox!.width / 2, y: menuLinkBox!.y + menuLinkBox!.height / 2 });
+  expect(menuTopmost).toBeTruthy();
 });
