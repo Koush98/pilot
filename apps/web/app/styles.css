@@ -1,3 +1,4 @@
+/* Render static web service entry point; keep this file inside the apps/web root. */
 @import "./styles/tokens.css";
 @import "./styles/foundation.css";
 @import "./styles/components.css";
