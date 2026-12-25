@@ -1,9 +1,9 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import { Boxes, ClipboardCheck, FileUp, PackagePlus, ShoppingBasket, X } from "lucide-react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { Boxes, ClipboardCheck, FileUp, Plus, X } from "lucide-react";
 import { BootstrapResponse, InventoryWarehouseResponse, ProductResponse, StockBalanceResponse, SupplierResponse, createClient } from "../lib/api";
-import { PurchaseManager } from "./purchase-manager";
+import { Button, PageHeader } from "./ui";
 
 type OpeningRow = { productId: string; quantity: number; unitCost: number };
 function csvCells(line: string) {
@@ -18,7 +18,7 @@ function csvCells(line: string) {
   values.push(value.trim()); return values;
 }
 
-export function InventoryManager({ client, context }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null }) {
+export function InventoryManager({ client, context, mode = "hub" }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null; mode?: "hub" | "opening" }) {
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
   const [warehouses, setWarehouses] = useState<InventoryWarehouseResponse[]>([]);
@@ -27,9 +27,10 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
   const [countRequestId, setCountRequestId] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [supplierLoading, setSupplierLoading] = useState(true);
-  const [active, setActive] = useState<"opening" | "purchase" | "transfer" | "count" | null>(null);
+  const [active, setActive] = useState<"opening" | "transfer" | "count" | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
+  const openingCsvInput = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const [supplierRows, warehouseRows, balanceRows] = await Promise.all([client!.suppliers(), client!.inventoryWarehouses(), client!.inventoryBalances()]); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); setWarehouses(warehouseRows); setStockBalances(balanceRows); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
   async function chooseCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; setRows([]); setFileName(""); setMessage("");
@@ -51,7 +52,7 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
         return { productId: product.id, quantity, unitCost };
       });
       if (new Set(parsed.map(row => row.productId)).size !== parsed.length) throw new Error("Each item must appear only once in the opening stock CSV.");
-      setRows(parsed); setFileName(file.name); setError(""); setMessage(`${parsed.length} stock rows ready.`);
+      setRows(parsed); setFileName(file.name); setError(""); setMessage(`${parsed.length} stock rows ready.`); setActive("opening");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not read opening stock CSV."); }
   }
   async function saveOpening(event: FormEvent<HTMLFormElement>) {
@@ -112,14 +113,16 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
   async function refreshSuppliers() { if (!client) return; setSupplierLoading(true); try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } finally { setSupplierLoading(false); } }
   const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));
   function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
-  return <section id="inventory" className="history-section stock-workspace">
-    <div className="panel-title"><div><h2>Stock &amp; purchases</h2><p>Record starting quantities or receive a supplier invoice.</p></div></div>
-    <div className="stock-action-grid">
-      <button type="button" className="stock-action-card" onClick={() => { setActive("opening"); setError(""); setMessage(""); }}><span className="stock-action-icon"><PackagePlus size={21}/></span><strong>Opening stock</strong><small>Enter starting quantities or upload a CSV</small><span className="stock-action-cta">Add opening stock</span></button>
-      <button type="button" className="stock-action-card" onClick={() => { setActive("purchase"); setError(""); setMessage(""); }}><span className="stock-action-icon"><ShoppingBasket size={21}/></span><strong>Purchase</strong><small>Receive items and record supplier invoice details</small><span className="stock-action-cta">Record purchase</span></button>
-      <button type="button" className="stock-action-card" onClick={() => { setActive("transfer"); setError(""); setMessage(""); }}><span className="stock-action-icon"><Boxes size={21}/></span><strong>Transfer stock</strong><small>Move stock between warehouses without changing total stock</small><span className="stock-action-cta">Transfer stock</span></button>
-      <button type="button" className="stock-action-card" onClick={() => { setActive("count"); setError(""); setMessage(""); }}><span className="stock-action-icon"><ClipboardCheck size={21}/></span><strong>Stock count</strong><small>Reconcile physical quantity against the inventory ledger</small><span className="stock-action-cta">Record stock count</span></button>
-    </div>
+  return <section id="inventory" className={`history-section stock-workspace stock-mode-${mode}`}>
+    {mode === "opening" ? <><PageHeader eyebrow="INVENTORY" title="Opening stock" description="Set starting quantities for items already on hand."
+      actions={<><Button onClick={() => openingCsvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={openingCsvInput} className="stock-hidden-file" aria-label="Import opening stock CSV" type="file" accept=".csv,text/csv" onChange={event => void chooseCsv(event)}/><Button variant="primary" onClick={() => { setActive("opening"); setError(""); setMessage(""); }} disabled={!client}><Plus size={17}/>Add opening stock</Button></>} />
+      {error && <p className="sync-error" role="alert">{error}</p>}{message && !active && <p className="success-message" role="status">{message}</p>}
+    </> : <><div className="panel-title"><div><h2>Stock</h2><p>Review on-hand quantities and record stock transfers or counts.</p></div></div>
+      <div className="stock-action-grid">
+        <button type="button" className="stock-action-card" onClick={() => { setActive("transfer"); setError(""); setMessage(""); }}><span className="stock-action-icon"><Boxes size={21}/></span><strong>Transfer stock</strong><small>Move stock between stores without changing total stock</small><span className="stock-action-cta">Transfer stock</span></button>
+        <button type="button" className="stock-action-card" onClick={() => { setActive("count"); setError(""); setMessage(""); }}><span className="stock-action-icon"><ClipboardCheck size={21}/></span><strong>Stock count</strong><small>Reconcile physical quantity against the inventory ledger</small><span className="stock-action-cta">Record stock count</span></button>
+      </div>
+    </>}
     {!active && error && <p className="sync-error" role="alert">{error}</p>}{!active && message && <p className="success-message" role="status">{message}</p>}
     {active === "opening" && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><section role="dialog" aria-modal="true" aria-label="Opening stock" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Opening stock</h2><p>Set the quantity currently on hand.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
       <form className="form-panel" onSubmit={saveOpening}>
@@ -150,13 +153,13 @@ export function InventoryManager({ client, context }: { client: ReturnType<typeo
         {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
         <div className="item-form-actions"><button className="primary-link" disabled={busy || !warehouses.length || !products.length}>{busy ? "Saving count…" : "Confirm stock count"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
       </form></section></div>}
-    <section className="supplier-balance-panel" aria-labelledby="supplier-balance-title">
+    {mode === "hub" && <section className="supplier-balance-panel" aria-labelledby="supplier-balance-title">
       <div className="supplier-balance-heading"><div><h3 id="supplier-balance-title">Supplier balances</h3><p>Outstanding amounts based on recorded purchases and opening balances.</p></div><button type="button" className="secondary-link" onClick={() => void refreshSuppliers()}>Refresh</button></div>
       {suppliers.length > 0 && <label className="supplier-search">Search suppliers<input value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} placeholder="Supplier or phone"/></label>}
       {supplierLoading ? <p className="supplier-balance-empty">Loading supplier balances…</p> : visibleSuppliers.length > 0 ? <div className="table-scroll"><table className="supplier-balance-table"><thead><tr><th>Supplier</th><th>Contact</th><th>Balance status</th><th className="numeric">Amount</th></tr></thead><tbody>{visibleSuppliers.map(item => { const balance = item.outstanding; return <tr key={item.id}><td><strong>{item.name}</strong>{item.companyName && <small>{item.companyName}</small>}</td><td>{item.phone || "—"}</td><td><span className={balance > 0 ? "supplier-balance-due" : balance < 0 ? "supplier-balance-advance" : "supplier-balance-clear"}>{balance > 0 ? "Payable" : balance < 0 ? "Advance / debit" : "Settled"}</span></td><td className="numeric"><strong>{formatSupplierMoney(Math.abs(balance))}</strong></td></tr>; })}</tbody></table></div> : <p className="supplier-balance-empty">{suppliers.length ? "No suppliers match this search." : "No supplier records yet. Add suppliers in Parties before recording purchases to keep names consistent."} {suppliers.length === 0 && <a href="/parties">Open Parties</a>}</p>}
-    </section>
-    <section className="supplier-balance-panel" aria-labelledby="stock-balance-title"><div className="supplier-balance-heading"><div><h3 id="stock-balance-title">Current stock by store</h3><p>Live quantities from the inventory movement ledger.</p></div><button type="button" className="secondary-link" onClick={() => client && void client.inventoryBalances().then(setStockBalances).catch(e => setError(e.message))}>Refresh stock</button></div>{stockBalances.length ? <div className="table-scroll"><table className="supplier-balance-table"><thead><tr><th>Item</th><th>SKU</th><th>Brand</th><th>Category</th><th>Type</th><th>Unit</th><th>Store</th><th className="numeric">On hand</th></tr></thead><tbody>{stockBalances.map(balance => <tr key={balance.warehouseId + balance.productId}><td>{balance.productName}</td><td>{balance.sku}</td><td>{balance.brand || "—"}</td><td>{balance.categoryName}</td><td>{balance.itemType || "—"}</td><td>{balance.unitOfMeasure}</td><td>{warehouses.find(w => w.id === balance.warehouseId)?.name || "Store"}</td><td className="numeric"><strong>{balance.quantityOnHand}</strong></td></tr>)}</tbody></table></div> : <p className="supplier-balance-empty">No stock movements have been recorded yet.</p>}</section>
-    <PurchaseManager client={client} context={context} products={products} open={active === "purchase"} onClose={close} onReceived={() => { setMessage("Purchase saved and stock updated."); void refreshSuppliers(); }}/>
+    </section>}
+    {mode === "opening" && <section className="supplier-balance-panel opening-stock-current" aria-labelledby="stock-balance-title"><div className="supplier-balance-heading"><div><h2 id="stock-balance-title">Current stock</h2><p>Current quantities by item and store.</p></div><button type="button" className="secondary-link" onClick={() => client && void client.inventoryBalances().then(setStockBalances).catch(e => setError(e.message))}>Refresh</button></div>{stockBalances.length ? <div className="table-scroll"><table className="supplier-balance-table"><thead><tr><th>Item</th><th>SKU</th><th>Brand</th><th>Category</th><th>Unit</th><th>Store</th><th className="numeric">On hand</th></tr></thead><tbody>{stockBalances.map(balance => <tr key={balance.warehouseId + balance.productId}><td>{balance.productName}</td><td>{balance.sku}</td><td>{balance.brand || "—"}</td><td>{balance.categoryName}</td><td>{balance.unitOfMeasure}</td><td>{warehouses.find(w => w.id === balance.warehouseId)?.name || "Store"}</td><td className="numeric"><strong>{balance.quantityOnHand}</strong></td></tr>)}</tbody></table></div> : <p className="supplier-balance-empty">No stock has been entered yet.</p>}</section>}
+    {mode === "hub" && <section className="supplier-balance-panel" aria-labelledby="stock-balance-title"><div className="supplier-balance-heading"><div><h3 id="stock-balance-title">Current stock by store</h3><p>Live quantities from the inventory movement ledger.</p></div><button type="button" className="secondary-link" onClick={() => client && void client.inventoryBalances().then(setStockBalances).catch(e => setError(e.message))}>Refresh stock</button></div>{stockBalances.length ? <div className="table-scroll"><table className="supplier-balance-table"><thead><tr><th>Item</th><th>SKU</th><th>Brand</th><th>Category</th><th>Type</th><th>Unit</th><th>Store</th><th className="numeric">On hand</th></tr></thead><tbody>{stockBalances.map(balance => <tr key={balance.warehouseId + balance.productId}><td>{balance.productName}</td><td>{balance.sku}</td><td>{balance.brand || "—"}</td><td>{balance.categoryName}</td><td>{balance.itemType || "—"}</td><td>{balance.unitOfMeasure}</td><td>{warehouses.find(w => w.id === balance.warehouseId)?.name || "Store"}</td><td className="numeric"><strong>{balance.quantityOnHand}</strong></td></tr>)}</tbody></table></div> : <p className="supplier-balance-empty">No stock movements have been recorded yet.</p>}</section>}
     {!products.length && <p className="report-empty">Add items first, then record opening stock or purchases.</p>}
   </section>;
 }

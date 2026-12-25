@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, FileSearch, KeyRound, Pencil, Plus, RefreshCw, Save, Search, X } from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft, ChevronRight, FileSearch, KeyRound, Pencil, Plus, RefreshCw, Save, Search, X } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AdminRole, AdminUser, AuditEntry, CategoryResponse, createClient, login, PagedResponse } from "../../lib/api";
-import { ConfirmDialog } from "../../components/ui";
+import { Button, ConfirmDialog, PageHeader } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
 type Tab = "Users" | "Roles" | "Audit" | "Categories";
@@ -32,7 +31,7 @@ export default function Administration() {
 
   useEffect(() => {
     let active = true;
-    login().then(auth => { if (active) { setClient(createClient(auth.accessToken)); setPermissions(auth.permissions); setTab(auth.permissions.includes("ManageUsers") ? "Users" : auth.permissions.includes("ManageCatalog") ? "Categories" : "Audit"); } })
+    login().then(auth => { if (active) { const requested = new URLSearchParams(window.location.search).get("tab") as Tab | null; const requestedPermission = requested === "Audit" ? "ViewAudit" : requested === "Categories" ? "ManageCatalog" : "ManageUsers"; const requestedTab = requested && ["Users", "Roles", "Audit", "Categories"].includes(requested) && auth.permissions.includes(requestedPermission) ? requested : null; setClient(createClient(auth.accessToken)); setPermissions(auth.permissions); setTab(requestedTab ?? (auth.permissions.includes("ManageUsers") ? "Users" : auth.permissions.includes("ManageCatalog") ? "Categories" : "Audit")); } })
       .catch(e => { if (active) { setError(e.message); setBusy(false); } });
     return () => { active = false; };
   }, []);
@@ -71,7 +70,7 @@ export default function Administration() {
     setPage(1);
   }
   return <main className="admin-workspace">
-    <header className="topbar"><div><Link className="secondary-link" href="/"><ArrowLeft size={16}/>Back office</Link><h1>Administration</h1></div><button className="icon-button" title="Refresh administration" aria-label="Refresh administration" onClick={() => setRevision(r => r + 1)} disabled={busy}><RefreshCw size={18}/></button></header>
+    <PageHeader eyebrow="MANAGEMENT" title={tab === "Users" ? "Workers" : tab === "Roles" ? "Worker roles" : tab === "Audit" ? "Audits" : "Categories"} description={tab === "Users" ? "Manage worker access and account status." : tab === "Roles" ? "Manage worker permissions." : tab === "Audit" ? "Review activity across your workspace." : "Organize items with shop categories."} actions={<>{(tab === "Users" || tab === "Roles") && <Button variant="primary" disabled={busy} onClick={() => setEditor({ kind: tab === "Users" ? "user" : "role" })}><Plus size={16}/>Add {tab === "Users" ? "worker" : "role"}</Button>}<button className="icon-button" title="Refresh administration" aria-label="Refresh administration" onClick={() => setRevision(r => r + 1)} disabled={busy}><RefreshCw size={18}/></button></>} />
     <div className="admin-tabs" role="tablist" aria-label="Administration views" onKeyDown={event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
@@ -84,7 +83,7 @@ export default function Administration() {
     {busy && <p role="status">Loading administration...</p>}
     {!busy && permissions && !allowed && <p role="alert">Access denied. You do not have permission to view this section.</p>}
     {allowed && <section id="admin-content" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-busy={busy}>
-      <div className="panel-title"><h2>{tab}</h2>{(tab === "Users" || tab === "Roles") && <button className="primary-link" disabled={busy} onClick={() => setEditor({ kind: tab === "Users" ? "user" : "role" })}><Plus size={16}/>New {tab === "Users" ? "user" : "role"}</button>}</div>
+      <div className="panel-title"><h2>{tab}</h2></div>
       {tab === "Categories" && <>
         <p>Create shop-specific categories and optional subcategories. These choices will appear when adding or editing items.</p>
         <form className="history-filters admin-filters" onSubmit={async event => {

@@ -173,3 +173,38 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .pilot-sidebar-note small { font-size: 11px; }
   .pilot-signout { min-height: 38px; }
 }
+
+/* Grouped workspace navigation, with its own full-height desktop rail. */
+.pilot-nav-group { display: grid; gap: 4px; }
+.pilot-nav-group-toggle,
+.pilot-nav-link { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #b8c2d1; font-size: 13px; font-weight: 600; line-height: 1.2; text-align: left; text-decoration: none; }
+.pilot-nav-group-toggle { cursor: pointer; }
+.pilot-nav-group-toggle > span,
+.pilot-nav-link > span { flex: 1 1 auto; min-width: 0; }
+.pilot-nav-group-toggle > svg:last-child { margin-left: auto; transition: transform .18s ease; }
+.pilot-nav-group-toggle > svg.expanded { transform: rotate(180deg); }
+.pilot-nav-group-toggle:hover,
+.pilot-nav-link:hover { background: rgba(255,255,255,.06); color: #fff; }
+.pilot-nav-group-toggle.active { color: #dbeafe; }
+.pilot-nav-group-toggle.active > svg:first-child,
+.pilot-nav-link.active > svg { color: #7eb0ff; }
+.pilot-nav-link.active { border-color: rgba(80,132,235,.22); background: #172b50; box-shadow: inset 3px 0 #4c8dff; color: #fff; }
+.pilot-nav-link.disabled { color: #768399; cursor: not-allowed; }
+.pilot-nav-link.disabled small { flex: 0 0 auto; color: #738097; font-size: 9px; font-weight: 500; }
+.pilot-nav-children { display: grid; gap: 2px; margin: 1px 0 4px 11px; padding-left: 9px; border-left: 1px solid rgba(173,190,218,.17); }
+.pilot-nav-children .pilot-nav-link { min-height: 37px; padding-inline: 9px; font-size: 12px; }
+.pilot-nav-group-toggle:focus-visible,
+.pilot-nav-link:focus-visible { outline: 2px solid #8cb4ff; outline-offset: 2px; }
+.pilot-sidebar-nav { flex: 1 1 auto; min-height: 0; align-content: start; gap: 11px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34445f transparent; }
+@media (min-width: 1024px) {
+  .app-frame:not(.public-frame) { display: block; min-height: 100dvh; }
+  .app-frame:not(.public-frame) > .pilot-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: 218px; height: 100dvh; min-height: 0; overflow: hidden; }
+  .app-frame:not(.public-frame) > .app-main { min-height: 100dvh; margin-left: 218px; }
+  .pilot-sidebar-nav { min-height: 0; }
+}
+@media (max-width: 1023px) {
+  .pilot-sidebar-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; gap: 12px; }
+  .pilot-nav-group-toggle,
+  .pilot-nav-link { min-height: 44px; }
+  .pilot-nav-children .pilot-nav-link { min-height: 42px; }
+}

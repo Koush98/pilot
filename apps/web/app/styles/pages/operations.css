@@ -32,6 +32,54 @@
 .stock-page-workspace .stock-action-card { min-height: 142px; padding: 16px; }
 .stock-page-workspace .supplier-balance-panel { width: 100%; margin: 0; padding: 14px 16px; border-radius: var(--radius-lg); }
 
+/* Standalone stock entry pages share the compact Items page header and scale down cleanly. */
+.stock-hidden-file { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.stock-mode-opening > .page-header { margin-bottom: 14px; }
+.opening-stock-current { min-width: 0; }
+.opening-stock-current .table-scroll { max-height: min(56dvh, 620px); overflow: auto; }
+.stock-page-workspace .stock-mode-hub .stock-action-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.stock-workspace.stock-mode-hub > .panel-title { padding: 0; border: 0; background: transparent; }
+.purchase-page-shell { width: 100%; min-width: 0; }
+.purchase-page-feature { width: 100%; max-width: none; min-height: calc(100dvh - 92px); max-height: none; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.purchase-page-feature > .page-header { margin-bottom: 14px; }
+.purchase-entry-content { margin: 0 0 16px; padding: clamp(14px, 2vw, 22px); border: 1px solid var(--line, #dbe4f0); border-radius: var(--radius-lg, 18px); background: #fff; box-shadow: 0 8px 24px rgba(26,46,88,.06); }
+.purchase-entry-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.purchase-entry-heading h2 { margin: 0; color: var(--ink, #14223c); font-size: 19px; }
+.purchase-entry-heading p { margin: 4px 0 0; color: var(--muted, #68758b); font-size: 13px; }
+.purchase-page-feature .purchase-history { margin-top: 16px; padding: 16px; border: 1px solid var(--line, #dbe4f0); border-radius: var(--radius-lg, 18px); background: #fff; box-shadow: 0 8px 24px rgba(26,46,88,.05); }
+.purchase-page-feature .purchase-history > summary { display: flex; align-items: center; min-height: 32px; font-size: 16px; }
+.purchase-page-feature .purchase-register-filters { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: end; gap: 10px; margin: 14px 0; }
+.purchase-page-feature .purchase-register-filters label { display: grid; gap: 4px; min-width: 0; color: var(--muted, #68758b); font-size: 12px; font-weight: 650; }
+.purchase-page-feature .purchase-register-filters input { width: 100%; min-width: 0; }
+.purchase-page-feature .purchase-register-summary { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 10px 12px; border-radius: 10px; background: #f2f6fc; }
+.purchase-page-feature .purchase-register-list { max-height: 56dvh; overflow: auto; }
+.purchase-page-feature .purchase-register-list article { align-items: center; }
+.purchase-page-feature .purchase-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.purchase-page-feature .purchase-upload-help { margin: 7px 0 14px; color: var(--muted, #68758b); font-size: 12px; }
+.purchase-page-feature .stock-form { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.purchase-page-feature .stock-form > label { min-width: 0; }
+.purchase-page-feature .stock-form > button { min-height: 42px; }
+.purchase-page-feature .purchase-total-review { align-self: end; }
+.purchase-page-feature .purchase-detail-panel { min-width: 0; }
+.party-register-sheet { width: 100%; overflow: auto; border: 1px solid #dbe4f0; border-radius: 12px; background: #fff; }
+.party-register-sheet table { width: 100%; min-width: 790px; border-collapse: separate; border-spacing: 0; }
+.party-register-sheet thead th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: #eef3fb; color: #344565; font-size: 12px; text-align: left; }
+.party-register-sheet tbody td { padding: 8px 12px; border-bottom: 1px solid #e7edf5; color: #273550; font-size: 13px; vertical-align: middle; }
+.party-register-sheet tbody tr:nth-child(even) { background: #f8faff; }
+.party-register-sheet tbody td:first-child { font-weight: 650; }
+.party-register-sheet tbody td:first-child small { display: block; margin-top: 3px; color: var(--muted, #68758b); font-size: 12px; font-weight: 450; }
+.party-register-sheet .toolbar { flex-wrap: nowrap; gap: 5px; }
+.party-register-sheet .secondary-link { min-height: 34px; padding-inline: 8px; font-size: 12px; }
+.feature-placeholder { min-height: 120px; padding: 18px; border: 1px dashed #c9d5e5; border-radius: 14px; background: #fff; }
+.feature-placeholder h2 { margin: 0 0 6px; font-size: 16px; }
+.feature-placeholder p { margin: 0; color: var(--muted, #68758b); }
+.sell-workspace > .page-header { margin-bottom: 14px; }
+
+@media (min-width: 721px) and (max-width: 1023px) {
+  .purchase-page-feature .stock-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .purchase-page-feature .purchase-register-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
 @media (max-width: 1100px) {
   .stock-page-workspace .stock-action-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
@@ -39,6 +87,30 @@
   .workspace.stock-page-workspace,
   .workspace.parties-workspace { padding-inline: 12px; }
   .stock-page-workspace .stock-action-grid { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (max-width: 720px) {
+  .purchase-page-feature .purchase-entry-content { padding: 12px; }
+  .purchase-page-feature .purchase-entry-heading { align-items: flex-start; }
+  .purchase-page-feature .purchase-register-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .purchase-page-feature .purchase-register-filters > label:nth-child(3) { grid-column: 1 / -1; }
+  .purchase-page-feature .purchase-register-filters > button { min-height: 40px; }
+  .purchase-page-feature .purchase-register-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .purchase-page-feature .purchase-register-list { max-height: none; }
+  .purchase-page-feature .purchase-register-list article { align-items: flex-start; flex-direction: column; }
+  .purchase-page-feature .purchase-register-actions { display: flex; flex-wrap: wrap; }
+  .purchase-page-feature .stock-form { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .purchase-page-feature .stock-form > label:first-child,
+  .purchase-page-feature .stock-form > label:nth-child(2),
+  .purchase-page-feature .stock-form > button,
+  .purchase-page-feature .purchase-total-review { grid-column: 1 / -1; }
+  .purchase-page-feature input,
+  .purchase-page-feature select { min-height: 42px; font-size: 16px; }
+  .purchase-page-feature .purchase-history { padding: 12px; }
+  .opening-stock-current .table-scroll { max-height: 58dvh; }
+  .party-register-sheet table { min-width: 760px; }
+  .party-register-sheet tbody td { padding: 7px 8px; font-size: 12px; }
+  .party-register-sheet .toolbar { gap: 4px; }
 }
 
 .history-section#sales {

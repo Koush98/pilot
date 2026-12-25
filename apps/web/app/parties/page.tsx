@@ -1,9 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Building2, Pencil, Plus, RefreshCw, Trash2, Users, X } from "lucide-react";
 import { CustomerBalance, CustomerResponse, CustomerStatement, PurchaseSummary, SupplierResponse, SupplierStatement, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
+import { FileUp } from "lucide-react";
+import { Button, PageHeader } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
 type Tab = "customers" | "suppliers";
@@ -18,12 +20,39 @@ export default function PartiesPage() {
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [revision, setRevision] = useState(0);
   const [statement, setStatement] = useState<CustomerStatement | null>(null); const [statementLoading, setStatementLoading] = useState(false); const [statementError, setStatementError] = useState(""); const [supplierStatement, setSupplierStatement] = useState<SupplierStatement | null>(null); const [paying, setPaying] = useState<Paying>(null); const [paymentError, setPaymentError] = useState("");
   const [supplierInvoiceId, setSupplierInvoiceId] = useState("");
+  const csvInput = useRef<HTMLInputElement>(null);
   async function refresh(api = client) {
     if (!api) return;
     try { const [customerRows, balanceRows, supplierRows, purchaseRows] = await Promise.all([api.customers(), api.customerBalances(), api.suppliers(), api.purchases()]); setCustomers(customerRows.filter(row => !row.isWalkIn)); setBalances(balanceRows); setSuppliers(supplierRows); setPurchases(purchaseRows); setError(""); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not load contacts."); }
   }
   useEffect(() => { let cancelled = false; login().then(auth => { if (cancelled) return; const api = createClient(auth.accessToken); setClient(api); return refresh(api); }).catch(e => setError(e.message)); return () => { cancelled = true; }; }, [revision]);
+  useEffect(() => { const requested = new URLSearchParams(window.location.search).get("tab"); if (requested === "suppliers" || requested === "customers") setTab(requested); }, []);
+
+  async function importContacts(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]; event.target.value = "";
+    if (!file || !client) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      if (file.size > 1024 * 1024) throw new Error("CSV must be 1 MB or smaller.");
+      const raw = (await file.text()).split(/\r?\n/).filter(line => line.trim());
+      const parse = (line: string) => { const cells: string[] = []; let cell = ""; let quoted = false; for (let i = 0; i < line.length; i++) { const char = line[i]; if (char === '"' && line[i + 1] === '"' && quoted) { cell += '"'; i++; } else if (char === '"') quoted = !quoted; else if (char === "," && !quoted) { cells.push(cell.trim()); cell = ""; } else cell += char; } cells.push(cell.trim()); return cells; };
+      const headers = parse(raw.shift() ?? "").map(value => value.trim().toLowerCase().replaceAll(" ", "_"));
+      const index = (name: string) => headers.indexOf(name);
+      if (index("name") < 0 || raw.length > 500) throw new Error("CSV needs a name column and may contain up to 500 rows.");
+      let saved = 0;
+      for (const [row, line] of raw.entries()) {
+        const cells = parse(line); const value = (key: string) => cells[index(key)] ?? ""; const name = value("name").trim();
+        const openingDebit = Number(value("opening_debit") || 0);
+        if (!name || !Number.isFinite(openingDebit) || openingDebit < 0) throw new Error(`Row ${row + 2}: enter a name and a valid non-negative opening_debit.`);
+        if (tab === "customers") await client.createCustomer({ displayName: name, businessName: value("business_name"), phone: value("phone"), address: value("address"), email: null, gstin: null, stateCode: "19", openingBalance: openingDebit, openingBalanceDirection: "Debit", creditLimit: 0 });
+        else await client.createSupplier({ name, companyName: value("business_name"), phone: value("phone"), address: value("address"), openingBalance: openingDebit, openingBalanceDirection: "Debit" });
+        saved++;
+      }
+      setMessage(`${saved} ${tab === "customers" ? "customers" : "suppliers"} imported.`); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not import contacts."); }
+    finally { setBusy(false); }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!client) return;
@@ -103,15 +132,14 @@ export default function PartiesPage() {
   const selectedPaymentDue = paying?.kind === "customers" ? paying.balance : supplierInvoiceId === "opening" ? openingBalanceDue : selectedSupplierInvoice ? selectedSupplierInvoice.grandTotal - selectedSupplierInvoice.paidAmount - selectedSupplierInvoice.returnedAmount : 0;
 
   return <main className="shell"><section className="workspace parties-workspace">
-    <header className="topbar"><div><h1>Customers &amp; sellers</h1></div><div className="toolbar"><button className="secondary-link" onClick={() => void refresh()}><RefreshCw size={16}/>Refresh</button></div></header>
+    <PageHeader eyebrow="MANAGEMENT" title={tab === "customers" ? "Customers" : "Suppliers"} titleBadge={String(tab === "customers" ? customers.length : suppliers.length)} description="Manage contact details, balances and repayments."
+      actions={<><Button onClick={() => csvInput.current?.click()} disabled={!client || busy}><FileUp size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label={`Import ${tab} CSV`} type="file" accept=".csv,text/csv" onChange={event => void importContacts(event)}/><Button variant="primary" disabled={!client || busy} onClick={() => { setMessage(""); setError(""); setEditing(null); setAdding(true); }}><Plus size={17}/>Add {tab === "customers" ? "customer" : "supplier"}</Button></>} />
     <div className="party-tabs" role="tablist" aria-label="Contacts"><button role="tab" aria-selected={tab === "customers"} className={tab === "customers" ? "active" : ""} onClick={() => setTab("customers")}><Users size={17}/>Customers <span>{customers.length}</span></button><button role="tab" aria-selected={tab === "suppliers"} className={tab === "suppliers" ? "active" : ""} onClick={() => setTab("suppliers")}><Building2 size={17}/>Sellers / suppliers <span>{suppliers.length}</span></button></div>
     {error && !adding && <p role="alert" className="sync-error">{error}</p>}{message && <p role="status" className="party-success">{message}</p>}
-    <section className="history-section party-section"><div className="panel-title"><div><h2>{tab === "customers" ? "Customers" : "Suppliers"}</h2><p>{tab === "customers" ? "Opening debit is the amount a customer owes your shop." : "Opening debit is the amount a supplier owes your shop."}</p></div><button className="primary-link" disabled={!client} onClick={() => { setMessage(""); setError(""); setEditing(null); setAdding(true); }}><Plus size={17}/>Add {tab === "customers" ? "customer" : "supplier"}</button></div>
-      <div className="party-list">{tab === "customers" ? customers.map(customer => {
-        const balance = balances.find(row => row.customerId === customer.id)?.outstanding ?? 0;
-        return <article className="party-card" key={customer.id}><div className="party-card-heading"><div><strong>{customer.businessName || customer.displayName}</strong>{customer.businessName && <small>{customer.displayName}</small>}</div><span className={`balance-pill ${balance < 0 ? "credit" : "debit"}`}>{balance < 0 ? "Credit" : "Debit"} {formatMoney(Math.abs(balance))}</span></div><div className="party-card-meta"><span>{customer.phone || "No phone"}</span><span>{customer.address || "No address"}</span></div><div className="party-card-actions"><button type="button" className="secondary-link" disabled={balance <= 0} onClick={() => startCustomerRepayment(customer, balance)}>Receive repayment</button><button type="button" className="secondary-link" onClick={() => void openCustomerLedger(customer)}>Account statement</button><button type="button" className="secondary-link" onClick={() => startEditCustomer(customer)}><Pencil size={15}/>Edit</button><button type="button" className="secondary-link danger-link" onClick={() => setDeleting({ kind: "customers", id: customer.id, name: customer.displayName })}><Trash2 size={15}/>Delete</button></div></article>;
-      }) : suppliers.map(supplier => <article className="party-card" key={supplier.id}><div className="party-card-heading"><div><strong>{supplier.companyName || supplier.name}</strong>{supplier.companyName && <small>{supplier.name}</small>}</div><span className={`balance-pill ${supplier.outstanding < 0 ? "debit" : "credit"}`}>{supplier.outstanding < 0 ? "Debit" : "Credit"} {formatMoney(Math.abs(supplier.outstanding))}</span></div><div className="party-card-meta"><span>{supplier.phone || "No phone"}</span><span>{supplier.address || "No address"}</span></div><div className="party-card-actions"><button type="button" className="secondary-link" disabled={supplier.outstanding <= 0} onClick={() => startSupplierPayment(supplier)}>Record payment</button><button type="button" className="secondary-link" onClick={() => void openSupplierLedger(supplier)}>Account statement</button><button type="button" className="secondary-link" onClick={() => startEditSupplier(supplier)}><Pencil size={15}/>Edit</button><button type="button" className="secondary-link danger-link" onClick={() => setDeleting({ kind: "suppliers", id: supplier.id, name: supplier.name })}><Trash2 size={15}/>Delete</button></div></article>)}</div>
-      {((tab === "customers" && customers.length === 0) || (tab === "suppliers" && suppliers.length === 0)) && <p className="report-empty">No {tab} added yet. Add the first one to start tracking balances.</p>}
+    <section className="history-section party-section"><div className="panel-title"><div><h2>{tab === "customers" ? "Customer register" : "Supplier register"}</h2><p>CSV columns: name, business_name, phone, address, opening_debit.</p></div><button type="button" className="secondary-link" onClick={() => void refresh()}><RefreshCw size={16}/>Refresh</button></div>
+      <div className="table-scroll party-register-sheet"><table><thead><tr>{(tab === "customers" ? ["Customer", "Contact", "Address", "Balance", "Actions"] : ["Supplier", "Contact", "Address", "Balance", "Actions"]).map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>
+        {tab === "customers" ? customers.map(customer => { const balance = balances.find(row => row.customerId === customer.id)?.outstanding ?? 0; return <tr key={customer.id}><td><strong>{customer.businessName || customer.displayName}</strong>{customer.businessName && <small>{customer.displayName}</small>}</td><td>{customer.phone || "—"}</td><td>{customer.address || "—"}</td><td><span className={`balance-pill ${balance < 0 ? "credit" : "debit"}`}>{balance < 0 ? "Credit" : "Debit"} {formatMoney(Math.abs(balance))}</span></td><td><div className="toolbar"><button type="button" className="secondary-link" disabled={balance <= 0} onClick={() => startCustomerRepayment(customer, balance)}>Repayment</button><button type="button" className="secondary-link" onClick={() => void openCustomerLedger(customer)}>Statement</button><button type="button" className="icon-button" aria-label={`Edit ${customer.displayName}`} onClick={() => startEditCustomer(customer)}><Pencil size={15}/></button><button type="button" className="icon-button danger-link" aria-label={`Delete ${customer.displayName}`} onClick={() => setDeleting({ kind: "customers", id: customer.id, name: customer.displayName })}><Trash2 size={15}/></button></div></td></tr>; }) : suppliers.map(supplier => <tr key={supplier.id}><td><strong>{supplier.companyName || supplier.name}</strong>{supplier.companyName && <small>{supplier.name}</small>}</td><td>{supplier.phone || "—"}</td><td>{supplier.address || "—"}</td><td><span className={`balance-pill ${supplier.outstanding < 0 ? "debit" : "credit"}`}>{supplier.outstanding < 0 ? "Debit" : "Credit"} {formatMoney(Math.abs(supplier.outstanding))}</span></td><td><div className="toolbar"><button type="button" className="secondary-link" disabled={supplier.outstanding <= 0} onClick={() => startSupplierPayment(supplier)}>Payment</button><button type="button" className="secondary-link" onClick={() => void openSupplierLedger(supplier)}>Statement</button><button type="button" className="icon-button" aria-label={`Edit ${supplier.name}`} onClick={() => startEditSupplier(supplier)}><Pencil size={15}/></button><button type="button" className="icon-button danger-link" aria-label={`Delete ${supplier.name}`} onClick={() => setDeleting({ kind: "suppliers", id: supplier.id, name: supplier.name })}><Trash2 size={15}/></button></div></td></tr>)}
+      </tbody></table>{((tab === "customers" && customers.length === 0) || (tab === "suppliers" && suppliers.length === 0)) && <p className="report-empty">No {tab} added yet. Add the first one to start tracking balances.</p>}</div>
     </section>
     {adding && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget) closeEditor(); }}><section role="dialog" aria-modal="true" aria-label={`${editing ? "Edit" : "Add"} ${dialogKind === "customers" ? "customer" : "supplier"}`} className="product-editor party-editor"><div className="panel-title"><div><h2>{editing ? "Edit" : "Add"} {dialogKind === "customers" ? "customer" : "supplier"}</h2><p>Name is the only required detail.</p></div><button type="button" className="icon-button" aria-label="Close" onClick={closeEditor}><X size={18}/></button></div>
       <form key={`${dialogKind}-${editing?.id ?? "new"}`} className="form-panel party-form" onSubmit={save}><label>{dialogKind === "customers" ? "Customer name" : "Supplier name"}<input name="name" required maxLength={180} autoFocus defaultValue={editing?.name}/></label><label>{dialogKind === "customers" ? "Business name" : "Company name"}<input name="businessName" maxLength={180} defaultValue={editing?.businessName}/></label><label>Contact number<input name="phone" type="tel" maxLength={32} defaultValue={editing?.phone}/></label><label className="party-address">Address<input name="address" maxLength={500} defaultValue={editing?.address}/></label>{dialogKind === "customers" && <input type="hidden" name="stateCode" value={editing?.stateCode || "19"}/>}

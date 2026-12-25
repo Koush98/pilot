@@ -208,7 +208,7 @@ export default function PosPage() {
 
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   return <main className={`pos${billOpen ? " bill-open" : ""}`}>
-    <header className="pos-page-heading"><h1>Billing</h1><p>Press Enter to add top result · ↑ ↓ to move</p></header>
+    <header className="pos-page-heading"><h1>Sell</h1><p>Press Enter to add top result · ↑ ↓ to move</p></header>
     <section className="pos-workspace">
       <section className="pos-left">
         {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload billing" loading={busy} />}

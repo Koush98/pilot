@@ -55,9 +55,9 @@ export function CardList<T>({ items, render, getKey, label, className = "" }: { 
   </div>;
 }
 
-type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; footer?: ReactNode; describedBy?: string };
+type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; footer?: ReactNode; describedBy?: string; modal?: boolean };
 
-export function Dialog({ open, onClose, title, children, className = "", footer, describedBy }: DialogProps) {
+export function Dialog({ open, onClose, title, children, className = "", footer, describedBy, modal = true }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeNotified = useRef(false);
   const titleId = useId();
@@ -65,9 +65,9 @@ export function Dialog({ open, onClose, title, children, className = "", footer,
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (open && !element.open) { closeNotified.current = false; element.showModal(); queueMicrotask(() => element.querySelector<HTMLButtonElement>(".ui-dialog-header button")?.focus()); }
+    if (open && !element.open) { closeNotified.current = false; if (modal) element.showModal(); else element.show(); queueMicrotask(() => element.querySelector<HTMLButtonElement>(".ui-dialog-header button")?.focus()); }
     if (!open && element.open) element.close();
-  }, [open]);
+  }, [open, modal]);
   return <dialog ref={dialog} className={`ui-dialog ${className}`.trim()} aria-labelledby={titleId} aria-describedby={describedBy} onClick={event => { if (event.target === dialog.current) requestClose(); }} onCancel={event => { event.preventDefault(); requestClose(); }} onClose={() => { if (open) requestClose(); }}>
     <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2><Button variant="quiet" className="icon-button" aria-label={`Close ${title}`} onClick={requestClose}>×</Button></header>
     <div className="ui-dialog-body">{children}</div>
