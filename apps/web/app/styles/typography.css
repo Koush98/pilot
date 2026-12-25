@@ -32,7 +32,7 @@
     overflow-wrap: normal;
     text-overflow: clip;
     white-space: nowrap;
-    font-size: clamp(12px, 1.55vw, 24px) !important;
+    font-size: clamp(12px, 1.05vw, 20px) !important;
     letter-spacing: -.025em;
     font-variant-numeric: tabular-nums;
   }
