@@ -1292,7 +1292,7 @@
   .pos { height: calc(100dvh - 172px - env(safe-area-inset-bottom, 0px)); gap: 0; padding: 6px 8px; }
   .pos-header { display: none !important; }
   .pos-workspace {
-    grid-template-rows: minmax(0, 1.45fr) minmax(110px, .55fr);
+    grid-template-rows: minmax(180px, .38fr) minmax(0, .62fr);
     gap: 6px;
   }
   .pos-left { height: 100%; overflow: hidden; }
@@ -1302,15 +1302,18 @@
   .bill-search-panel .bill-customer-controls .customer-picker-select { font-size: 12px; }
   .bill-item-search {
     height: 100%;
-    grid-template-rows: 44px auto minmax(0, 1fr);
-    gap: 5px;
+    grid-template-rows: 44px 44px minmax(0, 1fr);
+    gap: 4px;
   }
-  .bill-item-search .scan-box { height: 44px; min-height: 44px; padding-inline: 9px; border-width: 1px; }
-  .bill-item-search .scan-box input { min-height: 44px; padding-inline: 7px; }
-  .bill-item-search .pos-item-filters { gap: 4px; }
-  .bill-item-search .pos-item-filters label { gap: 1px; font-size: 11px; line-height: 1.15; }
+  .bill-item-search .search-hint { display: none; }
+  .bill-item-search .scan-box { height: 44px; min-height: 44px; padding-inline: 8px; border-width: 1px; }
+  .bill-item-search .scan-box input { min-height: 44px; padding-inline: 6px; font-size: 13px; }
+  .bill-item-search .pos-item-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+  .bill-item-search .pos-item-filters label { min-width: 0; display: block; overflow: hidden; font-size: 0 !important; line-height: 0 !important; }
+  .bill-item-search .pos-item-filters .pos-filter-label { display: none; }
   .bill-item-search .pos-item-filters select,
-  .bill-item-search .pos-item-filters > button { min-height: 44px; height: 44px; padding-inline: 6px; font-size: 12px; }
+  .bill-item-search .pos-item-filters > button { min-height: 44px; height: 44px; padding-inline: 6px; font-size: 11px !important; }
+  .bill-item-search .pos-item-filters select { width: 100%; min-width: 0; min-height: 44px; height: 44px; padding: 0 20px 0 7px; font-size: 12px !important; }
   .bill-item-search .quick-grid.product-results,
   .bill-item-search .quick-grid.product-results.search-open {
     position: static;
@@ -1326,18 +1329,26 @@
     border-radius: 12px;
     box-shadow: none;
   }
-  .bill-item-search .product-tile { min-height: 48px; padding: 6px 8px; gap: 1px 7px; }
+  .bill-item-search .product-tile {
+    min-height: 44px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) auto auto;
+    grid-template-rows: 1fr;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+  }
   .bill-item-search .product-tile > span,
-  .bill-item-search .product-tile > strong { font-size: 13px; line-height: 1.2; }
-  .bill-item-search .product-tile > small,
-  .bill-item-search .product-tile .stock-pill { font-size: 11px; line-height: 1.2; }
+  .bill-item-search .product-tile > strong { min-width: 0; overflow: hidden; font-size: 11px !important; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+  .bill-item-search .product-tile > small { min-width: 0; overflow: hidden; font-size: 10px !important; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+  .bill-item-search .product-tile .stock-pill { padding: 2px 4px; font-size: 9px !important; line-height: 1.1; white-space: nowrap; }
 
-  .current-bill-panel { gap: 5px; padding: 7px; border-radius: 15px; }
+  .current-bill-panel { min-height: 0; gap: 4px; padding: 6px; overflow: hidden; border-radius: 15px; }
   .current-bill-panel > .panel-title { display: none !important; }
-  .current-bill-panel .bill-cart-wrap { padding: 5px; }
-  .current-bill-panel .bill-row { min-height: 46px; gap: 4px; }
-  .current-bill-panel .bill-row-item strong { font-size: 13px; }
-  .current-bill-panel .cart-count { font-size: 11px; }
+  .current-bill-panel .bill-cart-wrap { flex: 1 1 0; min-height: 0; padding: 5px; overflow: auto; overscroll-behavior: contain; }
+  .current-bill-panel .bill-row { min-height: 44px; gap: 4px; }
+  .current-bill-panel .bill-row-item strong { font-size: 12px; }
+  .current-bill-panel .bill-row-item > div { font-size: 11px; }
+  .current-bill-panel .cart-count { margin: 0 2px; font-size: 10px; }
   .mobile-pay-bar { min-height: 54px; padding: 5px 10px; gap: 8px; }
   .mobile-pay-bar span { font-size: 11px; }
   .mobile-pay-bar strong { font-size: 18px; }
