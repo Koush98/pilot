@@ -40,26 +40,80 @@
   .stock-page-workspace .stock-action-grid { grid-template-columns: minmax(0,1fr); }
 }
 
+.history-section#sales {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 220px);
+  min-height: 360px;
+  gap: 10px;
+}
+.history-section#sales > h2 { flex: 0 0 auto; margin: 0; }
+.history-section#sales .history-filters {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(120px,1.2fr) repeat(2,minmax(150px,1fr)) repeat(3,minmax(120px,.8fr)) auto;
+  align-items: end;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+}
+.history-section#sales .history-filters > * { min-width: 0; }
+.history-section#sales .history-filters > input,
+.history-section#sales .history-filters > select,
+.history-section#sales .history-filters .sales-date-filter input { width: 100%; min-height: 38px; }
+.history-section#sales .sales-date-filter { display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 650; }
+.history-section#sales .sales-history-table-sheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  background: #fff;
+}
+.history-section#sales .sales-history-table-sheet table { width: 100%; min-width: 540px; border-collapse: separate; border-spacing: 0; }
+.history-section#sales .sales-history-table-sheet thead { display: table-header-group; }
+.history-section#sales .sales-history-table-sheet thead th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: #eef3fb; color: #344565; font-size: 12px; }
+.history-section#sales .sales-history-table-sheet tbody { display: table-row-group; }
+.history-section#sales .sales-history-table-sheet tbody tr { display: table-row; background: #fff; box-shadow: none; }
+.history-section#sales .sales-history-table-sheet tbody tr:nth-child(even) { background: #f8faff; }
+.history-section#sales .sales-history-table-sheet tbody td { display: table-cell; padding: 5px 12px; border-bottom: 1px solid #e7edf5; background: transparent; color: #273550; font-size: 13px; white-space: nowrap; }
+.history-section#sales .sales-history-table-sheet tbody td::before { display: none; content: none; }
+.history-section#sales .sales-history-table-sheet tbody td:nth-child(1) { font-weight: 700; }
+.history-section#sales .sales-history-table-sheet tbody td:nth-child(3) { color: var(--accent-strong); font-size: 13px; font-weight: 750; }
+.history-section#sales .sales-history-table-sheet tbody td:last-child { width: 56px; text-align: center; }
+.history-section#sales > .toolbar { flex: 0 0 auto; margin: 0; }
+@media screen and (max-width: 1100px) {
+  .history-section#sales .history-filters { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .history-section#sales .history-filters > input[name="invoice"] { grid-column: span 2; }
+  .history-section#sales .history-filters > button { grid-column: span 4; }
+}
 @media screen and (max-width: 720px) {
-  .history-section#sales .history-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .history-section#sales { height: calc(100dvh - 205px); min-height: 340px; gap: 8px; padding: 10px; }
+  .history-section#sales .history-filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
   .history-section#sales .history-filters > input[name="invoice"],
-  .history-section#sales .history-filters > .sales-date-filter,
-  .history-section#sales .history-filters > button { grid-column: 1 / -1; min-width: 0; }
-  .history-section#sales .sales-date-filter { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 650; }
-  .history-section#sales .sales-date-filter input { width: 100%; min-width: 0; }
-  .history-section#sales .table-scroll { overflow: visible; border: 0; background: transparent; box-shadow: none; }
-  .history-section#sales table { width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0 9px; }
-  .history-section#sales thead { display: none; }
-  .history-section#sales tbody { display: grid; gap: 9px; }
-  .history-section#sales tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 12px; padding: 5px 12px; border: 1px solid #dbe4f0; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
-  .history-section#sales tbody td { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 9px 2px; border-bottom: 1px solid #edf0f5; border-radius: 0 !important; background: transparent !important; font-size: 13px; }
-  .history-section#sales tbody td::before { content: attr(data-label); flex: 0 0 auto; color: var(--muted); font-size: 12px; font-weight: 700; }
-  .history-section#sales tbody td:nth-child(1),
-  .history-section#sales tbody td:nth-child(2),
-  .history-section#sales tbody td:nth-child(3) { grid-column: 1 / -1; }
-  .history-section#sales tbody td:nth-child(1) { font-weight: 750; }
-  .history-section#sales tbody td:nth-child(3) { color: var(--accent-strong); font-size: 15px; font-weight: 800; }
-  .history-section#sales tbody td:nth-child(4) { grid-column: 1 / -1; justify-content: flex-end; border-bottom: 0; }
+  .history-section#sales .history-filters > button { grid-column: 1 / -1; }
+  .history-section#sales .history-filters > .sales-date-filter { grid-column: auto; }
+  .history-section#sales .history-filters > select { min-width: 0; min-height: 36px; padding-inline: 6px; font-size: 12px; }
+  .history-section#sales .sales-date-filter { font-size: 12px; }
+  .history-section#sales .sales-date-filter input { min-width: 0; min-height: 36px; padding-inline: 5px; font-size: 12px; }
+  .history-section#sales .history-filters > button { min-height: 36px; }
+  .history-section#sales .sales-history-table-sheet { border-radius: 9px; }
+  .history-section#sales .sales-history-table-sheet table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse !important; border-spacing: 0 !important; }
+  .history-section#sales .sales-history-table-sheet th,
+  .history-section#sales .sales-history-table-sheet td { padding: 4px 8px; }
+  .history-section#sales .sales-history-table-sheet tbody td { height: 38px; font-size: 12px; }
+  .history-section#sales .sales-history-table-sheet th:nth-child(1) { width: 40%; }
+  .history-section#sales .sales-history-table-sheet th:nth-child(2) { width: 26%; }
+  .history-section#sales .sales-history-table-sheet th:nth-child(3) { width: 16%; }
+  .history-section#sales .sales-history-table-sheet th:nth-child(4) { width: 18%; }
+  .history-section#sales .sales-history-table-sheet th:last-child { padding-inline: 2px; font-size: 11px; }
+  .history-section#sales .sales-history-table-sheet tbody td:nth-child(1) { overflow-wrap: anywhere; padding-inline: 6px; font-size: 11px; white-space: normal; }
+  .history-section#sales .sales-history-table-sheet tbody td:nth-child(2) { padding-inline: 4px; }
+  .history-section#sales .sales-history-table-sheet tbody td:last-child { width: auto; padding-inline: 1px; }
+  .history-section#sales .sales-history-table-sheet tbody td { border-radius: 0 !important; }
+  .sales-history-date { display: grid; justify-items: start; gap: 1px; font-size: 11px; line-height: 1.1; }
+  .history-section#sales > .toolbar { min-height: 40px; }
 }
 
 .sales-receipt-shade {

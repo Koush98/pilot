@@ -94,6 +94,15 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await expect(scan).toBeFocused();
   await page.goto("/sales");
   await expect(page.getByText(invoice!, { exact: true }).first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const historySheet = page.locator(".sales-history-table-sheet");
+  await expect(historySheet.getByRole("columnheader", { name: "Invoice", exact: true })).toBeVisible();
+  await expect(historySheet.getByRole("columnheader", { name: "Total", exact: true })).toBeVisible();
+  await expect(historySheet.getByRole("columnheader", { name: "Receipt", exact: true })).toBeVisible();
+  await expect(page.getByLabel("From date", { exact: true })).toBeVisible();
+  expect(await historySheet.locator("table").evaluate(table => table.getBoundingClientRect().width <= table.parentElement!.clientWidth + 1)).toBeTruthy();
+  expect(await historySheet.locator("tbody tr").first().evaluate(row => getComputedStyle(row).display)).toBe("table-row");
+  await page.screenshot({ path: "test-results/sales-history-sheet-390.png" });
   const viewReceipt = page.getByRole("button", { name: `View receipt ${invoice}`, exact: true });
   await viewReceipt.click();
   const historyReceipt = page.getByRole("dialog", { name: `Receipt ${invoice}`, exact: true });
