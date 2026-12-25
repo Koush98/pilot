@@ -6,7 +6,7 @@ import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, SaleR
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
 import { Cart, CartLine, PaymentPanel, ReceiptView } from "../../components/checkout";
 import { CustomerSelector } from "../../components/customer-selector";
-import { Button, ErrorState, PageHeader, Sheet } from "../../components/ui";
+import { Button, ErrorState, Sheet } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
 
@@ -118,6 +118,16 @@ export default function PosPage() {
 
   function clear() { setCart([]); setActiveHeld(null); commandId.current = ""; savedHeld.current = false; pending.current = null; setRecovering(false); setPayments([{ method: "Cash", amount: "" }]); setCheckoutError(""); }
 
+  function startNewBill() {
+    clear();
+    setReceipt(null);
+    setError("");
+    setQuery("");
+    setMatchedSearchKey("");
+    setSearchOpen(false);
+    requestAnimationFrame(() => { scanner.current?.focus(); scanner.current?.select(); });
+  }
+
   async function submit() {
     if (!client || !context || submitting.current || cart.length === 0) return;
     const enteredAmounts = payments.map(payment => payment.amount.trim() === "" ? (payments.length === 1 ? total : 0) : Number(payment.amount));
@@ -187,7 +197,6 @@ export default function PosPage() {
   }, []);
 
   return <main className="pos">
-    <PageHeader className="pos-header" eyebrow="COUNTER" title="Billing" description="Find an item, add it to the bill, and take payment." actions={<span className="pos-header-context"><span className="pos-context-indicator"/><span>{context?.locationName || "Shop"}</span><span className="pos-context-divider">·</span><span>{context?.terminalName || "Select terminal"}</span></span>} />
     <section className="pos-workspace">
       <section className="pos-left">
         {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload billing" loading={busy} />}
@@ -216,15 +225,15 @@ export default function PosPage() {
         </section>
       </section>
       <section className="current-bill-panel" aria-label="Live bill preview">
-        <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Bill"}</h2><span>{context?.locationName || "Main shop"} · {context?.terminalName || "Terminal 1"}</span></div>
+        <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Bill"}</h2></div>
         <div className="bill-customer-controls desktop-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
-        <div className="bill-cart-wrap">{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
+        <div className="bill-cart-wrap">{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
-        <div className="bill-foot" id="bill-payment-area">
+        {!receipt && <div className="bill-foot" id="bill-payment-area">
           <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div><strong>{formatMoney(total)}</strong></div>
           {!activeHeld && cart.length > 0 && <details className="bill-tax"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)} · Discount {formatMoney(totals.discountTotal)} · Taxable {formatMoney(totals.taxableAmount)}</span></details>}
           <PaymentPanel payments={payments} onChange={next => { setPayments(next); setCheckoutError(""); }} total={total} paid={paidNow} balanceDue={balanceDue} disabled={busy || recovering} onSave={() => submit()} saveDisabled={busy || recovering || !client || cart.length === 0} saving={busy} error={checkoutError}/>
-        </div>
+        </div>}
       </section>
     </section>
     {!receipt && <div className="mobile-pay-bar">

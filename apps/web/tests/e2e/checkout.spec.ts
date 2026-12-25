@@ -16,6 +16,27 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/pos$/);
+  await page.route("**/api/v1/customers*", async route => {
+    if (route.request().method() === "POST") await route.fulfill({ status: 409, contentType: "application/problem+json", body: JSON.stringify({ title: "A customer with this phone already exists." }) });
+    else await route.continue();
+  });
+  const customerPicker = page.locator(".desktop-bill-customer-controls");
+  const addCustomerButton = customerPicker.getByRole("button", { name: "Add customer", exact: true });
+  await expect(addCustomerButton).toBeEnabled();
+  await addCustomerButton.click();
+  await customerPicker.getByLabel("Customer name", { exact: true }).fill("Duplicate customer");
+  await customerPicker.getByLabel("Customer phone", { exact: true }).fill("9876543210");
+  expect(await customerPicker.locator("form").evaluate(form => (form as HTMLFormElement).checkValidity())).toBeTruthy();
+  const customerCreate = page.waitForRequest(request => request.method() === "POST" && request.url().includes("/api/v1/customers"), { timeout: 8000 });
+  await customerPicker.getByRole("button", { name: "Save customer", exact: true }).click();
+  await customerCreate;
+  const customerError = customerPicker.getByRole("alert");
+  await expect(customerError).toContainText("A customer with this phone already exists.");
+  await page.waitForTimeout(1100);
+  await expect(customerError).toBeVisible();
+  await page.getByRole("textbox", { name: "Scan barcode or search product" }).click();
+  await expect(customerError).toHaveCount(0);
+  await page.unroute("**/api/v1/customers*");
   const scan = page.getByRole("textbox", { name: "Scan barcode or search product" });
   await expect(page.getByRole("group", { name: "Filter items by category or stock" })).toBeVisible();
   await scan.fill(milk.barcode || milk.sku);
@@ -60,6 +81,10 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.pdf({ path: "test-results/receipt-58mm.pdf", preferCSSPageSize: true });
   await page.getByLabel("Receipt paper width").selectOption("80");
   await page.pdf({ path: "test-results/receipt-80mm.pdf", preferCSSPageSize: true });
+  await expect(receipt.getByRole("button", { name: "New bill", exact: true })).toBeVisible();
+  await receipt.getByRole("button", { name: "New bill", exact: true }).click();
+  await expect(receipt).toHaveCount(0);
+  await expect(scan).toBeFocused();
   await page.goto("/sales");
   await expect(page.getByText(invoice!, { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });

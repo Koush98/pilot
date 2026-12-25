@@ -203,9 +203,11 @@
 .receipt-preview-bar > div:first-child { display: grid; gap: 3px; min-width: 0; }
 .receipt-preview-bar > div:first-child strong { color: #1a2338; font-size: 13px; font-weight: 750; }
 .receipt-preview-bar small { color: #7f8491; font-size: 10px; font-weight: 500; }
-.receipt-actions { display: flex; align-items: center; gap: 5px; }
+.receipt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
 .receipt-actions select { min-height: 30px; border: 1px solid #d1d5de; border-radius: 7px; background: white; color: #353c4c; padding: 0 7px; font-size: 11px; }
 .receipt-actions button { min-height: 30px; gap: 5px; padding: 4px 9px; font-size: 11px; white-space: nowrap; }
+.receipt-actions .receipt-new-bill { border-color: #d5dbea; background: #f6f8fc; color: #253b73; }
+.customer-picker-error { grid-column: 1 / -1; margin: 6px 0 0; padding: 9px 11px; border: 1px solid #f0c8c5; border-radius: 9px; background: #fff4f3; color: #9c3029; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .receipt-paper-heading { color: #1e2d4e; font-size: 12px; font-weight: 750; letter-spacing: .04em; }
 .receipt-share-status { color: #1b336a; font-size: 12px; font-weight: 650; }
 .receipt.paper-A4 { position: relative; box-sizing: border-box; display: block; width: 100%; max-width: 210mm; overflow: hidden; padding: 12px; border: 2px solid #aab8c5; border-radius: 5px; background: #fff; color: #162638; font-size: 11px; font-weight: 400; line-height: 1.35; box-shadow: 0 8px 24px rgba(23,37,84,.08), inset 0 0 0 4px #fff, inset 0 0 0 5px #aab8c5; }
@@ -1214,6 +1216,8 @@
 
 /* Compact the checkout footer so the bill items keep most of the panel. */
 @media screen and (min-width: 721px) {
+  .pos { grid-template-rows: minmax(0, 1fr); gap: 0; padding-top: 14px; }
+  .pos-workspace { height: 100%; }
   .pos .bill-item-search .scan-box input { font-size: 14px !important; }
   .pos .bill-item-search .pos-item-filters label { font-size: 12px !important; }
   .pos .bill-item-search .pos-item-filters select,
@@ -1296,6 +1300,7 @@
     white-space: nowrap;
   }
   .pos .current-bill-panel .payment-actions .bill-save { width: auto; }
+  .current-bill-panel > .panel-title { padding-bottom: 9px; }
 }
 
 @media screen and (max-width: 720px) {

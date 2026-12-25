@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus, Printer, Share2, Trash2, UserRound, UsersRound, CalendarDays, ShieldCheck, Zap } from "lucide-react";
+import { Minus, Plus, Printer, Share2, Trash2, UserRound, UsersRound, CalendarDays, ShieldCheck, Zap, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ProductResponse, SaleResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
@@ -66,7 +66,7 @@ export function PaymentPanel({ payments, total, paid, balanceDue, disabled, onCh
   </fieldset>;
 }
 
-export function ReceiptView({ sale }: { sale: SaleResponse }) {
+export function ReceiptView({ sale, onNewBill }: { sale: SaleResponse; onNewBill?: () => void }) {
   const [paper, setPaper] = useState("A4");
   const [shareStatus, setShareStatus] = useState("");
   const paidAmount = sale.payments.filter(payment => payment.method.toLowerCase() !== "credit").reduce((sum, payment) => sum + payment.amount, 0);
@@ -102,7 +102,7 @@ export function ReceiptView({ sale }: { sale: SaleResponse }) {
   const merchant = sale.receipt;
   const tenderedAmount = sale.payments.reduce((sum, payment) => sum + payment.amountTendered, 0);
   const changeAmount = sale.payments.reduce((sum, payment) => sum + payment.changeDue, 0);
-  return <section className={`receipt paper-${paper}`} aria-label="Receipt preview"><style media="print">{paper === "A4" ? "@page { size: A4 portrait; margin: 12mm; }" : `@page { size: ${paper}mm auto; margin: 0; }`}</style><div className="receipt-preview-bar"><div><strong>Receipt preview</strong><small>Saved · {sale.invoiceNumber}</small></div><div className="receipt-actions"><select aria-label="Receipt paper width" value={paper} onChange={e => setPaper(e.target.value)}><option value="A4">A4</option><option value="58">58mm</option><option value="80">80mm</option></select><button type="button" className="secondary-link" onClick={() => void share()}><Share2 size={16}/>Share</button><button type="button" className="primary-link" onClick={() => printReceipt("sale")}><Printer size={16}/>Print</button></div></div>{shareStatus && <span className="receipt-share-status" aria-live="polite">{shareStatus}</span>}
+  return <section className={`receipt paper-${paper}`} aria-label="Receipt preview"><style media="print">{paper === "A4" ? "@page { size: A4 portrait; margin: 12mm; }" : `@page { size: ${paper}mm auto; margin: 0; }`}</style><div className="receipt-preview-bar"><div><strong>Receipt preview</strong><small>Saved · {sale.invoiceNumber}</small></div><div className="receipt-actions"><select aria-label="Receipt paper width" value={paper} onChange={e => setPaper(e.target.value)}><option value="A4">A4</option><option value="58">58mm</option><option value="80">80mm</option></select><button type="button" className="secondary-link" onClick={() => void share()}><Share2 size={16}/>Share</button><button type="button" className="primary-link" onClick={() => printReceipt("sale")}><Printer size={16}/>Print</button>{onNewBill && <button type="button" className="secondary-link receipt-new-bill" onClick={onNewBill}><X size={16}/>New bill</button>}</div></div>{shareStatus && <span className="receipt-share-status" aria-live="polite">{shareStatus}</span>}
     {paper === "A4" ? <div className="a4-invoice">
       <header className="a4-invoice-header"><span className="a4-invoice-mark"><Zap size={29}/></span><div className="a4-invoice-brand"><h2>{merchant?.businessName || merchant?.legalName || "Pilot POS"}</h2><p>{[merchant?.locationName, merchant?.address].filter(Boolean).join(" · ") || "Retail invoice"}</p>{merchant?.legalName && merchant.legalName !== merchant.businessName && <small>{merchant.legalName}</small>}</div><div className="a4-invoice-meta"><strong>Tax invoice</strong><span>Invoice No: {sale.invoiceNumber}</span><time>Date: {sale.completedAtUtc ? new Date(sale.completedAtUtc).toLocaleString("en-IN") : ""}</time></div></header>
       <section className="a4-invoice-parties" aria-label="Invoice details"><div><UserRound size={17}/><span>Customer<strong>{merchant?.customerName || "Walk-in"}</strong></span></div><div><UsersRound size={17}/><span>Cashier<strong>{merchant?.cashierName || "—"}</strong></span></div><div><CalendarDays size={17}/><span>Counter<strong>{merchant?.terminalName || "—"}</strong></span></div><div><ShieldCheck size={17}/><span>GSTIN<strong>{merchant?.gstin || "Not Applicable"}</strong></span></div></section>
