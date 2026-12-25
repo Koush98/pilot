@@ -1324,15 +1324,15 @@
   }
   .pos-workspace:has(.bill-item-search[data-search-open="true"]) { grid-template-rows: minmax(0, .58fr) minmax(0, .42fr); }
   .pos-left { height: 100%; overflow: hidden; }
-  .bill-search-panel { height: 100%; display: grid; grid-template-rows: 38px minmax(0, 1fr); gap: 3px; padding: 3px; border-radius: 15px; }
+  .bill-search-panel { height: 100%; display: grid; grid-template-rows: 44px minmax(0, 1fr); gap: 3px; padding: 3px; border-radius: 15px; }
   .bill-search-panel .bill-customer-controls { min-width: 0; padding: 0 6px; }
   .mobile-bill-customer-controls { display: block; }
   .desktop-bill-customer-controls { display: none; }
-  .bill-search-panel .bill-customer-controls .customer-picker { display: grid; grid-template-columns: minmax(0,1fr) 38px; align-items: center; gap: 4px; }
+  .bill-search-panel .bill-customer-controls .customer-picker { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: center; gap: 4px; }
   .bill-search-panel .bill-customer-controls .customer-picker-select { display: block; font-size: 12px; }
   .bill-search-panel .bill-customer-controls .customer-picker-select > span { display: none; }
   .bill-search-panel .bill-customer-controls .customer-select { width: 100%; min-height: 36px !important; height: 36px; padding-block: 0; }
-  .bill-search-panel .bill-customer-controls .customer-picker-add { width: 38px; min-width: 38px !important; min-height: 38px !important; height: 38px; }
+  .bill-search-panel .bill-customer-controls .customer-picker-add { width: 44px; min-width: 44px !important; min-height: 44px !important; height: 44px; }
   .bill-item-search {
     height: 100%;
     min-height: 0;
@@ -1341,9 +1341,9 @@
   }
   .bill-item-search:has(.product-results.search-open) { grid-template-rows: 36px 40px minmax(0, 1fr); }
   .bill-item-search .search-hint { display: none; }
-  .bill-item-search .scan-box { grid-row: 2; height: 40px; min-height: 40px; padding-inline: 8px; border-width: 1px; }
-  .bill-item-search .scan-box > button { width: 38px; min-width: 38px !important; height: 38px; min-height: 38px !important; }
-  .bill-item-search .scan-box input { min-height: 38px; padding-inline: 6px; font-size: 13px; }
+  .bill-item-search .scan-box { grid-row: 2; height: 44px; min-height: 44px; padding-inline: 8px; border-width: 1px; }
+  .bill-item-search .scan-box > button { width: 44px; min-width: 44px !important; height: 44px; min-height: 44px !important; }
+  .bill-item-search .scan-box input { min-height: 42px; padding-inline: 6px; font-size: 13px; }
   .bill-item-search .pos-item-filters { grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 4px; }
   .bill-item-search .pos-item-filters label { min-width: 0; display: block; overflow: hidden; font-size: 0 !important; line-height: 0 !important; }
   .bill-item-search .pos-item-filters .pos-filter-label { display: none; }
