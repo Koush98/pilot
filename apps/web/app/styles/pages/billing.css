@@ -1653,3 +1653,241 @@
   .pos:has(.mobile-pay-bar) { padding-bottom: 52px; }
   .mobile-pay-bar { bottom: env(safe-area-inset-bottom,0px) !important; }
 }
+
+/* Counter layout: keep checkout in view and let the item list take the remaining height. */
+@media screen and (min-width: 721px) {
+  .pos { display: block; height: 100dvh; min-height: 0; overflow: hidden; padding: 12px; }
+  .pos-workspace { display: grid; height: 100%; min-height: 0; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; }
+  .pos-left { display: flex; height: 100%; min-height: 0; min-width: 0; flex-direction: column; overflow: hidden; padding: 0; }
+  .bill-search-panel { display: flex; height: 100%; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 8px; overflow: hidden; padding: 14px; border-radius: 18px; }
+  .bill-item-search { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 5px; }
+  .bill-item-search .scan-box { flex: 0 0 46px; height: 46px; min-height: 46px; border-radius: 12px; }
+  .bill-item-search .search-hint { display: flex; justify-content: space-between; gap: 8px; min-height: 16px; padding: 0 2px; color: #77849a; font-size: 12px; line-height: 1.2; }
+  .pos-item-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 0; }
+  .pos-item-filters label { display: block; min-width: 0; }
+  .pos-item-filters select { height: 36px; min-height: 36px; padding-inline: 9px 26px; border: 1px solid #dfe7f1; border-radius: 10px; background: #f7f9fd; color: #2d405f; font-size: 13px !important; }
+  .pos-item-filters > button { min-height: 36px; border: 1px solid #cfeadd; border-radius: 10px; background: #e7f6ee; color: #13784f; font-size: 12px !important; }
+  .bill-item-search .quick-grid.product-results { display: grid; flex: 1 1 auto; align-content: start; gap: 7px; min-height: 0; max-height: none; overflow: auto; margin-top: 0; padding: 2px; }
+  .bill-item-search .product-tile { min-height: 54px; padding: 8px 10px; border-radius: 12px; }
+  .bill-item-search .product-tile > span { font-size: 14px; }
+  .bill-item-search .product-tile > small { font-size: 12px; }
+  .bill-item-search .product-tile > strong { font-size: 14px; }
+  .bill-item-search .product-tile .stock-pill { padding: 4px 9px; font-size: 12px; }
+  .bill-item-search .product-tile .stock-pill.low { border: 1px solid #f2d49a; background: #fff5df; color: #8c5600; }
+  .bill-item-search .product-tile .stock-pill.out { border: 1px solid #f1c2bd; background: #fff0ee; color: #a83229; }
+  .current-bill-panel { position: sticky; top: 0; height: 100%; min-height: 0; margin: 0; gap: 7px; overflow: hidden; padding: 13px; border-radius: 18px; }
+  .current-bill-panel > .panel-title { flex: 0 0 auto; padding-bottom: 8px; }
+  .current-bill-panel .desktop-bill-customer-controls { flex: 0 0 auto; padding: 3px 7px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker { grid-template-columns: auto minmax(0, 1fr) 42px; gap: 6px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-select > span { font-size: 12px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-select,
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-add { height: 38px; min-height: 38px !important; }
+  .current-bill-panel .bill-cart-wrap { flex: 1 1 0; min-height: 0; overflow: auto; padding: 2px; }
+  .current-bill-panel .bill-rows { min-height: 100%; }
+  .current-bill-panel .cart-count { flex: 0 0 auto; }
+  .current-bill-panel .bill-foot { flex: 0 0 auto; gap: 5px; margin: 0 -13px -13px; padding: 9px 12px 12px; }
+  .current-bill-panel .bill-sum strong { font-size: 25px; }
+  .current-bill-panel .bill-tax { display: none; }
+  .current-bill-panel .bill-foot .payment-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .current-bill-panel .bill-foot .payment-row { grid-template-columns: minmax(0, 1fr) minmax(112px, .8fr); gap: 7px; }
+  .current-bill-panel .bill-foot .payment-methods button { min-height: 38px; font-size: 12px; }
+  .current-bill-panel .bill-foot .payment-row label { gap: 4px; font-size: 12px; }
+  .current-bill-panel .bill-foot .payment-row input { height: 38px; min-height: 38px; font-size: 15px; }
+  .current-bill-panel .bill-foot .payment-actions { grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); }
+  .current-bill-panel .bill-foot .payment-actions button { min-height: 42px; font-size: 12px; }
+  .payment-quick-presets { display: flex; gap: 4px; }
+  .payment-quick-presets button { min-height: 25px; padding: 1px 7px; border: 1px solid #ffffff35; border-radius: 999px; background: #ffffff12; color: #e6edff; font-size: 12px; font-weight: 650; }
+  .payment-quick-presets button:hover { background: #ffffff26; }
+}
+
+@media screen and (min-width: 721px) and (max-width: 980px) {
+  .pos-workspace { grid-template-columns: minmax(0, 1fr) minmax(290px, 1.05fr); gap: 8px; }
+  .bill-search-panel { padding: 10px; }
+  .bill-item-search .scan-box { flex-basis: 42px; height: 42px; min-height: 42px; }
+  .bill-item-search .scan-box input { font-size: 14px !important; }
+  .bill-item-search .search-hint { min-height: 14px; font-size: 12px; }
+  .pos-item-filters { gap: 4px; }
+  .pos-item-filters select { padding-inline: 5px 18px; font-size: 12px !important; }
+  .pos-item-filters > button { padding-inline: 7px; font-size: 12px !important; }
+  .bill-item-search .product-tile { min-height: 48px; padding: 7px; gap: 3px 6px; }
+  .bill-item-search .product-tile > span,
+  .bill-item-search .product-tile > strong { font-size: 13px; }
+  .bill-item-search .product-tile .stock-pill { padding: 3px 6px; font-size: 12px; }
+  .current-bill-panel { padding: 9px; gap: 5px; }
+  .current-bill-panel > .panel-title h2 { font-size: 17px; }
+  .current-bill-panel .desktop-bill-customer-controls { padding: 2px 5px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker { grid-template-columns: auto minmax(0, 1fr) 36px; gap: 4px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-select > span { font-size: 12px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-select,
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-add { height: 34px; min-height: 34px !important; }
+  .current-bill-panel .bill-cart-wrap { padding: 0; }
+  .current-bill-panel .bill-row-head { display: none; }
+  .current-bill-panel .bill-row { grid-template-columns: minmax(0, 1fr) 62px 74px 72px 28px; grid-template-rows: 30px 30px; gap: 3px; min-height: 64px; padding: 3px 2px; }
+  .current-bill-panel .bill-row-item { grid-column: 1 / 5; grid-row: 1; min-width: 0; }
+  .current-bill-panel .bill-row-item strong { font-size: 12px; }
+  .current-bill-panel .bill-row-item > div { font-size: 12px; }
+  .current-bill-panel .bill-row-item .bill-discount { width: 46px; min-width: 46px; font-size: 12px; }
+  .current-bill-panel .bill-price { grid-column: 1; grid-row: 2; min-width: 0; height: 30px; min-height: 30px !important; font-size: 13px !important; }
+  .current-bill-panel .bill-qty { grid-column: 2; grid-row: 2; min-width: 0; height: 30px; min-height: 30px !important; grid-template-columns: 22px minmax(0, 1fr) 22px; }
+  .current-bill-panel .bill-qty button { width: 22px; min-width: 22px !important; height: 30px; min-height: 30px !important; }
+  .current-bill-panel .bill-qty input { height: 30px; min-height: 30px !important; font-size: 12px !important; }
+  .current-bill-panel .bill-row > b { grid-column: 3 / 5; grid-row: 2; font-size: 12px; }
+  .current-bill-panel .bill-row .bill-remove { grid-column: 5; grid-row: 1; justify-self: end; width: 28px; height: 28px; }
+  .current-bill-panel .bill-foot { margin: 0 -9px -9px; padding: 7px 8px 9px; }
+  .current-bill-panel .bill-sum strong { font-size: 21px; }
+  .current-bill-panel .bill-foot .payment-row { grid-template-columns: minmax(0, 1fr) minmax(100px, .72fr); gap: 5px; }
+  .current-bill-panel .bill-foot .payment-methods { gap: 3px; }
+  .current-bill-panel .bill-foot .payment-methods button { min-height: 34px; padding-inline: 4px; font-size: 12px; }
+  .current-bill-panel .bill-foot .payment-row input { height: 34px; min-height: 34px; font-size: 14px; }
+  .current-bill-panel .bill-foot .payment-actions { grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); }
+  .current-bill-panel .bill-foot .payment-actions button { min-height: 38px; padding-inline: 5px; font-size: 12px; }
+}
+
+@media screen and (max-width: 720px) {
+  .bill-item-search .pos-item-filters label { display: block; min-width: 0; font-size: 12px !important; line-height: 1.2 !important; }
+  .bill-item-search .pos-item-filters select { height: 36px !important; min-height: 36px !important; }
+}
+@media screen and (max-width: 1023px) {
+  .pos { position: relative; display: block; box-sizing: border-box; width: 100%; height: calc(100dvh - 52px - env(safe-area-inset-top,0px)); min-height: 0; overflow: hidden; padding: 8px 10px calc(72px + env(safe-area-inset-bottom,0px)); }
+  .pos-workspace { display: block; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+  .pos-left { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; padding: 0; }
+  .pos-left > .ui-error-state { flex: 0 0 auto; }
+  .bill-search-panel { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow: hidden; padding: 10px; border-radius: 15px; }
+  .bill-item-search { display: flex; min-width: 0; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 6px; overflow: hidden; }
+  .bill-item-search .scan-box { flex: 0 0 44px; height: 44px; min-height: 44px; }
+  .bill-item-search .scan-box input { min-width: 0; font-size: 16px !important; }
+  .bill-item-search .search-hint { display: none !important; }
+  .pos-item-filters { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; width: 100%; overflow-x: auto; padding: 0 0 3px; scrollbar-width: none; }
+  .pos-item-filters::-webkit-scrollbar { display: none; }
+  .pos-item-filters label { flex: 0 0 120px; width: 120px; min-width: 120px; }
+  .pos-item-filters select, .pos-item-filters > button { height: 38px; min-height: 38px !important; font-size: 13px !important; }
+  .pos-item-filters .mobile-bill-customer-controls { display: none !important; }
+  .bill-item-search .quick-grid.product-results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-content: start; flex: 1 1 auto; gap: 7px; min-height: 0; max-height: none; overflow: auto; margin: 0; padding: 2px 2px calc(10px + env(safe-area-inset-bottom,0px)); }
+  .bill-item-search .product-tile { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto; align-content: center; min-width: 0; min-height: 56px; gap: 3px 7px; padding: 8px 9px; }
+  .bill-item-search .product-tile > span { grid-column: 1; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  .bill-item-search .product-tile > small { grid-column: 1; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .bill-item-search .product-tile > strong { grid-column: 2; grid-row: 1; font-size: 13px; white-space: nowrap; }
+  .bill-item-search .product-tile .stock-pill { grid-column: 2; grid-row: 2; justify-self: end; padding: 3px 6px; font-size: 12px; white-space: nowrap; }
+  .bill-item-search .product-tile .stock-pill.low { border: 1px solid #f2d49a; background: #fff5df; color: #8c5600; }
+  .bill-item-search .product-tile .stock-pill.out { border: 1px solid #f1c2bd; background: #fff0ee; color: #a83229; }
+  .product-results-count { flex: 0 0 auto; margin: 0; font-size: 12px; }
+  .current-bill-panel { position: fixed !important; z-index: 160; inset: 0; display: flex !important; flex-direction: column; width: 100vw; height: 100dvh; max-height: 100dvh; min-height: 0; gap: 8px; margin: 0; padding: max(12px,env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px)); overflow: hidden; border: 0; border-radius: 0; background: #f8faff; box-shadow: 0 0 0 1px #dbe4f0; visibility: hidden; pointer-events: none; transform: translateY(102%); transition: transform .24s ease, visibility .24s ease; }
+  .pos.bill-open .current-bill-panel { visibility: visible; pointer-events: auto; transform: translateY(0); }
+  .mobile-bill-backdrop { position: fixed; z-index: 155; inset: 0; width: 100%; height: 100dvh; border: 0; background: rgba(10,18,35,.48); }
+  .current-bill-panel > .panel-title { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; min-height: 42px; margin: 0; padding: 0 0 8px; border-bottom: 1px solid #e1e8f2; }
+  .current-bill-panel > .panel-title h2 { margin: 0; font-size: 18px; }
+  .mobile-bill-close { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; min-height: 40px; border: 1px solid #d9e2ef; border-radius: 11px; background: #fff; color: #253550; }
+  .current-bill-panel .desktop-bill-customer-controls { display: block; flex: 0 0 auto; margin: 0; padding: 0; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker { grid-template-columns: minmax(0,1fr) 42px; gap: 7px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-select > span { display: none; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-select,
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-add { height: 42px; min-height: 42px !important; }
+  .current-bill-panel .bill-cart-wrap { display: block; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 2px 0; }
+  .current-bill-panel .bill-rows { min-height: 100%; }
+  .current-bill-panel .bill-row-head { display: none !important; }
+  .current-bill-panel .bill-row { grid-template-columns: minmax(0,1fr) 74px 84px 82px 36px; grid-template-rows: minmax(36px,auto); gap: 5px; min-height: 50px; padding: 5px 2px; }
+  .current-bill-panel .bill-row-item { grid-column: 1; min-width: 0; }
+  .current-bill-panel .bill-row-item > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .current-bill-panel .bill-row-item > div { gap: 4px; }
+  .current-bill-panel .bill-row-item .bill-discount,
+  .current-bill-panel .bill-price,
+  .current-bill-panel .bill-qty,
+  .current-bill-panel .bill-qty button,
+  .current-bill-panel .bill-qty input,
+  .current-bill-panel .bill-row .bill-remove { min-height: 36px !important; height: 36px; }
+  .current-bill-panel .bill-qty { grid-template-columns: 36px minmax(0,1fr) 36px; }
+  .current-bill-panel .bill-qty button { min-width: 36px !important; width: 36px; }
+  .current-bill-panel .bill-row > b { min-width: 0; overflow: hidden; font-size: 12px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+  .current-bill-panel .bill-row .bill-remove { min-width: 36px !important; width: 36px; }
+  .current-bill-panel .cart-count { flex: 0 0 auto; margin: 0; font-size: 12px; }
+  .current-bill-panel .bill-foot { flex: 0 0 auto; gap: 6px; margin: 0 -12px calc(-12px - env(safe-area-inset-bottom,0px)); padding: 9px 12px calc(12px + env(safe-area-inset-bottom,0px)); border-top: 1px solid #2b3b73; background: #172554; }
+  .current-bill-panel .bill-sum { display: flex; align-items: center; justify-content: space-between; }
+  .current-bill-panel .bill-sum strong { font-size: 23px; white-space: nowrap; }
+  .current-bill-panel .bill-tax { display: none; }
+  .current-bill-panel .bill-foot .payment-panel { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .current-bill-panel .bill-foot .payment-methods { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .current-bill-panel .bill-foot .payment-methods button { min-height: 40px; font-size: 13px; }
+  .current-bill-panel .bill-foot .payment-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(120px,.8fr); gap: 7px; }
+  .current-bill-panel .bill-foot .payment-row input { box-sizing: border-box; height: 44px; min-height: 44px; font-size: 16px !important; }
+  .current-bill-panel .bill-foot .payment-actions { display: grid; grid-template-columns: minmax(0,.72fr) minmax(0,1.28fr); gap: 7px; }
+  .current-bill-panel .bill-foot .payment-actions button { min-height: 46px; font-size: 13px; }
+  .current-bill-panel .payment-quick-presets { display: none; }
+  .mobile-pay-bar { position: fixed; z-index: 90; right: 0; bottom: 0; left: 0; display: grid !important; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px; min-height: 68px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom,0px)); border-top: 1px solid #dbe4ef; background: #fff; box-shadow: 0 -5px 18px rgba(18,35,67,.10); }
+  .mobile-pay-bar .mobile-bill-total { display: grid; gap: 2px; min-width: 0; }
+  .mobile-pay-bar .mobile-bill-total span { color: #6d7a90; font-size: 12px; }
+  .mobile-pay-bar .mobile-bill-total strong { color: #17386e; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .mobile-pay-bar .ui-button { min-height: 46px; white-space: nowrap; }
+  .mobile-bill-close { display: inline-flex; }
+}
+@media screen and (min-width: 1024px) {
+  .mobile-pay-bar, .mobile-bill-backdrop, .mobile-bill-close { display: none !important; }
+}
+@media screen and (max-width: 400px) {
+  .bill-item-search .quick-grid.product-results { grid-template-columns: minmax(0,1fr); }
+  .current-bill-panel .bill-row { grid-template-columns: minmax(0,1fr) 58px 72px 68px 36px; gap: 3px; }
+}
+@media screen and (min-width: 1024px) {
+  .pos { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: 100%; height: 100dvh; min-height: 0; overflow: hidden; padding: 18px 22px 20px; background: #f5f7fb; }
+  .pos-page-heading { display: block; flex: 0 0 auto; min-height: 48px; }
+  .pos-page-heading h1 { color: #16243e; font-size: 25px; letter-spacing: -.035em; }
+  .pos-page-heading p { margin: 4px 0 0; color: #77849a; font-size: 12px; }
+  .pos-workspace { display: grid; flex: 1 1 auto; grid-template-columns: minmax(320px,1.4fr) minmax(380px,.95fr); gap: 16px; width: 100%; height: auto; min-height: 0; }
+  .pos-left { display: flex; min-width: 0; min-height: 0; overflow: hidden; padding: 0; }
+  .bill-search-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 10px; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .bill-item-search { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 9px; }
+  .bill-item-search .scan-box { flex: 0 0 42px; height: 42px; min-height: 42px; padding-inline: 12px; border: 1px solid #d9e2ee; border-radius: 9px; background: #fff; }
+  .bill-item-search .scan-box input { font-size: 13px !important; }
+  .bill-item-search > .search-hint { display: none; }
+  .pos-item-filters { display: flex; align-items: center; gap: 7px; }
+  .pos-item-filters label { flex: 0 1 118px; }
+  .pos-item-filters select { min-height: 34px; height: 34px; border-radius: 8px; background-color: #fff; font-size: 12px !important; }
+  .pos-item-filters > button { min-height: 34px; padding-inline: 10px; border-radius: 8px; }
+  .bill-item-search .quick-grid.product-results { display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 7px; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 1px; border: 0; background: transparent; }
+  .bill-item-search .product-tile { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto; min-height: 58px; gap: 4px 10px; padding: 8px 11px; border: 1px solid #e0e7f0; border-radius: 10px; background: #fff; text-align: left; box-shadow: none; }
+  .bill-item-search .product-tile:hover { border-color: #c5d4e7; background: #fbfcff; }
+  .bill-item-search .product-tile > span { grid-column: 1; grid-row: 1; color: #202c42; font-size: 13px; }
+  .bill-item-search .product-tile > small { grid-column: 1; grid-row: 2; color: #7b879a; font-size: 11px; }
+  .bill-item-search .product-tile > strong { grid-column: 2; grid-row: 1; display: flex; align-items: center; color: #1c2a44; font-size: 13px; }
+  .bill-item-search .product-tile .stock-pill { grid-column: 2; grid-row: 2; justify-self: end; font-size: 11px; }
+  .current-bill-panel { position: relative; top: auto; display: flex; min-width: 0; min-height: 0; height: 100%; flex-direction: column; gap: 0; overflow: hidden; padding: 0; border: 1px solid #dfe6ef; border-radius: 13px; background: #fff; box-shadow: 0 5px 20px rgba(21,35,60,.07); }
+  .current-bill-panel > .panel-title { flex: 0 0 auto; min-height: 48px; margin: 0 14px; padding: 0; border-bottom: 1px solid #e9edf3; }
+  .current-bill-panel > .panel-title h2 { color: #1a2942; font-size: 16px; }
+  .current-bill-panel .desktop-bill-customer-controls { flex: 0 0 auto; margin: 10px 12px 0; padding: 0; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker { grid-template-columns: minmax(0,1fr) 38px; gap: 7px; }
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-select > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .current-bill-panel .desktop-bill-customer-controls .customer-select,
+  .current-bill-panel .desktop-bill-customer-controls .customer-picker-add { height: 36px; min-height: 36px !important; border-radius: 8px; }
+  .current-bill-panel .bill-cart-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 8px 12px 0; padding: 0; }
+  .current-bill-panel .bill-row-head { display: grid; grid-template-columns: minmax(0,1fr) 72px 84px 80px 28px; align-items: center; min-height: 27px; padding: 0 6px; background: #f1f5fb !important; color: #64748b; font-size: 10px; }
+  .current-bill-panel .bill-row { grid-template-columns: minmax(0,1fr) 72px 84px 80px 28px; min-height: 48px; gap: 5px; padding: 5px 6px; }
+  .current-bill-panel .bill-row-item strong { color: #1d2a40; font-size: 12px; }
+  .current-bill-panel .bill-row-item > div { color: #78869b; font-size: 11px; }
+  .current-bill-panel .bill-price { height: 34px; min-height: 34px !important; border-radius: 7px; font-size: 12px !important; }
+  .current-bill-panel .bill-qty { grid-template-columns: 24px minmax(20px,1fr) 24px; height: 30px; border-radius: 7px; }
+  .current-bill-panel .bill-qty button { width: 24px; min-width: 24px !important; height: 30px; min-height: 30px !important; }
+  .current-bill-panel .bill-qty input { height: 30px; min-height: 30px !important; font-size: 12px !important; }
+  .current-bill-panel .bill-row > b { color: #27354d; font-size: 12px; }
+  .current-bill-panel .bill-row .bill-remove { width: 28px; min-width: 28px !important; height: 30px; min-height: 30px !important; border-radius: 7px; }
+  .current-bill-panel .cart-count { flex: 0 0 auto; margin: 4px 12px 8px; color: #77849a; font-size: 11px; }
+  .current-bill-panel .bill-foot { flex: 0 0 auto; gap: 0; margin: 0; padding: 0; overflow: hidden; border-top: 1px solid #e1e7ef; border-radius: 0 0 13px 13px; background: #fff; }
+  .current-bill-panel .bill-sum { min-height: 46px; margin: 0; padding: 7px 13px; background: #172554; color: #fff; }
+  .current-bill-panel .bill-sum > div { color: #dbe5fb; }
+  .current-bill-panel .bill-sum small { font-size: 12px; }
+  .current-bill-panel .bill-sum > div span { font-size: 10px; }
+  .current-bill-panel .bill-sum strong { color: #fff; font-size: 20px; }
+  .current-bill-panel .bill-tax { display: none; }
+  .current-bill-panel .bill-foot .payment-panel { display: grid; gap: 7px; margin: 0; padding: 9px 12px 11px; border: 0; background: #fff; }
+  .current-bill-panel .bill-foot .payment-panel legend { padding: 0; color: #69768b; font-size: 11px; font-weight: 650; }
+  .current-bill-panel .bill-foot .payment-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .current-bill-panel .bill-foot .payment-methods { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .current-bill-panel .bill-foot .payment-methods button { min-height: 34px; border: 1px solid #dce4ef; border-radius: 7px; background: #fff; color: #33435e; font-size: 12px; }
+  .current-bill-panel .bill-foot .payment-methods button.selected { border-color: #2563eb; background: #2563eb; color: #fff; }
+  .current-bill-panel .bill-foot .paid-now-control { display: grid; grid-template-columns: minmax(0,1fr) 112px; align-items: center; gap: 9px; color: #69768b; font-size: 11px; }
+  .current-bill-panel .bill-foot .paid-now-control input { height: 36px; min-height: 36px; border-radius: 7px; font-size: 14px; }
+  .current-bill-panel .payment-quick-presets { display: none; }
+  .current-bill-panel .payment-settlement { margin: 0; color: #69768b; font-size: 11px; }
+  .current-bill-panel .bill-foot .payment-actions { grid-template-columns: minmax(0,.55fr) minmax(0,1.45fr); gap: 7px; }
+  .current-bill-panel .bill-foot .payment-actions button { min-height: 40px; border-radius: 8px; font-size: 12px; }
+  .current-bill-panel .bill-foot .payment-actions .bill-save { background: #2563eb; }
+  .current-bill-panel .bill-foot .payment-actions .split-payment { background: #f5f7fb; }
+}

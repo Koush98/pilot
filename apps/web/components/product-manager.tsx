@@ -1,11 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Save, X } from "lucide-react";
-import { CategoryResponse, PagedResponse, ProductResponse, TaxCategoryResponse, createClient } from "../lib/api";
+import { FileUp, Pencil, Plus, Save, Search, X } from "lucide-react";
+import { CategoryResponse, PagedResponse, ProductFilterOptionsResponse, ProductResponse, TaxCategoryResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ProductImport } from "./product-import";
-import { EmptyState, ErrorState } from "./ui";
+import { Button, EmptyState, ErrorState, PageHeader } from "./ui";
 
 const newSku = () => `P-${crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`;
 const unitOptions = [
@@ -19,10 +19,12 @@ const unitOptions = [
 export function ProductManager({ client, categories, taxes, onCategoryCreated }: { client: ReturnType<typeof createClient> | null; categories: CategoryResponse[]; taxes: TaxCategoryResponse[]; onCategoryCreated: (category: CategoryResponse) => void }) {
   const [result, setResult] = useState<PagedResponse<ProductResponse> | null>(null);
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState({ category: "", brand: "", size: "", type: "", unit: "", gst: "" });
+  const [filters, setFilters] = useState({ category: "", brand: "", unit: "", gst: "" });
+  const [availableFilters, setAvailableFilters] = useState<ProductFilterOptionsResponse | null>(null);
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<ProductResponse | null>(null);
   const [open, setOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkEdit, setBulkEdit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -42,23 +44,27 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
   const uniqueValues = (select: (product: ProductResponse) => string) => [...new Set(loadedItems.map(select).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const filterOptions = {
     category: categories.map(category => [category.id, category.name] as const),
-    brand: uniqueValues(product => product.brand).map(value => [value, value] as const),
-    size: uniqueValues(product => product.size).map(value => [value, value] as const),
-    type: uniqueValues(product => product.type).map(value => [value, value] as const),
-    unit: uniqueValues(product => product.unitOfMeasure).map(value => [value, value] as const),
+    brand: (availableFilters?.brands ?? uniqueValues(product => product.brand)).map(value => [value, value] as const),
+    unit: (availableFilters?.units ?? uniqueValues(product => product.unitOfMeasure)).map(value => [value, value] as const),
     gst: gstOptions.map(tax => [tax.id, `${tax.rate * 100}%`] as const)
   };
   const shownItems = loadedItems.filter(product =>
     (!filters.category || product.categoryId === filters.category) &&
-    (!filters.brand || product.brand === filters.brand) && (!filters.size || product.size === filters.size) &&
-    (!filters.type || product.type === filters.type) && (!filters.unit || product.unitOfMeasure === filters.unit) &&
+    (!filters.brand || product.brand === filters.brand) && (!filters.unit || product.unitOfMeasure === filters.unit) &&
     (!filters.gst || product.taxCategoryId === filters.gst)
   );
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
-  function columnFilter(key: keyof typeof filters, label: string) {
-    const allLabel = key === "category" ? "All categories" : key === "brand" ? "All brands" : "All";
-    return <label className="item-filter-control"><span>{label}</span><select aria-label={`Filter by ${label}`} value={filters[key]} onChange={event => setFilters(current => ({ ...current, [key]: event.target.value }))}><option value="">{allLabel}</option>{filterOptions[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
+  function toolbarFilter(key: keyof typeof filters, label: string) {
+    const allLabel = key === "category" ? "All categories" : key === "brand" ? "All brands" : key === "unit" ? "All units" : "All GST";
+    const compactLabel = key === "category" ? "Category" : key === "brand" ? "Brand" : key === "unit" ? "Unit" : "GST";
+    return <label className="item-filter-control"><span>{label}</span><select aria-label={`Filter by ${label}`} value={filters[key]} onChange={event => setFilters(current => ({ ...current, [key]: event.target.value }))}><option value="">{compactLabel}</option>{filterOptions[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
   }
+  useEffect(() => {
+    if (!client) return;
+    let cancelled = false;
+    void client.productFilters().then(data => { if (!cancelled) setAvailableFilters(data); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [client]);
   useEffect(() => {
     if (!client) { setLoadingItems(true); return; }
     let cancelled = false;
@@ -137,27 +143,44 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     catch (e) { setError(`${completed} items removed. ${e instanceof Error ? e.message : "Could not remove remaining items."}`); setSelected(items.slice(completed)); setConfirmDelete(false); }
     finally { setBusy(false); setRevision(r => r + 1); }
   }
-  return <section id="products" className="history-section item-catalog">
-    <div className="panel-title"><h2>Items</h2><button className="primary-link" disabled={!client} onClick={openNewItem}><Plus size={18}/>Add item</button></div>
-    <ProductImport client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
-    <label className="item-search">Find item<input aria-label="Find an item" placeholder="Type an item name, brand, size or type" value={query} onChange={e => setQuery(e.target.value)}/></label>
+  return <>
+    <PageHeader title="Items" titleBadge={result ? `${result.totalCount} items` : undefined} description="Keep product names, prices, units and tax details ready for the counter."
+      actions={<><Button onClick={() => setImportOpen(true)} disabled={!client}><FileUp size={17}/>Import CSV</Button><Button variant="primary" onClick={openNewItem} disabled={!client}><Plus size={18}/>Add item</Button></>} />
+    <section id="products" className="history-section item-catalog">
+    <ProductImport open={importOpen} onClose={() => setImportOpen(false)} client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
+    <div className="items-toolbar">
+      <label className="item-search"><Search size={18} aria-hidden="true"/><input aria-label="Search items" placeholder="Search name, brand, size or SKU…" value={query} onChange={e => setQuery(e.target.value)}/></label>
+      <div className="item-filter-controls">{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST")}{toolbarFilter("unit", "Unit")}
+        {(activeFilterCount > 0 || query) && <button type="button" className="item-clear-filters" onClick={() => { setFilters({ category: "", brand: "", unit: "", gst: "" }); setQuery(""); }}>Clear filters</button>}
+      </div>
+    </div>
     {loadError && <ErrorState message={loadError} onRetry={() => setRevision(value => value + 1)} retryLabel="Retry" loading={loadingItems}/>}
-    <details className="item-mobile-filters"><summary>Filter items{activeFilterCount > 0 ? ` · ${activeFilterCount} active` : ""}</summary><div className="item-filter-grid">{columnFilter("category", "Category")}{columnFilter("brand", "Brand")}{columnFilter("size", "Size")}{columnFilter("type", "Type")}{columnFilter("unit", "Unit")}{columnFilter("gst", "GST")}</div></details>
-    {activeFilterCount > 0 && <button type="button" className="item-clear-filters" onClick={() => setFilters({ category: "", brand: "", size: "", type: "", unit: "", gst: "" })}>Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
     {error && <ErrorState message={error} />}
     {success && <div className="item-success" role="status"><span>✓ {success}</span><button type="button" aria-label="Dismiss message" onClick={() => setSuccess("")}>×</button></div>}
-    <div className="item-selection-toolbar"><label><input type="checkbox" checked={shownItems.length > 0 && shownItems.every(item => selected.includes(item.id))} onChange={event => setSelected(current => event.target.checked ? [...new Set([...current, ...shownItems.map(item => item.id)])] : current.filter(id => !shownItems.some(item => item.id === id)))}/> Select visible items</label><span>{selected.length} selected</span><button type="button" className="secondary-link" disabled={selected.length !== 1 || busy} onClick={() => { const item = loadedItems.find(p => p.id === selected[0]); if (item) openEditItem(item); }}>Edit item</button><button type="button" className="secondary-link" disabled={!selected.length || busy} onClick={() => { setError(""); setBulkEdit(true); }}>Edit selected</button><button type="button" className="secondary-link" disabled={!selected.length || busy} onClick={() => setConfirmDelete(true)}>Delete selected</button></div>
+    {selected.length > 0 && <div className="item-selection-toolbar" role="region" aria-label="Selected item actions"><strong>{selected.length} selected</strong><button type="button" className="secondary-link" disabled={busy} onClick={() => { setError(""); setBulkEdit(true); }}><span className="item-action-full">Edit selected</span><span className="item-action-short">Edit</span></button><button type="button" className="ghost-danger" disabled={busy} onClick={() => setConfirmDelete(true)}><span className="item-action-full">Delete selected</span><span className="item-action-short">Delete</span></button></div>}
     {loadingItems && !result && !loadError && <div className="item-loading-state" role="status">Loading items…</div>}
     {!loadingItems && result?.items.length === 0 && !query && activeFilterCount === 0 && <EmptyState title="No items yet" description="Add an item or upload your item list to get started." className="item-empty-state" />}
-    {result && <div className="table-scroll"><table className="items-table"><thead><tr><th>Select</th><th>Name</th><th>{columnFilter("category", "Category")}</th><th>{columnFilter("brand", "Brand")}</th><th>{columnFilter("size", "Size")}</th><th>{columnFilter("type", "Type")}</th><th>Description</th><th>Buying</th><th>Selling</th><th>{columnFilter("gst", "GST")}</th><th>{columnFilter("unit", "Unit")}</th><th>Multiple</th><th></th></tr></thead><tbody>
+    {result && <div className="table-scroll items-table-scroll"><table className="items-table"><thead><tr><th className="item-select-heading"><input type="checkbox" aria-label="Select all visible items" checked={shownItems.length > 0 && shownItems.every(item => selected.includes(item.id))} onChange={event => setSelected(current => event.target.checked ? [...new Set([...current, ...shownItems.map(item => item.id)])] : current.filter(id => !shownItems.some(item => item.id === id)))}/></th><th>ITEM</th><th>CATEGORY</th><th className="item-number-heading">BUYING</th><th className="item-number-heading">SELLING</th><th className="item-number-heading">MARGIN</th><th className="item-number-heading">GST</th><th>UNIT</th><th className="item-action-heading">ACTIONS</th></tr></thead><tbody>
       {shownItems.map(p => <tr key={p.id}>
         <td data-label="Select" className="item-select-cell"><input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.includes(p.id)} onChange={event => setSelected(current => event.target.checked ? [...current, p.id] : current.filter(id => id !== p.id))}/></td>
-        <td data-label="Name" className="item-card-name">{p.name}</td><td data-label="Category">{categories.find(category => category.id === p.categoryId)?.name ?? "—"}</td><td data-label="Brand">{p.brand || "—"}</td><td data-label="Size">{p.size || "—"}</td><td data-label="Type">{p.type || "—"}</td><td data-label="Description">{p.description || "—"}</td>
-        <td data-label="Buying">{formatMoney(p.buyingPrice)}</td><td data-label="Selling">{formatMoney(p.price)}</td><td data-label="GST">{(taxes.find(t => t.id === p.taxCategoryId)?.rate ?? 0) * 100}%</td><td data-label="Unit">{p.unitOfMeasure}</td><td data-label="Multiple">{p.unitMultiple}</td>
-        <td data-label="Edit"><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" onClick={() => openEditItem(p)}><Pencil size={17}/></button></td>
+        <td data-label="Item" className="item-primary-cell"><strong>{p.name}</strong><small>{[p.brand, p.size].filter(Boolean).join(" · ") || "No brand or size"}</small></td>
+        <td data-label="Category"><span className="item-category-tag">{categories.find(category => category.id === p.categoryId)?.name ?? "Uncategorised"}</span></td>
+        <td data-label="Buying" className="item-number">{formatMoney(p.buyingPrice)}</td><td data-label="Selling" className="item-number item-selling">{formatMoney(p.price)}</td>
+        <td data-label="Margin" className={`item-number item-margin${p.price < p.buyingPrice ? " negative" : ""}`}><strong>{formatMoney(p.price - p.buyingPrice)}</strong><small>{p.buyingPrice > 0 ? `${((p.price - p.buyingPrice) / p.buyingPrice * 100).toFixed(1)}%` : "—"}</small></td>
+        <td data-label="GST" className="item-number">{(taxes.find(t => t.id === p.taxCategoryId)?.rate ?? 0) * 100}%</td><td data-label="Unit">{p.unitOfMeasure}</td>
+        <td data-label="Actions" className="item-action-cell"><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" onClick={() => openEditItem(p)}><Pencil size={17}/></button></td>
       </tr>)}
-      {result && shownItems.length === 0 && (query || activeFilterCount > 0) && <tr><td colSpan={13} className="item-empty">{activeFilterCount ? "No items match these filters." : "No items match that search."}</td></tr>}
+      {result && shownItems.length === 0 && (query || activeFilterCount > 0) && <tr><td colSpan={9} className="item-empty">No items match your search or filters.</td></tr>}
     </tbody></table></div>}
+    {result && <div className="items-mobile-list" aria-label="Items">{shownItems.map(p => {
+      const taxRate = (taxes.find(t => t.id === p.taxCategoryId)?.rate ?? 0) * 100;
+      const margin = p.price - p.buyingPrice;
+      return <article className="item-mobile-card" key={p.id}>
+        <div className="item-mobile-top"><input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.includes(p.id)} onChange={event => setSelected(current => event.target.checked ? [...current, p.id] : current.filter(id => id !== p.id))}/><strong title={p.name}>{p.name}</strong><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" onClick={() => openEditItem(p)}><Pencil size={16}/></button></div>
+        <div className="item-mobile-meta"><span>{[p.brand, p.size, p.unitOfMeasure, `${taxRate}% GST`].filter(Boolean).join(" · ") || "No item details"}</span><span className="item-category-tag">{categories.find(category => category.id === p.categoryId)?.name ?? "Uncategorised"}</span></div>
+        <div className="item-mobile-prices"><span><small>Buy</small><b>{formatMoney(p.buyingPrice)}</b></span><span><small>Sell</small><b>{formatMoney(p.price)}</b></span><span className={margin < 0 ? "negative" : "positive"}><small>Margin</small><b>{margin >= 0 ? "+" : ""}{formatMoney(margin)}</b></span></div>
+      </article>;
+    })}{shownItems.length === 0 && (query || activeFilterCount > 0) && <p className="item-empty">No items match your search or filters.</p>}</div>}
     {activeFilterCount > 0 && result && <p className="item-count">Showing {shownItems.length} of {result.items.length} loaded items.</p>}
     {result && result.totalCount > result.items.length && <p className="item-count">Showing {result.items.length} of {result.totalCount}. Search by item name, brand, size or type to find more.</p>}
     {bulkEdit && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Edit selected items" className="product-editor item-editor"><div className="panel-title"><h2>Edit {selected.length} selected items</h2><button className="icon-button" aria-label="Close" onClick={() => setBulkEdit(false)} disabled={busy}><X size={18}/></button></div><form className="form-panel item-form" onSubmit={updateSelected}><label>Field<select name="field"><option value="brand">Brand</option><option value="size">Size</option><option value="type">Type</option><option value="buyingPrice">Buying price</option><option value="price">Selling price</option></select></label><label>New value<input name="value" required maxLength={160}/></label>{error && <p role="alert" className="sync-error">{error}</p>}<div className="item-form-actions"><button className="primary-link" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button><button type="button" className="secondary-link" onClick={() => setBulkEdit(false)} disabled={busy}>Cancel</button></div></form></section></div>}
@@ -179,6 +202,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
         <label>Unit<select name="unitSelect" value={unitChoice} onChange={e => setUnitChoice(e.target.value)}>{unitOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="custom">Other unit…</option></select>{unitChoice === "custom" && <input name="customUnit" maxLength={24} placeholder="Enter unit" value={customUnit} onChange={e => setCustomUnit(e.target.value)}/>}</label>
         {error && <p role="alert" className="sync-error">{error}</p>}<div className="item-form-actions"><button className="primary-link" disabled={busy}><Save size={17}/>{busy ? "Saving…" : "Save item"}</button><button type="button" className="secondary-link" disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
       </form></section></div>}
-  </section>;
+    </section>
+  </>;
 }
 

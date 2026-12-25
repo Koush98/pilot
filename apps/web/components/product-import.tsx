@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { CategoryResponse, TaxCategoryResponse, createClient } from "../lib/api";
 import { parseProductCsv } from "../lib/product-csv.mjs";
+import { Dialog } from "./ui";
 
 type Row = ReturnType<typeof parseProductCsv>[number];
 const newSku = () => `P-${crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`;
 const template = "name,category,brand,size,type,description,buying_price,selling_price,gst,unit,unit_multiple,sku,barcode\nLED Bulb,Electrical,Philips,9W,Lighting,Warm white,45.00,75.00,18,pc,1,,8901234567890\n";
 
-export function ProductImport({ client, taxes, onCategoryCreated, onImported }: { client: ReturnType<typeof createClient> | null; taxes: TaxCategoryResponse[]; onCategoryCreated: (category: CategoryResponse) => void; onImported: () => void }) {
+export function ProductImport({ open, onClose, client, taxes, onCategoryCreated, onImported }: { open: boolean; onClose: () => void; client: ReturnType<typeof createClient> | null; taxes: TaxCategoryResponse[]; onCategoryCreated: (category: CategoryResponse) => void; onImported: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,8 +64,8 @@ export function ProductImport({ client, taxes, onCategoryCreated, onImported }: 
       setMessage(`${e instanceof Error ? e.message : "Import failed."} Check the item list before trying again.`);
     } finally { setBusy(false); }
   }
-  return <details className="item-import">
-    <summary>Upload CSV <span> · optional SKU and barcode</span></summary>
+  return <Dialog open={open} onClose={onClose} title="Import items from CSV" className="item-import-dialog">
+    <div className="item-import">
     <p>Preview the file before adding items. Categories are created automatically. Up to 100 items per file.</p>
     <a download="pilot-items-template.csv" href={"data:text/csv;charset=utf-8," + encodeURIComponent(template)}>Download CSV template</a>
     <div className="form-panel">
@@ -81,5 +82,6 @@ export function ProductImport({ client, taxes, onCategoryCreated, onImported }: 
       {uncertain && <button type="button" className="secondary-link" onClick={() => { setUncertain(false); setRows([]); setMessage(""); onImported(); }}>I checked the item list</button>}
       {message && <p role="status" className={uncertain ? "sync-error" : "item-import-message"}>{message}</p>}
     </div>
-  </details>;
+    </div>
+  </Dialog>;
 }
