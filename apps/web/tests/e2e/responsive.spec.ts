@@ -29,7 +29,8 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
       await page.setViewportSize(viewport);
       const width = viewport.width;
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
-      expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
+      const overflow = pageWidth > width ? await page.evaluate(() => [...document.body.querySelectorAll<HTMLElement>("*")].map(element => ({ tag: element.tagName.toLowerCase(), className: String(element.className).slice(0, 80), right: Math.round(element.getBoundingClientRect().right), width: Math.round(element.getBoundingClientRect().width) })).filter(element => element.right > window.innerWidth + 1).sort((a, b) => b.right - a.right).slice(0, 6)) : [];
+      expect(pageWidth, `${route} overflows at ${width}px: ${JSON.stringify(overflow)}`).toBeLessThanOrEqual(width);
     }
   }
 
@@ -47,7 +48,8 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
       await page.setViewportSize(viewport);
       const width = viewport.width;
       const pageWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
-      expect(pageWidth, `${route} overflows at ${width}px`).toBeLessThanOrEqual(width);
+      const overflow = pageWidth > width ? await page.evaluate(() => [...document.body.querySelectorAll<HTMLElement>("*")].map(element => ({ tag: element.tagName.toLowerCase(), className: String(element.className).slice(0, 80), right: Math.round(element.getBoundingClientRect().right), width: Math.round(element.getBoundingClientRect().width) })).filter(element => element.right > window.innerWidth + 1).sort((a, b) => b.right - a.right).slice(0, 6)) : [];
+      expect(pageWidth, `${route} overflows at ${width}px: ${JSON.stringify(overflow)}`).toBeLessThanOrEqual(width);
       if (width <= 720) {
         await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeVisible();
         await expect(page.locator(".pilot-mobile-nav")).toBeHidden();

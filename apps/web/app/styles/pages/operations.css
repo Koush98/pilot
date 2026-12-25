@@ -1,4 +1,5 @@
 /* Stock and contact workspaces share a consistent full-width content canvas. */
+.shell > .workspace { width: 100%; max-width: none; margin-inline: 0; }
 .primary-link,
 .primary-link:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .primary-link:hover:not(:disabled) { background: #1d4ed8; }
@@ -71,7 +72,7 @@
   border-radius: 12px;
   background: #fff;
 }
-.history-section#sales .sales-history-table-sheet table { width: 100%; min-width: 540px; border-collapse: separate; border-spacing: 0; }
+.history-section#sales .sales-history-table-sheet table { width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0; }
 .history-section#sales .sales-history-table-sheet thead { display: table-header-group; }
 .history-section#sales .sales-history-table-sheet thead th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: #eef3fb; color: #344565; font-size: 12px; }
 .history-section#sales .sales-history-table-sheet tbody { display: table-row-group; }
