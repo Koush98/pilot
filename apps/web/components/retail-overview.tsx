@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, Package, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
+import { ArrowDownLeft, Banknote, Package, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { TodayReportResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
@@ -7,8 +7,7 @@ type OverviewData = {
   report: TodayReportResponse | null;
   sales: number;
   purchases: number;
-  customerDue: number;
-  supplierDue: number;
+  purchaseCount: number;
 };
 
 const quickActions = [
@@ -18,7 +17,7 @@ const quickActions = [
   { label: "Manage parties", description: "Customers and suppliers", href: "/parties", icon: UsersRound }
 ];
 
-export function RetailOverview({ report, sales, purchases, customerDue, supplierDue }: OverviewData) {
+export function RetailOverview({ report, sales, purchases, purchaseCount }: OverviewData) {
   const max = Math.max(sales, purchases);
   const loading = report === null;
   const rows = [
@@ -26,20 +25,18 @@ export function RetailOverview({ report, sales, purchases, customerDue, supplier
     { label: "Purchases", value: purchases, color: "#d29a3a", icon: Package }
   ];
   const cards = [
-    { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: "Net after returns and refunds", icon: Banknote, tone: "positive" },
-    { label: "Sales today", value: String(report?.transactionCount ?? 0), note: `${report?.itemsSold ?? 0} items sold`, icon: ArrowUpRight, tone: "positive" },
-    { label: "Today's purchases", value: formatMoney(purchases), note: "Received today", icon: ArrowDownLeft, tone: "neutral" },
-    { label: "Customer credit", value: formatMoney(customerDue), note: "Outstanding", icon: CreditCard, tone: "warning" },
-    { label: "Supplier due", value: formatMoney(supplierDue), note: "Outstanding", icon: Package, tone: "neutral" }
+    { label: "Sales today", value: formatMoney(report?.grossRevenue ?? sales), note: `${report?.transactionCount ?? 0} bills · ${report?.itemsSold ?? 0} items`, icon: ShoppingBag, tone: "positive", href: "/reports?report=Sales&from=today&to=today" },
+    { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: `${report?.transactionCount ?? 0} bills · after returns`, icon: Banknote, tone: "positive", href: "/reports?report=Sales&from=today&to=today" },
+    { label: "Purchases today", value: formatMoney(purchases), note: `${purchaseCount} invoices · received today`, icon: ArrowDownLeft, tone: "neutral", href: "/reports?report=Purchases&from=today&to=today" }
   ];
 
   return <section id="dashboard" className="dashboard-overview" aria-label="Shop overview">
     <div className="dashboard-cards">{cards.map(card => {
       const Icon = card.icon;
-      return <article className={`dashboard-card ${card.tone}`} key={card.label}>
+      return <Link className={`dashboard-card ${card.tone}`} href={card.href} key={card.label} aria-label={`${card.label}: ${loading ? "loading" : card.value}. Open report`}>
         <div className="dashboard-card-top"><span>{card.label}</span><span className="dashboard-card-icon"><Icon size={17}/></span></div>
         <strong>{loading ? "—" : card.value}</strong><small>{loading ? "Loading today’s figures" : card.note}</small>
-      </article>;
+      </Link>;
     })}</div>
     <section className="dashboard-actions" aria-labelledby="dashboard-actions-title">
       <div className="dashboard-actions-heading">

@@ -1,4 +1,6 @@
 .app-frame:not(.public-frame) { grid-template-columns: 244px minmax(0, 1fr); }
+.pilot-mobile-menu-button { display: none; }
+.pilot-mobile-nav { display: none !important; }
 .pilot-sidebar {
   position: sticky;
   z-index: 30;

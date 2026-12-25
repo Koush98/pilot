@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, isValidElement, ReactNode, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Boxes, ChevronLeft, ChevronRight, Download, FileBarChart, ReceiptText, RefreshCw, ShoppingBag, Undo2, WalletCards } from "lucide-react";
 import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, PurchaseSummary, SaleCorrectionReportEntry, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../../lib/api";
 import { formatMoney } from "../../lib/pos-calculations.mjs";
@@ -21,33 +21,14 @@ const reportCards = [
 ];
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
 
-function ReportTable({ title, count, children }: { title: string; count: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const table = Children.toArray(children).find(isValidElement) as ReactElement<{ children?: ReactNode }> | undefined;
-  const sections = table ? Children.toArray(table.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[] : [];
-  const header = sections.find(section => section.type === "thead");
-  const body = sections.find(section => section.type === "tbody");
-  const headerRow = header ? Children.toArray(header.props.children).find(isValidElement) as ReactElement<{ children?: ReactNode }> | undefined : undefined;
-  const headerCells = headerRow ? Children.toArray(headerRow.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[] : [];
-  const headers = headerCells.map(cell => cell.props.children);
-  const rows = body ? Children.toArray(body.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[] : [];
-  return <>
-    <div className="report-table-desktop"><DataTable label={`${title} table`}>{children}</DataTable></div>
-    <div className="report-cards" role="list" aria-label={`${title} records`}>
-      {rows.map((row, rowIndex) => <article role="listitem" className="report-record-card" key={row.key ?? rowIndex}>
-        {(Children.toArray(row.props.children).filter(isValidElement) as ReactElement<{ children?: ReactNode }>[]) .map((cell, index) => <div className="report-record-field" key={index}><span>{headers[index] ?? `Detail ${index + 1}`}</span><div>{cell.props.children}</div></div>)}
-      </article>)}
-    </div>
-    <div className="report-mobile-launch"><span>{count} {count === 1 ? "record" : "records"}</span><Button disabled={count === 0} onClick={() => setOpen(true)}>View {title.toLowerCase()}</Button></div>
-    <Dialog open={open} onClose={() => setOpen(false)} title={title} className="report-list-dialog">
-      <div className="report-list-dialog-body"><DataTable label={`${title} table`}>{children}</DataTable></div>
-    </Dialog>
-  </>;
+function ReportTable({ title, children }: { title: string; count: number; children: ReactNode }) {
+  return <DataTable label={`${title} table`}>{children}</DataTable>;
 }
 
 export default function ReportsPage() {
   const [client, setClient] = useState<Client | null>(null);
   const [tab, setTab] = useState<ReportTab>("Sales");
+  const [reportOpen, setReportOpen] = useState(false);
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(today);
   const [party, setParty] = useState("");
@@ -94,6 +75,17 @@ export default function ReportsPage() {
   }, [client, tab, from, to, party, customerId, salesPage]);
 
   useEffect(() => { let cancelled = false; login().then(auth => { if (cancelled) return; const api = createClient(auth.accessToken); setClient(api); }).catch(() => setError("Reports could not be opened. Check your connection and try again.")); return () => { cancelled = true; }; }, []);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = reportCards.find(card => card.tab.toLowerCase() === params.get("report")?.toLowerCase());
+    if (!requested) return;
+    setTab(requested.tab);
+    setReportOpen(true);
+    const queryFrom = params.get("from");
+    const queryTo = params.get("to");
+    if (queryFrom) setFrom(queryFrom === "today" ? today : queryFrom);
+    if (queryTo) setTo(queryTo === "today" ? today : queryTo);
+  }, []);
   useEffect(() => { if (client) void refresh(client); }, [client, tab, from, to, refresh]);
 
   const totals = useMemo(() => ({
@@ -145,16 +137,17 @@ export default function ReportsPage() {
   }
 
   return <main className="shell"><section className="workspace reports-workspace">
-    <PageHeader eyebrow="SHOP INSIGHTS" title="Reports" description="Review sales, purchases, stock and balances for your shop." actions={<><Button onClick={() => void refresh()} disabled={loading}><RefreshCw size={16}/>{loading ? "Loading…" : "Refresh"}</Button><Button variant="primary" onClick={() => void downloadCsv()}><Download size={16}/>Export CSV</Button></>} />
+    <PageHeader eyebrow="SHOP INSIGHTS" title="Reports" description="Choose a report to review its filters and records." />
     {error && <ErrorState message={error} onRetry={() => { if (client) void refresh(); else window.location.reload(); }} retryLabel="Retry" loading={loading} />}
-    <label className="report-mobile-select"><span>Report</span><select aria-label="Report type" value={tab} onChange={event => setTab(event.target.value as ReportTab)}>{reportCards.map(({ tab: report }) => <option key={report} value={report}>{report}</option>)}</select></label>
     <nav className="report-grid" aria-label="Report type">
-      {reportCards.map(({ tab: report, description, icon: Icon }) => <button key={report} type="button" className={`report-card${tab === report ? " active" : ""}`} aria-pressed={tab === report} onClick={() => setTab(report)}>
+      {reportCards.map(({ tab: report, description, icon: Icon }) => <button key={report} type="button" className={`report-card${reportOpen && tab === report ? " active" : ""}`} aria-pressed={reportOpen && tab === report} onClick={() => { setTab(report); setReportOpen(true); }}>
         <span className="report-card-icon"><Icon size={20}/></span>
         <span className="report-card-copy"><strong>{report}</strong><small>{description}</small></span>
         <ChevronRight className="report-card-arrow" size={17}/>
       </button>)}
     </nav>
+    <Dialog open={reportOpen} onClose={() => setReportOpen(false)} title={tab} className="report-detail-dialog">
+      <div className="report-detail-actions"><span>{loading ? "Loading report…" : `${tab} report`}</span><div className="toolbar"><Button onClick={() => void refresh()} disabled={loading}><RefreshCw size={16}/>{loading ? "Loading…" : "Refresh"}</Button><Button variant="primary" onClick={() => void downloadCsv()}><Download size={16}/>Export CSV</Button></div></div>
     <details className="report-filter-panel"><summary>Filters · {tab}</summary>
       <div className="report-presets" role="group" aria-label="Date range"><button type="button" onClick={() => { setFrom(today); setTo(today); setSalesPage(1); }}>Today</button><button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() - 1); const v = d.toISOString().slice(0, 10); setFrom(v); setTo(v); setSalesPage(1); }}>Yesterday</button><button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() - 6); setFrom(d.toISOString().slice(0, 10)); setTo(today); setSalesPage(1); }}>Last 7 days</button><button type="button" className={from === monthStart && to === today ? "active" : ""} onClick={() => { setFrom(monthStart); setTo(today); setSalesPage(1); }}>This month</button><button type="button" onClick={() => { document.getElementById("report-from")?.focus(); }}>Custom</button></div>
       {tab !== "Balances" && <><Field label="From" htmlFor="report-from"><input id="report-from" type="date" value={from} max={to} onChange={e => { setFrom(e.target.value); setSalesPage(1); }}/></Field><Field label="To"><input type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setSalesPage(1); }}/></Field></>}{(tab === "Purchases" || tab === "Balances") && <label>{tab === "Purchases" ? "Supplier" : "Filter supplier"}<input value={party} placeholder="Any supplier" onChange={e => setParty(e.target.value)}/></label>}{tab === "Sales" && <><label>Customer<select value={customerId} onChange={e => { setCustomerId(e.target.value); setParty(""); setSalesPage(1); }}><option value="">All customers</option>{customers.map(c => <option key={c.customerId} value={c.customerId}>{c.customerName}</option>)}</select></label><label>Invoice number<input value={party} placeholder="Search invoices" onChange={e => { setParty(e.target.value); setCustomerId(""); setSalesPage(1); }}/></label></>}{(tab === "Stock" || tab === "Stock movements") && <><label>Category<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{categoryOptions.map(([id, name]) => <option key={id} value={id}>{name || "Uncategorized"}</option>)}</select></label><label>Unit<select value={unitFilter} onChange={e => setUnitFilter(e.target.value)}><option value="">All units</option>{unitOptions.map(unit => <option key={unit}>{unit}</option>)}</select></label></>}<button type="button" className="primary-link" onClick={() => { setSalesPage(1); void refresh(); }} disabled={loading}><FileBarChart size={16}/>Apply</button>
@@ -171,6 +164,7 @@ export default function ReportsPage() {
     {tab === "Balances" && <><div className="metrics"><article className="metric"><span>Customer receivables</span><strong>{formatMoney(totals.outstanding)}</strong></article><article className="metric"><span>Supplier due · loaded invoices</span><strong>{formatMoney(totals.supplierDue)}</strong></article></div><section className="history-section"><h2>Customer balances</h2><ReportTable title="Customer balances" count={customers.length}><table><thead><tr><th>Customer</th><th>Phone</th><th>Credit limit</th><th>Outstanding</th></tr></thead><tbody>{customers.map(c => <tr key={c.customerId}><td>{c.customerName}</td><td>{c.phone || "—"}</td><td>{formatMoney(c.creditLimit)}</td><td>{formatMoney(c.outstanding)}</td></tr>)}</tbody></table></ReportTable>{customers.length === 0 && <p className="report-empty">No customer balances found.</p>}</section><section className="history-section"><h2>Supplier balances</h2><ReportTable title="Supplier balances" count={purchases.length}><table><thead><tr><th>Supplier</th><th>Invoice</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody>{purchases.map(p => <tr key={p.id}><td>{p.supplierName}</td><td>{p.invoiceNumber}</td><td>{formatMoney(p.grandTotal)}</td><td>{formatMoney(p.paidAmount)}</td><td>{formatMoney(Math.max(0, p.grandTotal - p.paidAmount))}</td></tr>)}</tbody></table></ReportTable>{purchases.length === 0 && <p className="report-empty">No supplier invoices found.</p>}</section><section className="history-section"><h2>Recent supplier payments</h2><ReportTable title="Supplier payments" count={payments.length}><table><thead><tr><th>Date</th><th>Supplier</th><th>Invoice</th><th>Method</th><th>Amount</th></tr></thead><tbody>{payments.map(p => <tr key={p.id}><td>{dateTime(p.paidAtUtc)}</td><td>{p.supplierName}</td><td>{p.invoiceNumber}</td><td>{p.method}</td><td>{formatMoney(p.amount)}</td></tr>)}</tbody></table></ReportTable>{payments.length === 0 && <p className="report-empty">No supplier payments found.</p>}</section></>}
 
     {tab === "GST" && <><div className="metrics"><article className="metric"><span>Sales tax</span><strong>{formatMoney((gst?.salesCgst ?? 0) + (gst?.salesSgst ?? 0) + (gst?.salesIgst ?? 0))}</strong></article><article className="metric"><span>Eligible purchase ITC</span><strong>{formatMoney(gst?.eligibleInputTax ?? 0)}</strong></article></div>{gst?.notice && <p className="report-note">{gst.notice}</p>}<section className="history-section"><h2>GST preparation · {from} to {to}</h2><div className="table-scroll"><table><thead><tr><th>Type</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody><tr><td>Sales</td><td>{formatMoney(gst?.salesTaxable ?? 0)}</td><td>{formatMoney(gst?.salesCgst ?? 0)}</td><td>{formatMoney(gst?.salesSgst ?? 0)}</td><td>{formatMoney(gst?.salesIgst ?? 0)}</td></tr><tr><td>Purchases</td><td>{formatMoney(gst?.purchaseTaxable ?? 0)}</td><td>{formatMoney(gst?.purchaseCgst ?? 0)}</td><td>{formatMoney(gst?.purchaseSgst ?? 0)}</td><td>{formatMoney(gst?.purchaseIgst ?? 0)}</td></tr></tbody></table></div><p className="report-note">Preparation figures for review. Confirm GST classification and filing with your accountant.</p></section></>}
+    </Dialog>
   </section></main>;
 }
 

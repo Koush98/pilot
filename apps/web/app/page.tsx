@@ -14,18 +14,15 @@ export default function Dashboard() {
   const [context, setContext] = useState<BootstrapResponse | null>(null);
   const [report, setReport] = useState<TodayReportResponse | null>(null);
   const [purchases, setPurchases] = useState<PurchaseSummary[]>([]);
-  const [customerDue, setCustomerDue] = useState(0);
-  const [supplierDue, setSupplierDue] = useState(0);
   const [error, setError] = useState("");
 
   async function refresh(api = client) {
     if (!api) return;
     try {
       const today = new Date().toLocaleDateString("en-CA");
-      const [boot, summary, purchaseRows, customers, allPurchases] = await Promise.all([api.bootstrap(), api.report(), api.purchases(today, today), api.customerBalances(), api.purchases()]);
+      const [boot, summary, purchaseRows] = await Promise.all([api.bootstrap(), api.report(), api.purchases(today, today)]);
       setContext(boot); setReport(summary); setPurchases(purchaseRows);
-      setCustomerDue(customers.reduce((sum, customer) => sum + customer.outstanding, 0));
-      setSupplierDue(allPurchases.reduce((sum, purchase) => sum + Math.max(0, purchase.grandTotal - purchase.paidAmount), 0)); setError("");
+      setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to refresh"); }
   }
   const purchaseTotal = purchases.reduce((sum, purchase) => sum + purchase.grandTotal, 0);
@@ -41,7 +38,7 @@ export default function Dashboard() {
   return <main className="shell">
     <section className="workspace"><header className="topbar"><div><p className="eyebrow">{context?.tenantName ?? "Pilot POS"}</p><h1>Shop Desk</h1>{error && <p role="alert" className="sync-error">{error}</p>}</div>
       <div className="toolbar"><Link className="icon-button" href="/administration" title="Administration" aria-label="Administration"><Shield size={18}/></Link><button className="icon-button" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={() => refresh()}><RefreshCw size={18}/></button><Link className="primary-link" href="/pos"><ShoppingCart size={18}/>Open POS</Link><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></div></header>
-      <RetailOverview report={report} sales={report?.revenue ?? 0} purchases={purchaseTotal} customerDue={customerDue} supplierDue={supplierDue}/>
+      <RetailOverview report={report} sales={report?.grossRevenue ?? 0} purchases={purchaseTotal} purchaseCount={purchases.length}/>
     </section>
   </main>;
 }
