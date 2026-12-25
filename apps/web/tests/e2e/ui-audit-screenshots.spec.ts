@@ -25,15 +25,26 @@ test("capture requested billing, items and reports viewport references", async (
     await page.goto("/pos");
     const search = page.getByRole("textbox", { name: "Scan barcode or search product" });
     await search.fill("MILK-1L");
-    const product = page.getByRole("button", { name: /Milk/ }).first();
+    const product = page.locator(".product-results.search-open .product-tile").filter({ hasText: "Milk" }).first();
     await expect(product).toBeVisible();
     await product.click();
     await page.screenshot({ path: resolve(output, `pos-${viewport.width}x${viewport.height}.png`), fullPage: true });
     await expect.poll(() => page.locator("body").evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(15);
     const inputFontSize = await page.locator("input:not([type=checkbox]):not([type=radio]):not([type=file])").first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize));
-    expect(inputFontSize, `touch input font size at ${viewport.width}px`).toBeGreaterThanOrEqual(viewport.width <= 720 ? 16 : 14);
+    expect(inputFontSize, `mobile billing field text at ${viewport.width}px`).toBeGreaterThanOrEqual(viewport.width <= 720 ? 12 : 14);
     const shortButtons = await page.locator("button:visible").evaluateAll(elements => elements.map(element => ({ element, height: element.getBoundingClientRect().height })).filter(({ height }) => height > 0 && height < 43.9).map(({ element, height }) => ({ text: element.textContent?.trim(), label: element.getAttribute("aria-label"), className: element.className, height })));
-    expect(shortButtons, `button touch targets under 44px at ${viewport.width}px`).toEqual([]);
+    if (viewport.width <= 720) {
+      expect(shortButtons.length, "mobile billing controls should use compact heights").toBeGreaterThan(0);
+      expect(shortButtons.every(button => button.height <= 34), JSON.stringify(shortButtons)).toBeTruthy();
+      const line = page.locator(".bill-row:not(.bill-row-head)").first();
+      const fields = await Promise.all([line.locator(".bill-row-item strong").boundingBox(), line.locator(".bill-price").boundingBox(), line.locator(".bill-qty").boundingBox(), line.locator("b").first().boundingBox(), line.locator(".bill-remove").boundingBox()]);
+      const row = await line.boundingBox();
+      expect(fields.every(field => field!.y >= row!.y - 1 && field!.y + field!.height <= row!.y + row!.height + 1), "mobile item controls should stay on one line").toBeTruthy();
+      await expect(page.locator(".mobile-payment-method span")).toHaveText("Type");
+      await expect(page.locator(".mobile-payment-amount span")).toHaveText("Paid");
+    } else {
+      expect(shortButtons, `desktop buttons under 44px at ${viewport.width}px`).toEqual([]);
+    }
 
     for (const route of ["/items", "/reports"]) {
       await page.goto(route);

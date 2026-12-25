@@ -38,15 +38,16 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
     await page.setViewportSize(viewport);
     await page.goto("/pos");
     const search = page.getByLabel("Scan barcode or search product");
-    const filters = page.getByRole("group", { name: "Filter items by category or stock" });
+    const filters = page.getByRole("group", { name: "Filter items by category, brand or stock" });
     if (viewport.width <= 720) {
-      const filtersBox = await filters.boundingBox();
-      const searchBox = await search.boundingBox();
-      expect(filtersBox!.y).toBeLessThan(searchBox!.y);
+      const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
+      const filtersBox = await page.getByLabel("Filter by category").boundingBox();
+      expect(Math.abs(customerBox!.y - filtersBox!.y)).toBeLessThanOrEqual(1);
+      await expect(filters.getByRole("button", { name: "In stock" })).toBeHidden();
       await expect(page.locator(".product-results.search-open")).toBeHidden();
     }
     await search.fill("MILK-1L");
-    const milk = page.getByRole("button", { name: /Milk/ }).first();
+    const milk = page.locator(".product-results.search-open .product-tile").filter({ hasText: "Milk" }).first();
     await expect(milk).toBeVisible();
     await search.press("Enter");
     await expect(page.locator(".product-results.search-open")).toBeHidden();
@@ -58,7 +59,19 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       const mobilePrice = page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true });
       await mobilePrice.fill("124.50");
       await expect(mobilePrice).toHaveValue("124.50");
-      expect((await mobilePrice.boundingBox())!.width).toBeGreaterThanOrEqual(68);
+      expect((await mobilePrice.boundingBox())!.width).toBeGreaterThanOrEqual(48);
+      const controlY = await Promise.all([
+        line.locator(".bill-row-item strong").boundingBox(),
+        mobilePrice.boundingBox(),
+        line.locator(".bill-qty").boundingBox(),
+        line.locator("b").first().boundingBox(),
+        line.locator(".bill-remove").boundingBox()
+      ]);
+      const rowBox = await line.boundingBox();
+      expect(controlY.every(box => box!.y >= rowBox!.y - 1 && box!.y + box!.height <= rowBox!.y + rowBox!.height + 1), JSON.stringify({ rowBox, controlY })).toBeTruthy();
+      await expect(page.locator(".mobile-payment-method span")).toHaveText("Type");
+      await expect(page.locator(".mobile-payment-amount span")).toHaveText("Paid");
+      await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeVisible();
     }
     if (viewport.width === 320) {
       const lineBox = await line.boundingBox();
