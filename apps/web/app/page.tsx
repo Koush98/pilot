@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, LogOut, RefreshCw, Shield, ShoppingCart } from "lucide-react";
+import { LogOut, RefreshCw, Shield, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BootstrapResponse, TodayReportResponse, createClient, login, logout } from "../lib/api";
@@ -40,7 +40,7 @@ export default function Dashboard() {
   }, []);
   return <main className="shell">
     <section className="workspace"><header className="topbar"><div><p className="eyebrow">{context?.tenantName ?? "Pilot POS"}</p><h1>Shop Desk</h1>{error && <p role="alert" className="sync-error">{error}</p>}</div>
-      <div className="toolbar"><Link className="icon-button" href="/cash-drawer" title="Cash drawer" aria-label="Cash drawer"><Banknote size={18}/></Link><Link className="icon-button" href="/administration" title="Administration" aria-label="Administration"><Shield size={18}/></Link><button className="icon-button" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={() => refresh()}><RefreshCw size={18}/></button><Link className="primary-link" href="/pos"><ShoppingCart size={18}/>Open POS</Link><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></div></header>
+      <div className="toolbar"><Link className="icon-button" href="/administration" title="Administration" aria-label="Administration"><Shield size={18}/></Link><button className="icon-button" title="Refresh dashboard" aria-label="Refresh dashboard" onClick={() => refresh()}><RefreshCw size={18}/></button><Link className="primary-link" href="/pos"><ShoppingCart size={18}/>Open POS</Link><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></div></header>
       <RetailOverview report={report} sales={report?.revenue ?? 0} purchases={purchaseTotal} customerDue={customerDue} supplierDue={supplierDue}/>
     </section>
   </main>;

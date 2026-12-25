@@ -16,11 +16,7 @@ const privateRoutes = [
   "/sales",
   "/stock",
   "/parties",
-  "/accounts",
-  "/administration",
-  "/cash-drawer",
-  "/people",
-  "/liquor"
+  "/administration"
 ];
 
 test("public and shop pages stay inside phone, tablet and desktop viewports", async ({ page }) => {
@@ -86,14 +82,21 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await page.goto("/");
   const desktopNav = page.getByRole("navigation", { name: "Pilot sections" });
   await expect(desktopNav.getByRole("link", { name: "Sales history" })).toBeVisible();
-  await expect(desktopNav.getByRole("link", { name: "Accounts & GST" })).toBeVisible();
-  await expect(desktopNav.getByRole("link", { name: "Payments" })).toBeVisible();
+  for (const removed of ["Accounts & GST", "Payments", "Cash drawer", "People", "Liquor"]) {
+    await expect(desktopNav.getByRole("link", { name: removed, exact: true })).toHaveCount(0);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "More" }).click();
   const moreMenu = page.locator("#pilot-mobile-more");
   await expect(moreMenu.getByRole("link", { name: "Sales history" })).toBeVisible();
-  await expect(moreMenu.getByRole("link", { name: "Accounts & GST" })).toBeVisible();
-  await expect(moreMenu.getByRole("link", { name: "Payments" })).toBeVisible();
+  for (const removed of ["Accounts & GST", "Payments", "Cash drawer", "People", "Liquor"]) {
+    await expect(moreMenu.getByRole("link", { name: removed, exact: true })).toHaveCount(0);
+  }
+  await page.setViewportSize({ width: 1366, height: 900 });
+  for (const route of ["/accounts", "/cash-drawer", "/liquor", "/people"]) {
+    const response = await page.goto(route);
+    expect(response?.status(), `${route} should be removed`).toBe(404);
+  }
 
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/pos");

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("return replay, completed void, held void and drawer reconciliation preserve retail history", async ({ page, request }) => {
+test("return replay, completed void and held void preserve retail history", async ({ page, request }) => {
   test.setTimeout(150000);
   page.on("dialog", dialog => dialog.accept());
   const login = await request.post("http://localhost:5088/api/v1/auth/login", { data: { email: "admin@example.test", password: "ChangeMe123!" } });
@@ -15,6 +15,8 @@ test("return replay, completed void, held void and drawer reconciliation preserv
     const closed = await request.post(`${api}/cash-drawers/${session.id}/close`, { headers, data: { clientGeneratedId: crypto.randomUUID(), countedCash: session.expectedCash, note: "E2E preflight" } });
     expect(closed.ok()).toBeTruthy();
   }
+  const drawer = await request.post(drawerPath + "/open", { headers, data: { clientGeneratedId: crypto.randomUUID(), openingFloat: 100 } });
+  expect(drawer.ok()).toBeTruthy();
   const milk = (await (await request.get(`${api}/products?sku=MILK-1L`, { headers })).json()).items[0];
   const suffix = crypto.randomUUID().slice(0, 8);
   const productResponse = await request.post(`${api}/products`, { headers, data: { categoryId: milk.categoryId, taxCategoryId: milk.taxCategoryId, name: `Return item ${suffix}`, sku: `RET-${suffix}`, barcode: null, hsnSac: "0000", unitOfMeasure: "pc", price: 10, currency: "INR", isStockTracked: true } });
@@ -26,16 +28,6 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/pos$/);
-  await page.goto("/cash-drawer");
-  await page.getByLabel("Opening float", { exact: true }).fill("100");
-  await page.getByRole("button", { name: "Open drawer", exact: true }).click();
-  const reconciliation = page.getByRole("region", { name: "Drawer reconciliation", exact: true });
-  await expect(reconciliation).toBeVisible();
-  await page.getByLabel("Movement amount", { exact: true }).fill("5");
-  await page.getByLabel("Movement reason", { exact: true }).fill("E2E float top-up");
-  await page.getByRole("button", { name: "Record movement", exact: true }).click();
-  await expect(reconciliation.getByRole("cell", { name: "PaidIn", exact: true })).toBeVisible();
-
   const makeSale = async (quantity: number) => {
     const response = await request.post(`${api}/sales/complete`, { headers, data: { locationId: boot.locationId, terminalId: boot.terminalId, customerId: null, clientGeneratedId: crypto.randomUUID(), lines: [{ productId: product.id, quantity, discountAmount: 0 }], payments: [{ method: "Cash", amount: quantity * 10, amountTendered: quantity * 10 + 20 }] } });
     expect(response.ok()).toBeTruthy(); return response.json();
@@ -115,20 +107,6 @@ test("return replay, completed void, held void and drawer reconciliation preserv
   await page.getByRole("dialog", { name: "Void sale" }).getByRole("button", { name: "Void sale", exact: true }).click();
   await expect(heldRow).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Correction receipt", exact: true })).toContainText("OpenVoid");
-  await page.goto("/cash-drawer");
-  await expect(reconciliation).toBeVisible();
-  await expect(reconciliation.locator(".metric").filter({ hasText: "Expected cash" })).toContainText("115.00");
-  await page.getByLabel("Counted cash", { exact: true }).fill("114");
-  await page.getByLabel("Close note", { exact: true }).fill("E2E one rupee variance");
-  await page.getByRole("button", { name: "Close drawer", exact: true }).click();
-  await page.getByRole("dialog", { name: "Close cash drawer" }).getByRole("button", { name: "Close drawer" }).click();
-  await expect(reconciliation.locator(".metric").filter({ hasText: "Status" })).toContainText("Closed");
-  await expect(reconciliation.locator(".metric").filter({ hasText: "Variance" })).toContainText("-₹1.00");
-  for (const width of [1366, 768, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-    await page.screenshot({ path: `test-results/drawer-${width}.png`, fullPage: true });
-  }
   const balances = await (await request.get(`${api}/inventory/balances`, { headers })).json();
   expect(balances.find((b: { productId: string }) => b.productId === product.id).quantityOnHand).toBe(4);
 });
