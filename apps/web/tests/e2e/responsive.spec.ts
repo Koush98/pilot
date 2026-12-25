@@ -66,7 +66,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
         const sizes = await tabs.getByRole("button").evaluateAll(buttons => buttons.map(button => ({ x: button.getBoundingClientRect().x, y: button.getBoundingClientRect().y, width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
         expect(sizes).toHaveLength(7);
         const columns = await tabs.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
-        expect(columns).toBe(width <= 720 ? 2 : width <= 980 ? 3 : 4);
+        expect(columns).toBe(width <= 980 ? 2 : 4);
         expect(sizes[1].x).toBeGreaterThan(sizes[0].x);
         expect(sizes[1].y).toBeLessThan(sizes[0].y + sizes[0].height + 1);
         expect(sizes.every(size => size.height >= 44)).toBeTruthy();
@@ -77,6 +77,9 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   const desktopNav = page.getByRole("navigation", { name: "Pilot sections" });
+  await expect(desktopNav.getByRole("group", { name: "Workspace" })).toBeVisible();
+  await expect(desktopNav.getByRole("group", { name: "Operations" })).toBeVisible();
+  await expect(desktopNav.getByRole("group", { name: "Preferences" })).toBeVisible();
   await expect(desktopNav.getByRole("link", { name: "Sales history" })).toBeVisible();
   for (const removed of ["Accounts & GST", "Payments", "Cash drawer", "People", "Liquor"]) {
     await expect(desktopNav.getByRole("link", { name: removed, exact: true })).toHaveCount(0);

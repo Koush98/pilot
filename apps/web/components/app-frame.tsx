@@ -42,13 +42,30 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       <Link href="/" className="pilot-brand" aria-label="Pilot Dashboard home">
         <span className="pilot-mark">P</span><span><strong>Pilot</strong><small>Shop desk</small></span>
       </Link>
-      <nav aria-label="Pilot sections">
-        {sections.map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname) ? "active" : ""} aria-current={active(pathname) ? "page" : undefined}>
-          <Icon size={18}/><span>{label}</span>
-        </Link>)}
+      <nav className="pilot-sidebar-nav" aria-label="Pilot sections">
+        <div className="pilot-nav-group" role="group" aria-label="Workspace">
+          <span className="pilot-nav-heading">Workspace</span>
+          {sections.slice(0, 4).map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname) ? "active" : ""} aria-current={active(pathname) ? "page" : undefined}>
+            <Icon size={18}/><span>{label}</span>
+          </Link>)}
+        </div>
+        <div className="pilot-nav-group" role="group" aria-label="Operations">
+          <span className="pilot-nav-heading">Operations</span>
+          {sections.slice(4, 7).map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname) ? "active" : ""} aria-current={active(pathname) ? "page" : undefined}>
+            <Icon size={18}/><span>{label}</span>
+          </Link>)}
+        </div>
+        <div className="pilot-nav-group" role="group" aria-label="Preferences">
+          <span className="pilot-nav-heading">Preferences</span>
+          {sections.slice(7).map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active(pathname) ? "active" : ""} aria-current={active(pathname) ? "page" : undefined}>
+            <Icon size={18}/><span>{label}</span>
+          </Link>)}
+        </div>
       </nav>
-      <div className="pilot-sidebar-note"><strong>Cloud edition</strong><span>One workspace for daily sales and stock.</span></div>
-      <button type="button" className="pilot-signout" onClick={logout}><LogOut size={17}/><span>Sign out</span></button>
+      <div className="pilot-sidebar-footer">
+        <div className="pilot-sidebar-note"><span className="pilot-workspace-dot"/><span className="pilot-sidebar-note-copy"><strong>Cloud workspace</strong><small>Daily sales and inventory</small></span></div>
+        <button type="button" className="pilot-signout" onClick={logout}><LogOut size={17}/><span>Sign out</span></button>
+      </div>
     </aside>
     <div className="app-main" id="main-content" tabIndex={-1}>{children}</div>
     <nav className="pilot-mobile-nav" aria-label="Main navigation">
