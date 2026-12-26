@@ -506,11 +506,11 @@ public sealed class CompleteSaleService
         return sales;
     }
 
-    public async Task<PagedResponse<SaleResponse>> HistoryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int page, int pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResponse<SaleResponse>> HistoryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int page, int pageSize, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc);
+        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc, categoryId, brand, unit);
         var count = await query.CountAsync(cancellationToken);
         var sales = await query.OrderByDescending(s => s.CompletedAtUtc).ThenBy(s => s.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(cancellationToken);
@@ -531,14 +531,14 @@ public sealed class CompleteSaleService
         return new PagedResponse<SaleResponse>(items, page, pageSize, count);
     }
 
-    public async Task<object> HistorySummaryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken)
+    public async Task<object> HistorySummaryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null)
     {
-        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc);
+        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc, categoryId, brand, unit);
         var summary = await query.GroupBy(_ => 1).Select(g => new { Count = g.Count(), SalesTotal = g.Sum(s => s.GrandTotal), TaxTotal = g.Sum(s => s.TaxTotal) }).SingleOrDefaultAsync(cancellationToken);
         return summary is null ? new { Count = 0, SalesTotal = 0m, TaxTotal = 0m } : summary;
     }
 
-    private IQueryable<Pos.Infrastructure.Persistence.Sale> HistoryQuery(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc)
+    private IQueryable<Pos.Infrastructure.Persistence.Sale> HistoryQuery(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? categoryId, string? brand, string? unit)
     {
         var query = _db.Sales.AsNoTracking().Where(s => s.TenantId == _tenant.TenantId && s.Status == SaleStatus.Completed);
         if (!string.IsNullOrWhiteSpace(invoice)) query = query.Where(s => s.InvoiceNumber.Contains(invoice));
@@ -548,6 +548,14 @@ public sealed class CompleteSaleService
         if (toUtc is { } to) query = query.Where(s => s.CompletedAtUtc <= to);
         if (method is { } paymentMethod)
             query = query.Where(s => _db.Payments.Any(p => p.TenantId == _tenant.TenantId && p.SaleId == s.Id && p.Method == paymentMethod));
+        if (categoryId.HasValue || !string.IsNullOrWhiteSpace(brand) || !string.IsNullOrWhiteSpace(unit))
+        {
+            var matchingProducts = _db.Products.AsNoTracking().Where(p => p.TenantId == _tenant.TenantId);
+            if (categoryId.HasValue) matchingProducts = matchingProducts.Where(p => p.CategoryId == categoryId.Value);
+            if (!string.IsNullOrWhiteSpace(brand)) { var selectedBrand = brand.Trim().ToLowerInvariant(); matchingProducts = matchingProducts.Where(p => p.Brand.ToLower() == selectedBrand); }
+            if (!string.IsNullOrWhiteSpace(unit)) { var selectedUnit = unit.Trim().ToLowerInvariant(); matchingProducts = matchingProducts.Where(p => p.UnitOfMeasure.ToLower() == selectedUnit); }
+            query = query.Where(s => _db.SaleLines.Any(line => line.TenantId == _tenant.TenantId && line.SaleId == s.Id && matchingProducts.Any(product => product.Id == line.ProductId)));
+        }
         return query;
     }
 

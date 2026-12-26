@@ -550,6 +550,13 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
 .reports-workspace .report-detail-dialog .report-filter-fields :is(input, select) { height: 38px; min-height: 38px; padding: 0 8px; font-size: 13px; }
 .reports-workspace .report-detail-dialog .report-filter-actions button { min-height: 38px; padding: 5px 9px; font-size: 12px; }
 .dashboard-insight-card header > a { flex: 0 0 auto; padding: 5px 8px; color: #2458bb; background: #eaf1ff; font-size: 12px; font-weight: 700; }
+
+/* Report fields occupy the full toolbar width and scroll together on small screens. */
+.reports-workspace .report-detail-dialog .report-filter-panel { grid-template-columns: minmax(0, 1fr); width: 100%; box-sizing: border-box; }
+.reports-workspace .report-detail-dialog .report-filter-fields { width: 100%; min-width: 0; }
+.reports-workspace .report-detail-dialog .report-filter-fields > :is(label, .ui-field) { flex: 1 0 135px; min-width: 135px; }
+.reports-workspace .report-detail-dialog .report-filter-fields :is(input, select) { width: 100%; max-width: 100%; font-size: 13px; }
+.reports-workspace .report-detail-dialog .report-filter-note { margin: 0; color: #61738e; font-size: 12px; }
 @media (max-width: 720px) {
   .dashboard-insights { grid-template-columns: minmax(0,1fr); gap: 10px; }
   .dashboard-insight-card { padding: 14px; border-radius: 12px; }
@@ -558,4 +565,5 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-panel { gap: 7px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
   .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-heading-copy { display: grid; }
   .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields :is(input, select) { height: 42px; min-height: 42px; font-size: 16px; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields > :is(label, .ui-field) { flex: 0 0 145px; min-width: 145px; }
 }

@@ -19,13 +19,22 @@ public sealed record PurchaseReceiptSummary(Guid Id, string SupplierName, string
 
 public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext tenant)
 {
-    public async Task<PurchaseReceiptSummary[]> ListAsync(CancellationToken ct, DateOnly? from = null, DateOnly? to = null, string? supplier = null) => await db.PurchaseReceipts.AsNoTracking()
+    public async Task<PurchaseReceiptSummary[]> ListAsync(CancellationToken ct, DateOnly? from = null, DateOnly? to = null, string? supplier = null, Guid? categoryId = null, string? brand = null, string? unit = null)
+    {
+        var products = db.Products.AsNoTracking().Where(p => p.TenantId == tenant.TenantId);
+        if (categoryId.HasValue) products = products.Where(p => p.CategoryId == categoryId.Value);
+        if (!string.IsNullOrWhiteSpace(brand)) { var selectedBrand = brand.Trim().ToLowerInvariant(); products = products.Where(p => p.Brand.ToLower() == selectedBrand); }
+        if (!string.IsNullOrWhiteSpace(unit)) { var selectedUnit = unit.Trim().ToLowerInvariant(); products = products.Where(p => p.UnitOfMeasure.ToLower() == selectedUnit); }
+        var filterItems = categoryId.HasValue || !string.IsNullOrWhiteSpace(brand) || !string.IsNullOrWhiteSpace(unit);
+        return await db.PurchaseReceipts.AsNoTracking()
         .Where(r => r.TenantId == tenant.TenantId)
         .Where(r => from == null || r.InvoiceDate >= from)
         .Where(r => to == null || r.InvoiceDate <= to)
         .Where(r => string.IsNullOrWhiteSpace(supplier) || r.SupplierName.ToLower().Contains(supplier!.Trim().ToLower()))
+        .Where(r => !filterItems || db.InventoryTransactions.Any(t => t.TenantId == tenant.TenantId && t.SourceDocumentType == "PurchaseReceipt" && t.SourceDocumentId == r.Id && products.Any(p => p.Id == t.ProductId)))
         .OrderByDescending(r => r.InvoiceDate).ThenByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.Id).Take(500)
         .Select(r => new PurchaseReceiptSummary(r.Id, r.SupplierName, r.InvoiceNumber, r.InvoiceDate, r.CreatedAtUtc, r.TaxableAmount, r.CgstAmount, r.SgstAmount, r.IgstAmount, r.GrandTotal, r.PaidAmount, r.SupplierGstin, r.InputTaxCreditEligible, r.InvoiceAttachmentName, db.SupplierPayments.Where(p => p.TenantId == tenant.TenantId && p.PurchaseReceiptId == r.Id && p.Method == "CreditNote").Sum(p => (decimal?)-p.Amount) ?? 0)).ToArrayAsync(ct);
+    }
 
     public async Task<PurchaseReceiptResponse> RecordAsync(PurchaseReceiptRequest r, CancellationToken ct)
     {

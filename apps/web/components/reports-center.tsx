@@ -2,14 +2,16 @@
 
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Boxes, ChevronLeft, ChevronRight, Download, FileBarChart, ReceiptText, RefreshCw, ShoppingBag, SlidersHorizontal, Undo2, WalletCards, X } from "lucide-react";
-import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, PurchaseSummary, SaleCorrectionReportEntry, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../lib/api";
+import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, ProductFilterOptionsResponse, PurchaseSummary, SaleCorrectionReportEntry, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { Button, DataTable, Dialog, EmptyState, ErrorState, Field, PageHeader } from "./ui";
 
 type Client = ReturnType<typeof createClient>;
 type ReportTab = "Sales" | "Sales returns" | "Purchases" | "Stock" | "Stock movements" | "Balances" | "GST";
-const today = new Date().toISOString().slice(0, 10);
+const now = new Date();
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 const monthStart = `${today.slice(0, 7)}-01`;
+const localDateBoundary = (date: string, end = false) => new Date(`${date}T${end ? "23:59:59.999" : "00:00:00.000"}`).toISOString();
 const reportCards = [
   { tab: "Sales" as ReportTab, description: "Invoices, payments and tax totals", icon: ReceiptText },
   { tab: "Sales returns" as ReportTab, description: "Returns, refunds and corrections", icon: Undo2 },
@@ -77,6 +79,7 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
   const [customerId, setCustomerId] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
+  const [productFilters, setProductFilters] = useState<ProductFilterOptionsResponse | null>(null);
   const [unitFilter, setUnitFilter] = useState("");
   const [sales, setSales] = useState<SaleResponse[]>([]);
   const [salesTotalCount, setSalesTotalCount] = useState(0);
@@ -99,14 +102,17 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
     setLoading(true); setError("");
     try {
       if (tab === "Sales") {
-        const params = new URLSearchParams({ fromUtc: `${from}T00:00:00Z`, toUtc: `${to}T23:59:59.999Z`, page: String(salesPage), pageSize: "10" });
+        const params = new URLSearchParams({ fromUtc: localDateBoundary(from), toUtc: localDateBoundary(to, true), page: String(salesPage), pageSize: "10" });
         if (customerId) params.set("customerId", customerId);
         else if (party) params.set("invoice", party);
+        if (categoryFilter) params.set("categoryId", categoryFilter);
+        if (brandFilter) params.set("brand", brandFilter);
+        if (unitFilter) params.set("unit", unitFilter);
         const [result, summary, customerRows] = await Promise.all([api.saleHistory(params.toString()), api.saleHistorySummary(params.toString()), api.customerBalances()]);
         if (currentRequest !== requestId.current) return;
         setSales(result.items); setSalesTotalCount(summary.count); setSalesSummary(summary); setCustomers(customerRows);
       } else if (tab === "Sales returns") setSalesCorrections(await api.salesCorrections(from, to));
-      else if (tab === "Purchases") setPurchases(await api.purchases(from, to, party));
+      else if (tab === "Purchases") setPurchases(await api.purchases(from, to, party, { categoryId: categoryFilter, brand: brandFilter, unit: unitFilter }));
       else if (tab === "Stock") setStock(await api.balances());
       else if (tab === "Stock movements") setMovements(await api.inventoryMovements(from, to));
       else if (tab === "Balances") {
@@ -115,9 +121,10 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
       } else setGst(await api.gstPreparation(from, to));
     } catch { if (currentRequest === requestId.current) setError("Reports could not be loaded. Check your connection and try again."); }
     finally { if (currentRequest === requestId.current) setLoading(false); }
-  }, [client, tab, from, to, party, customerId, salesPage]);
+  }, [client, tab, from, to, party, customerId, salesPage, categoryFilter, brandFilter, unitFilter]);
 
   useEffect(() => { let cancelled = false; login().then(auth => { if (cancelled) return; const api = createClient(auth.accessToken); setClient(api); }).catch(() => setError("Reports could not be opened. Check your connection and try again.")); return () => { cancelled = true; }; }, []);
+  useEffect(() => { if (!client || !reportOpen) return; let cancelled = false; void client.productFilters().then(filters => { if (!cancelled) setProductFilters(filters); }).catch(() => { if (!cancelled) setError("Could not load item filters. Refresh the report to retry."); }); return () => { cancelled = true; }; }, [client, reportOpen]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requested = reportCards.find(card => card.tab.toLowerCase() === params.get("report")?.toLowerCase());
@@ -139,9 +146,9 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
     quantity: stock.reduce((sum, row) => sum + row.quantityOnHand, 0)
   }), [salesSummary, purchases, customers, stock]);
   const movementProducts = useMemo(() => [...stock, ...movements], [stock, movements]);
-  const categoryOptions = useMemo(() => Array.from(new Map(movementProducts.map(row => [row.categoryId, row.categoryName])).entries()).sort((a, b) => a[1].localeCompare(b[1])), [movementProducts]);
-  const brandOptions = useMemo(() => Array.from(new Set(movementProducts.map(row => row.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [movementProducts]);
-  const unitOptions = useMemo(() => Array.from(new Set(movementProducts.map(row => row.unitOfMeasure).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [movementProducts]);
+  const categoryOptions = useMemo(() => productFilters ? productFilters.categories.map(category => [category.id, category.name] as [string, string]) : Array.from(new Map(movementProducts.map(row => [row.categoryId, row.categoryName])).entries()).sort((a, b) => a[1].localeCompare(b[1])), [movementProducts, productFilters]);
+  const brandOptions = useMemo(() => productFilters?.brands ?? Array.from(new Set(movementProducts.map(row => row.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [movementProducts, productFilters]);
+  const unitOptions = useMemo(() => productFilters?.units ?? Array.from(new Set(movementProducts.map(row => row.unitOfMeasure).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [movementProducts, productFilters]);
   const visibleStock = useMemo(() => stock.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!brandFilter || row.brand === brandFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [stock, categoryFilter, brandFilter, unitFilter]);
   const visibleMovements = useMemo(() => movements.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!brandFilter || row.brand === brandFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [movements, categoryFilter, brandFilter, unitFilter]);
   const reportVisualData = useMemo<ReportVisualData>(() => {
@@ -222,8 +229,11 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
     if (tab === "Sales") {
       if (!client) return;
       try {
-        const params = new URLSearchParams({ fromUtc: `${from}T00:00:00Z`, toUtc: `${to}T23:59:59.999Z`, page: "1", pageSize: "100" });
+        const params = new URLSearchParams({ fromUtc: localDateBoundary(from), toUtc: localDateBoundary(to, true), page: "1", pageSize: "100" });
         if (customerId) params.set("customerId", customerId); else if (party) params.set("invoice", party);
+        if (categoryFilter) params.set("categoryId", categoryFilter);
+        if (brandFilter) params.set("brand", brandFilter);
+        if (unitFilter) params.set("unit", unitFilter);
         const allSales: SaleResponse[] = [];
         let total = 0;
         do {
@@ -263,15 +273,16 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
       <div className="report-filter-heading">
         <div className="report-filter-heading-copy"><strong>Filters</strong><span>{tab === "Stock" ? "Current stock" : tab === "Balances" ? "All open balances" : `${from} to ${to}`}</span></div>
         <button type="button" className="mobile-report-filter-close" aria-label="Close report filters" onClick={() => setMobileFiltersOpen(false)}><X size={20}/></button>
-        {tab !== "Balances" && tab !== "Stock" && <div className="report-presets" role="group" aria-label="Quick date range"><button type="button" onClick={() => { setFrom(today); setTo(today); setSalesPage(1); }}>Today</button><button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() - 1); const v = d.toISOString().slice(0, 10); setFrom(v); setTo(v); setSalesPage(1); }}>Yesterday</button><button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() - 6); setFrom(d.toISOString().slice(0, 10)); setTo(today); setSalesPage(1); }}>Last 7 days</button><button type="button" className={from === monthStart && to === today ? "active" : ""} onClick={() => { setFrom(monthStart); setTo(today); setSalesPage(1); }}>This month</button><button type="button" onClick={() => { document.getElementById("report-from")?.focus(); }}>Custom</button></div>}
+
       </div>
       <div className="report-filter-fields">
-        {tab !== "Balances" && tab !== "Stock" && <><Field label="From" htmlFor="report-from"><input id="report-from" type="date" value={from} max={to} onChange={e => { setFrom(e.target.value); setSalesPage(1); }}/></Field><Field label="To" htmlFor="report-to"><input id="report-to" type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setSalesPage(1); }}/></Field></>}
+        {tab !== "Balances" && tab !== "Stock" && <><Field label="From" htmlFor="report-from"><input id="report-from" type="date" value={from} onChange={e => { const value = e.target.value; if (!value) return; setFrom(value); if (value > to) setTo(value); setSalesPage(1); }}/></Field><Field label="To" htmlFor="report-to"><input id="report-to" type="date" value={to} onChange={e => { const value = e.target.value; if (!value) return; setTo(value); if (value < from) setFrom(value); setSalesPage(1); }}/></Field></>}
         {(tab === "Purchases" || tab === "Balances") && <label>{tab === "Purchases" ? "Supplier" : "Filter supplier"}<input value={party} placeholder="Any supplier" onChange={e => setParty(e.target.value)}/></label>}
         {tab === "Sales" && <><label>Customer<select value={customerId} onChange={e => { setCustomerId(e.target.value); setParty(""); setSalesPage(1); }}><option value="">All customers</option>{customers.map(c => <option key={c.customerId} value={c.customerId}>{c.customerName}</option>)}</select></label><label>Invoice number<input value={party} placeholder="Search invoices" onChange={e => { setParty(e.target.value); setCustomerId(""); setSalesPage(1); }}/></label></>}
-        {(tab === "Stock" || tab === "Stock movements") && <><label>Category<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{categoryOptions.map(([id, name]) => <option key={id} value={id}>{name || "Uncategorized"}</option>)}</select></label><label>Brand<select value={brandFilter} onChange={e => setBrandFilter(e.target.value)}><option value="">All brands</option>{brandOptions.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label><label>Unit<select value={unitFilter} onChange={e => setUnitFilter(e.target.value)}><option value="">All units</option>{unitOptions.map(unit => <option key={unit}>{unit}</option>)}</select></label></>}
-        <div className="report-filter-actions"><button type="button" className="secondary-link" onClick={() => { setFrom(monthStart); setTo(today); setParty(""); setCustomerId(""); setCategoryFilter(""); setBrandFilter(""); setUnitFilter(""); setSalesPage(1); }}>Reset</button><button type="button" className="primary-link" onClick={() => { setSalesPage(1); setMobileFiltersOpen(false); void refresh(); }} disabled={loading}><FileBarChart size={16}/>Apply filters</button></div>
+        {(["Sales", "Purchases", "Stock", "Stock movements"].includes(tab)) && <><label>Category<select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setSalesPage(1); }}><option value="">All categories</option>{categoryOptions.map(([id, name]) => <option key={id} value={id}>{name || "Uncategorized"}</option>)}</select></label><label>Brand<select value={brandFilter} onChange={e => { setBrandFilter(e.target.value); setSalesPage(1); }}><option value="">All brands</option>{brandOptions.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label><label>Unit<select value={unitFilter} onChange={e => { setUnitFilter(e.target.value); setSalesPage(1); }}><option value="">All units</option>{unitOptions.map(unit => <option key={unit}>{unit}</option>)}</select></label></>}
+        <div className="report-filter-actions"><button type="button" className="secondary-link" onClick={() => { setFrom(monthStart); setTo(today); setParty(""); setCustomerId(""); setCategoryFilter(""); setBrandFilter(""); setUnitFilter(""); setSalesPage(1); }}>Reset</button><button type="button" className="primary-link" onClick={() => { setMobileFiltersOpen(false); if (salesPage !== 1) setSalesPage(1); else void refresh(); }} disabled={loading}><FileBarChart size={16}/>Apply filters</button></div>
       </div>
+      {(tab === "Sales" || tab === "Purchases") && (categoryFilter || brandFilter || unitFilter) && <p className="report-filter-note">Showing complete invoices containing matching items.</p>}
     </section>
 
     {tab === "Sales" && <><div className="metrics"><article className="metric sales-total-metric"><div><span>Sales total</span><strong>{formatMoney(totals.sales)}</strong><small>{salesTotalCount ? `${salesTotalCount} sales in this period` : "No activity yet"}</small></div><div className="sales-sparkline" aria-label="Sales activity bars">{sales.length ? sales.slice(0, 12).map((s, i) => <i key={s.id} style={{ height: `${Math.max(12, Math.min(100, sales.length ? s.grandTotal / Math.max(...sales.map(x => x.grandTotal), 1) * 100 : 12))}%`, opacity: .42 + i / 20 }} />) : <span>No activity yet</span>}</div></article><article className="metric"><span>Transactions</span><strong>{salesTotalCount}</strong><small>Average bill {formatMoney(salesTotalCount ? totals.sales / salesTotalCount : 0)}</small></article><article className="metric"><span>Tax collected</span><strong>{formatMoney(salesSummary.taxTotal)}</strong><small>GST included in sales</small></article></div><section className="history-section"><div className="panel-title"><h2>Sales invoices</h2><span>{salesTotalCount} invoices · {from} – {to}</span></div><ReportTable title="Sales invoices" count={salesTotalCount}><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Status</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody>{sales.map(s => { const paid = s.payments.reduce((sum, payment) => sum + payment.amountDue, 0); const due = Math.max(0, s.grandTotal - paid); const status = s.status.toLowerCase() === "void" || s.status.toLowerCase() === "refunded" ? "Refunded" : due > 0 ? (paid > 0 ? "Part-paid" : "Due") : "Paid"; return <tr key={s.id}><td className="report-invoice">{s.invoiceNumber}</td><td>{dateTime(s.completedAtUtc)}</td><td>{s.receipt?.customerName || "Walk-in customer"}</td><td><span className={`report-status ${status === "Paid" ? "paid" : status === "Refunded" ? "refunded" : "credit"}`}>{status}</span></td><td className="report-total">{formatMoney(s.grandTotal)}</td><td>{formatMoney(paid)}</td><td>{formatMoney(due)}</td></tr>; })}</tbody></table></ReportTable>{salesTotalCount > 10 && <div className="report-pagination"><span>Showing {(salesPage - 1) * 10 + 1}–{Math.min(salesPage * 10, salesTotalCount)} of {salesTotalCount}</span><div><button type="button" aria-label="Previous page" disabled={salesPage === 1} onClick={() => setSalesPage(value => Math.max(1, value - 1))}><ChevronLeft size={17}/></button>{Array.from({ length: Math.min(3, Math.ceil(salesTotalCount / 10)) }, (_, i) => Math.max(1, Math.min(Math.ceil(salesTotalCount / 10) - 2, salesPage - 1)) + i).map(page => <button type="button" key={page} className={salesPage === page ? "active" : ""} onClick={() => setSalesPage(page)}>{page}</button>)}<button type="button" aria-label="Next page" disabled={salesPage >= Math.ceil(salesTotalCount / 10)} onClick={() => setSalesPage(value => value + 1)}><ChevronRight size={17}/></button></div></div>}{salesTotalCount === 0 && <EmptyState title="No sales found for this period." className="report-empty" />}</section></>}
