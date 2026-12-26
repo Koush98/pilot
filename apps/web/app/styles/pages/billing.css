@@ -2136,6 +2136,112 @@
 
 /* Keep the desktop payment actions compact and prevent their labels from colliding. */
 @media screen and (min-width: 1024px) {
+  .pos .current-bill-panel .bill-row-head,
+  .pos .current-bill-panel .bill-row {
+    grid-template-columns: minmax(64px, .9fr) minmax(70px, .95fr) minmax(82px, 1.15fr) 56px 26px;
+    column-gap: 4px;
+  }
+  .pos .current-bill-panel .bill-row-head {
+    min-height: 30px;
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+  .pos .current-bill-panel .bill-row-head span:first-child { white-space: nowrap; }
+  .pos .current-bill-panel .bill-row {
+    grid-template-rows: minmax(20px, auto) 40px;
+    align-items: center;
+    min-height: 70px;
+    padding: 7px 8px;
+    border-bottom: 1px solid #e8edf4;
+  }
+  .pos .current-bill-panel .bill-row-item { display: contents; }
+  .pos .current-bill-panel .bill-row-item > strong {
+    grid-column: 1 / 4;
+    grid-row: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: #1d2a40;
+    font-size: 13px !important;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pos .current-bill-panel .bill-row-item > div {
+    display: grid;
+    grid-column: 1;
+    grid-row: 2;
+    align-content: end;
+    min-width: 0;
+    overflow: visible;
+  }
+  .pos .current-bill-panel .bill-row-item .bill-discount {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px !important;
+    padding: 0 5px;
+    border: 1px solid #cbd7e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #1d2d48;
+    font-size: 12px !important;
+  }
+  .pos .current-bill-panel .bill-price {
+    grid-column: 2;
+    grid-row: 2;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px !important;
+    padding-inline: 6px;
+    border: 1px solid #cbd7e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #1d2d48;
+    font-size: 13px !important;
+  }
+  .pos .current-bill-panel .bill-qty {
+    grid-column: 3;
+    grid-row: 2;
+    grid-template-columns: 30px minmax(26px, 1fr) 30px;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px !important;
+    border: 1px solid #cbd7e8;
+    border-radius: 8px;
+  }
+  .pos .current-bill-panel .bill-qty button,
+  .pos .current-bill-panel .bill-qty input {
+    height: 34px;
+    min-height: 34px !important;
+  }
+  .pos .current-bill-panel .bill-qty button { width: 30px; min-width: 30px !important; }
+  .pos .current-bill-panel .bill-qty input { min-width: 26px; font-size: 13px !important; }
+  .pos .current-bill-panel .bill-row > b {
+    grid-column: 4;
+    grid-row: 1;
+    align-self: center;
+    color: #1d3155;
+    font-size: 13px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .pos .current-bill-panel .bill-row .bill-edit-mobile { display: none; }
+  .pos .current-bill-panel .bill-row .bill-remove {
+    grid-column: 5;
+    grid-row: 2;
+    width: 26px;
+    min-width: 26px !important;
+    height: 36px;
+    min-height: 36px !important;
+    border: 1px solid #f0d0d0;
+    border-radius: 8px;
+    background: #fff2f2;
+    color: #b43b41;
+  }
   .pos .current-bill-panel .payment-actions {
     display: grid;
     grid-template-columns: minmax(84px, .72fr) minmax(112px, 1.28fr);
