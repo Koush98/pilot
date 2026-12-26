@@ -50,8 +50,14 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const [expanded, setExpanded] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<string[] | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const publicPage = pathname === "/login" || pathname === "/register";
   useEffect(() => { setDrawerOpen(false); }, [pathname]);
-  useEffect(() => { login().then(auth => setPermissions(auth.permissions)).catch(() => setPermissions([])); }, []);
+  useEffect(() => {
+    if (publicPage) return;
+    let active = true;
+    login().then(auth => { if (active) setPermissions(auth.permissions); }).catch(() => { if (active) setPermissions([]); });
+    return () => { active = false; };
+  }, [publicPage]);
   useEffect(() => { setRouteSearch(window.location.search); }, [pathname]);
   useEffect(() => { const updateSearch = () => setRouteSearch(window.location.search); window.addEventListener("popstate", updateSearch); return () => window.removeEventListener("popstate", updateSearch); }, []);
   useEffect(() => {
@@ -65,7 +71,6 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [drawerOpen]);
 
-  const publicPage = pathname === "/login" || pathname === "/register";
   if (publicPage) return <div className="app-frame public-frame"><div className="app-main" id="main-content" tabIndex={-1}>{children}</div></div>;
 
   const permissionFor = (link: NavigationLink) => {
