@@ -105,7 +105,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
     </header>
     {drawerOpen && <button type="button" className="pilot-drawer-backdrop" aria-label="Close navigation menu" tabIndex={-1} onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}/>}
     <aside className={`pilot-sidebar${drawerOpen ? " drawer-open" : ""}`}>
-      <div className="pilot-drawer-heading"><strong>Menu</strong><button type="button" className="pilot-drawer-close" aria-label="Close navigation menu" onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}><X size={19}/></button></div>
+      <div className="pilot-drawer-heading"><Link href="/" className="pilot-drawer-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><strong>Pilot POS</strong></Link><button type="button" className="pilot-drawer-close" aria-label="Close navigation menu" onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}><X size={19}/></button></div>
       <Link href="/" className="pilot-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><span><strong>Pilot POS</strong></span></Link>
       <nav ref={sidebarNav} id="pilot-sidebar-navigation" className="pilot-sidebar-nav" aria-label="Pilot sections">
         <div className="pilot-nav-group">{primaryLinks.map(renderLink)}</div>
