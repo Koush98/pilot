@@ -1,0 +1,45 @@
+/* Entry forms: purchases and opening stock. Mobile first. */
+.entry-form { display: grid; gap: 14px; min-width: 0; }
+.entry-form .entry-section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; align-content: start; min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.entry-section legend { padding: 0 6px; font-size: 15px; font-weight: 700; }
+.entry-form .entry-section > * { min-width: 0; }
+.entry-form .entry-wide { grid-column: 1 / -1; }
+.entry-form label { display: grid; align-content: start; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; }
+.entry-form .entry-section :is(input:not([type="checkbox"]), select) { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 46px; margin: 0; padding: 9px 12px; border: 1px solid #c9d4e5; border-radius: 10px; background: #fff; font-size: 16px; }
+.entry-form .entry-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.entry-check input { width: 20px; height: 20px; flex: 0 0 auto; }
+.entry-more summary { display: list-item; min-height: 44px; line-height: 44px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.entry-more p { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.entry-form .secondary-link, .entry-form .entry-footer > button { justify-content: center; min-height: 48px; }
+.entry-footer { display: grid; gap: 10px; }
+.entry-footer p { margin: 0; }
+.purchase-entry-content > .entry-form + .entry-form { margin-top: 14px; }
+
+@media (min-width: 900px) {
+  .purchase-page-feature .entry-form .entry-section { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .purchase-page-feature .entry-form .entry-wide { grid-column: span 2; }
+  .purchase-page-feature .entry-section > :is(.entry-more, div.entry-wide, button.entry-wide) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) {
+  .stock-page-workspace .page-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .stock-page-workspace .page-header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .stock-page-workspace .page-header-actions button { justify-content: center; width: 100%; min-height: 44px; }
+
+  .product-editor.opening-entry { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; margin: 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; border: 0; border-radius: 0; }
+  .opening-entry .entry-footer { position: sticky; bottom: 0; padding: 10px 0; background: #fff; }
+
+  .opening-stock-current table, .opening-stock-current tbody { display: block; width: 100%; min-width: 0 !important; }
+  .opening-stock-current thead { display: none; }
+  .opening-stock-current tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .opening-stock-current td { display: block; min-width: 0; padding: 0 !important; border: 0; text-align: left !important; overflow-wrap: anywhere; }
+  .opening-stock-current td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; }
+  .opening-stock-current td:first-child { grid-column: 1 / -1; font-weight: 700; }
+
+  .product-editor.item-editor .item-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 12px; }
+  .product-editor.item-editor .item-form > * { grid-column: 1 / -1; min-width: 0; }
+  .product-editor.item-editor .item-form > label:has([name="size"], [name="type"], [name="buyingPrice"], [name="sellingPrice"], [name="gst"], [name="unitSelect"]) { grid-column: span 1; }
+  .product-editor.item-editor .item-form > .item-form-actions { position: sticky; bottom: calc(-84px - env(safe-area-inset-bottom, 0px)); margin: 0 -14px calc(-84px - env(safe-area-inset-bottom, 0px)); padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--line); }
+}
+/* Full-screen editors sit above the mobile header so their title and close button stay visible. */
+.modal-shade:has(.opening-entry, .item-editor) { z-index: 1000; }

@@ -244,3 +244,16 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .pilot-nav-link { min-height: 44px; }
   .pilot-nav-children .pilot-nav-link { min-height: 42px; }
 }
+
+@media (max-width: 720px) {
+  .pilot-sidebar { box-sizing: border-box; width: min(298px, 81.84vw); }
+  .pilot-sidebar > .pilot-brand { justify-content: flex-end; }
+  .pilot-sidebar-nav .pilot-nav-group-toggle,
+  .pilot-sidebar-nav .pilot-nav-link { flex-direction: row-reverse; text-align: right; }
+  .pilot-sidebar-nav .pilot-nav-group-toggle > span,
+  .pilot-sidebar-nav .pilot-nav-link > span { text-align: right; }
+  .pilot-sidebar-nav .pilot-nav-group-toggle > svg:last-child { margin-left: 0; margin-right: auto; }
+  .pilot-sidebar-nav .pilot-nav-children { margin: 1px 12px 2px 0; padding: 4px 9px 4px 0; border-left: 0; border-right: 1px solid #34445f; }
+  .pilot-sidebar-nav .pilot-nav-link.active { box-shadow: inset -3px 0 #4c8dff, 0 5px 16px rgba(5,13,31,.16); }
+  .pilot-sidebar-footer .pilot-signout { flex-direction: row-reverse; justify-content: flex-start; text-align: right; }
+}

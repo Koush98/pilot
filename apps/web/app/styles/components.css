@@ -71,3 +71,4 @@ textarea {
   .ui-sheet .ui-dialog-body { max-height: calc(92dvh - 66px - env(safe-area-inset-bottom, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; touch-action: pan-y; }
   .ui-error-state { align-items: stretch; flex-direction: column; }
 }
+.ui-dialog:not([open]) { display: none !important; }
