@@ -13,7 +13,7 @@ const groups: NavigationGroup[] = [
   { label: "Operations", icon: Activity, links: [
     { label: "Sell", href: "/sales", matches: path => path === "/sales" || path === "/pos" },
     { label: "Items", href: "/items", matches: path => path === "/items" },
-    { label: "Purchases", href: "/purchases", matches: path => path === "/purchases" },
+    { label: "Purchases", href: "/purchases", matches: path => path === "/purchases" || path.startsWith("/purchases/") },
     { label: "Opening stock", href: "/opening-stock", matches: path => path === "/opening-stock" },
     { label: "Breakage", href: "/breakage", matches: path => path === "/breakage" },
     { label: "Attendance", href: "/attendance", matches: path => path === "/attendance" }

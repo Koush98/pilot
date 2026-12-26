@@ -5,8 +5,11 @@ import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, Purch
 import { FileUp, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Button, Dialog, Field, PageHeader } from "./ui";
 import { ProductPicker } from "./product-picker";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export function PurchaseManager({ client, context, products, open, onClose, onReceived, presentation = "modal" }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null; products: ProductResponse[]; open: boolean; onClose: () => void; onReceived: () => void; presentation?: "modal" | "page" }) {
+  const router = useRouter();
   const [supplier, setSupplier] = useState(""); const [invoice, setInvoice] = useState(""); const [date, setDate] = useState(() => localDateValue());
   const [selectedProductId, setSelectedProductId] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ProductResponse | null>(null);
@@ -118,6 +121,11 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
       setCatalogProducts(csvProducts);
       const next = rows.map((row, index) => { const cells = split(row); const code = (cells[skuIndex >= 0 ? skuIndex : nameIndex] ?? "").toLowerCase(); const matches = csvProducts.filter(product => skuIndex >= 0 ? product.sku.toLowerCase() === code : product.name.toLowerCase() === code); if (matches.length > 1) throw new Error(`Row ${index + 2}: item name matches multiple products. Use the SKU instead.`); const item = matches[0]; const quantity = Number(cells[quantityIndex]); const unitCost = Number(cells[costIndex] || 0); if (!item || quantity <= 0 || !Number.isFinite(quantity) || unitCost < 0 || !Number.isFinite(unitCost)) throw new Error(`Invalid item or quantity on CSV row ${index + 2}.`); return { productId: item.id, name: item.name, quantity, unitCost }; });
       if (new Set(next.map(line => line.productId)).size !== next.length) throw new Error("Each product may appear once in this purchase CSV.");
+      if (presentation === "page" && context) {
+        sessionStorage.setItem(`pilot-purchase-import-${context.tenantId}`, JSON.stringify(next.map(line => ({ product: csvProducts.find(product => product.id === line.productId), quantity: String(line.quantity), cost: String(line.unitCost) }))));
+        router.push("/purchases/new");
+        return;
+      }
       setLines(next); setSelectedProductId(""); setSelectedProduct(null); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2)); setMessage(`${next.length} invoice lines loaded from ${file.name}.`); if (presentation === "page") setPageFormOpen(true);
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not read purchase CSV."); }
   }
@@ -165,7 +173,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   }
   return <>{open && <div className={presentation === "page" ? "purchase-page-shell" : "modal-shade"} onMouseDown={event => { if (presentation === "modal" && event.target === event.currentTarget && !busy) onClose(); }}><section role={presentation === "page" ? undefined : "dialog"} aria-modal={presentation === "page" ? undefined : true} aria-label="Purchases" className={`product-editor purchase-modal${presentation === "page" ? " purchase-page-feature" : ""}`}>
     {presentation === "page" ? <><PageHeader eyebrow="INVENTORY" title="Purchases" titleBadge={`${history.length} invoices`} description="Receive supplier invoices, add stock and track amounts due."
-      actions={<><Button onClick={() => csvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import purchase CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/><Button variant="primary" onClick={() => { setDate(localDateValue()); setPageFormOpen(true); setMessage(""); }} disabled={!client}><Plus size={17}/>Add purchase</Button></>}/></> : <div className="panel-title"><div><h2>Record purchase</h2><p>Receive stock and enter the supplier invoice details.</p></div><button className="icon-button" aria-label="Close" onClick={onClose}><X size={18}/></button></div>}
+      actions={<><Button onClick={() => csvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import purchase CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/><Link href="/purchases/new" className="primary-link"><Plus size={17}/>Add purchase</Link></>}/></> : <div className="panel-title"><div><h2>Record purchase</h2><p>Receive stock and enter the supplier invoice details.</p></div><button className="icon-button" aria-label="Close" onClick={onClose}><X size={18}/></button></div>}
     {presentation !== "page" || pageFormOpen || pending ? <div className={presentation === "page" && pageFormOpen ? "purchase-form-overlay" : ""} onMouseDown={event => { if (presentation === "page" && pageFormOpen && event.target === event.currentTarget && !busy) setPageFormOpen(false); }}>
     <div className={presentation === "page" ? "purchase-entry-content" : ""} role={presentation === "page" && pageFormOpen ? "dialog" : undefined} aria-modal={presentation === "page" && pageFormOpen ? true : undefined} aria-label={presentation === "page" && pageFormOpen ? "Add purchase" : undefined}>
     {presentation === "page" && !pending && <div className="purchase-entry-heading"><div><h2>New supplier invoice</h2><p>Add invoice items, supplier details and payments.</p></div><button type="button" className="secondary-link" onClick={() => { setPageFormOpen(false); setMessage(""); }}>Close form</button></div>}
