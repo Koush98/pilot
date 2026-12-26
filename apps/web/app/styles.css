@@ -70,3 +70,117 @@ main :is(.workspace, .admin-workspace) > .page-header .page-header-actions .ui-b
     white-space: nowrap;
   }
 }
+
+/* Use the Items sheet treatment for data tables and their filter controls. */
+main .workspace .table-scroll,
+main .workspace .party-register-sheet,
+main.admin-workspace .table-scroll {
+  border: 1px solid #d7e1ef;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(24, 45, 78, .045);
+}
+main .workspace .table-scroll table,
+main .workspace .party-register-sheet table,
+main.admin-workspace .table-scroll table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+main .workspace .table-scroll thead th,
+main .workspace .party-register-sheet thead th,
+main.admin-workspace .table-scroll thead th {
+  border-bottom: 1px solid #dfe7f2;
+  background: #f5f8fc !important;
+  color: #65748c !important;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+main .workspace .table-scroll tbody td,
+main .workspace .party-register-sheet tbody td,
+main.admin-workspace .table-scroll tbody td {
+  border-bottom: 1px solid #e8edf4;
+  background: #fff;
+  color: #31415c;
+}
+main .workspace .table-scroll tbody tr:nth-child(even) td,
+main .workspace .party-register-sheet tbody tr:nth-child(even) td,
+main.admin-workspace .table-scroll tbody tr:nth-child(even) td { background: #f8faff; }
+main .workspace .table-scroll tbody tr:hover td,
+main .workspace .party-register-sheet tbody tr:hover td,
+main.admin-workspace .table-scroll tbody tr:hover td { background: #f2f6ff; }
+main .workspace .table-scroll tbody tr:last-child td,
+main .workspace .party-register-sheet tbody tr:last-child td,
+main.admin-workspace .table-scroll tbody tr:last-child td { border-bottom: 0; }
+main .workspace #sales .sales-history-table-sheet {
+  border: 1px solid #d7e1ef;
+  border-radius: 13px;
+}
+main .workspace #sales .sales-history-table-sheet thead th {
+  padding: 10px 12px;
+  border-bottom: 1px solid #dfe7f2;
+  background: #f5f8fc !important;
+  color: #65748c !important;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+main .workspace #sales .sales-history-table-sheet tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #e8edf4;
+  background: #fff;
+  color: #31415c;
+}
+main .workspace #sales .sales-history-table-sheet tbody tr:nth-child(even) td { background: #f8faff; }
+main .workspace #sales .sales-history-table-sheet tbody tr:hover td { background: #f2f6ff; }
+
+main .workspace .history-filters:not(.mobile-open) {
+  padding: 9px;
+  border: 1px solid #d7e1ef;
+  border-radius: 13px;
+  background: #f8faff;
+}
+main.admin-workspace .history-filters:not(.mobile-open) {
+  padding: 9px;
+  border: 1px solid #d7e1ef;
+  border-radius: 13px;
+  background: #f8faff;
+}
+main .workspace .history-filters input,
+main .workspace .report-filter-fields input,
+main .workspace .purchase-register-filters input,
+main .workspace .attendance-date-field input,
+main .workspace .payslip-actions input,
+main.admin-workspace .history-filters input {
+  border: 1px solid #d3deed;
+  border-radius: 11px;
+  background-color: #fbfcff;
+  color: #253550;
+}
+main .workspace .history-filters select,
+main .workspace .report-filter-fields select,
+main .workspace .purchase-register-filters select,
+main.admin-workspace .history-filters select {
+  border: 1px solid #dbe4f0;
+  border-radius: 11px;
+  background-color: #f8faff;
+  color: #253550;
+}
+main .workspace .history-filters input:focus,
+main .workspace .history-filters select:focus,
+main .workspace .report-filter-fields input:focus,
+main .workspace .report-filter-fields select:focus {
+  border-color: #7d9fe1;
+  box-shadow: 0 0 0 3px rgba(37, 88, 202, .1);
+}
+
+@media (max-width: 720px) {
+  main .workspace .table-scroll,
+  main .workspace .party-register-sheet,
+  main.admin-workspace .table-scroll { border-radius: 10px; }
+  main .workspace #sales .sales-history-table-sheet { border-radius: 10px; }
+  main .workspace .history-filters:not(.mobile-open) { padding: 7px; border-radius: 11px; }
+  main.admin-workspace .history-filters:not(.mobile-open) { padding: 7px; border-radius: 11px; }
+}
