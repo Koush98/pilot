@@ -38,7 +38,6 @@ export function Cart({ lines, disabled, onChange, focusProductId, focusRequest, 
   const enterSearch = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") { e.preventDefault(); onNext?.(); } };
   if (!lines.length) return <div className="cart-lines"><div className="empty-state"><strong>Bill is empty</strong><span>Search or scan an item to add it.</span></div></div>;
   return <div className="bill-rows">
-    <div className="bill-row bill-row-head" aria-hidden="true"><span>Item / disc.</span><span>Unit price</span><span>Qty</span><span>Amount</span><span/></div>
     {lines.map(l => <div className={`bill-row${editingLine === l.id ? " bill-row-editing" : ""}`} key={l.id}>
       <div className="bill-row-item"><strong title={l.name}>{l.name}</strong><div><input className="bill-discount" aria-label={`Discount ${l.name}`} title="Discount in rupees" placeholder="Discount" type="number" inputMode="decimal" min="0" step="0.01" value={l.discount || ""} disabled={disabled} onKeyDown={enterSearch} onChange={e => update(l.id, { discount: Number(e.target.value) })}/></div></div>
       <input ref={element => { if (element) priceInputs.current.set(l.id, element); else priceInputs.current.delete(l.id); }} className="bill-price" aria-label={`Price ${l.name}`} title="Editable unit price" type="number" inputMode="decimal" min="0.01" step="0.01" value={priceDrafts[l.id] ?? String(l.price)} disabled={disabled} onFocus={e => e.target.select()}
