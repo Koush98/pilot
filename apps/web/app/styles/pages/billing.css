@@ -2111,3 +2111,24 @@
   .pos .current-bill-panel .bill-foot .payment-split .payment-actions { display: grid; grid-template-columns: minmax(0,.7fr) minmax(0,1.3fr); }
   .pos .current-bill-panel .bill-foot .payment-split .payment-actions .bill-save { position: sticky; bottom: 0; }
 }
+
+/* Give the phone bill the full space below the app header. */
+@media screen and (max-width: 720px) {
+  .app-frame:not(.public-frame):has(.pos) { height: 100dvh; min-height: 0; grid-template-rows: 52px minmax(0,1fr); overflow: hidden; }
+  .app-main:has(.pos) { grid-row: 2; height: 100%; min-height: 0; padding: 0 !important; overflow: hidden; }
+  .pos { height: 100%; min-height: 0; gap: 0; padding: 4px 6px max(3px, env(safe-area-inset-bottom, 0px)); }
+  .pos-page-heading { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pos .pos-workspace { display: flex !important; flex: 1 1 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; }
+  .pos .current-bill-panel { flex: 1 1 0; width: 100% !important; height: auto !important; min-height: 0; max-height: none; margin: 0; border-radius: 10px; }
+  .pos .current-bill-panel > .panel-title { display: none !important; }
+  .pos .current-bill-panel .mobile-search-launch { flex: 0 0 38px; min-height: 38px !important; height: 38px; width: calc(100% - 12px); margin: 6px 6px 0; padding: 0 9px; gap: 7px; border-radius: 8px; }
+  .pos .mobile-search-launch > span:first-of-type { font-size: 12px !important; }
+  .pos .mobile-search-launch .mobile-search-count { font-size: 11px !important; }
+  .pos .current-bill-panel .mobile-bill-customer-controls { margin: 4px 6px 0; }
+  .pos .current-bill-panel .mobile-bill-customer-controls .customer-picker { grid-template-columns: minmax(0,1fr) 40px; gap: 5px; align-items: stretch; }
+  .pos .current-bill-panel .mobile-bill-customer-controls .customer-picker-select { display: block; width: 100%; min-width: 0; }
+  .pos .current-bill-panel .mobile-bill-customer-controls .customer-select { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; min-height: 38px !important; padding: 0 24px 0 8px; border-radius: 8px; font-size: 13px !important; }
+  .pos .current-bill-panel .mobile-bill-customer-controls .customer-picker-add { box-sizing: border-box; width: 40px; min-width: 40px !important; height: 38px; min-height: 38px !important; border-radius: 8px; }
+  .pos .current-bill-panel .bill-cart-wrap { flex: 1 1 0; min-height: 64px; margin: 4px 6px 0; }
+  .pos .current-bill-panel .cart-count { margin: 2px 7px; line-height: 1.2; }
+}

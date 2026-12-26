@@ -1896,6 +1896,32 @@ tbody tr td:last-child { border-radius: 0 14px 14px 0; }
 .login-page .auth-card input { min-height: 48px; padding-inline: 15px; font-size: 16px; touch-action: manipulation; user-select: text; -webkit-user-select: text; caret-color: #1d4ed8; }
 .login-page .auth-card input:focus { outline: 3px solid rgba(37,99,235,.2); outline-offset: 1px; }
 .login-page .auth-card .primary-link { min-height: 48px; border-radius: 999px; }
+.dashboard-mobile-card { display: none; }
+@media screen and (max-width: 720px) {
+  .dashboard-workspace > .topbar > .toolbar { display: none; }
+  .dashboard-workspace > .topbar { margin-bottom: 0; }
+  .dashboard-workspace .dashboard-overview { gap: 12px; margin-top: 14px; }
+  .dashboard-workspace .dashboard-cards { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+  .dashboard-workspace .dashboard-mobile-card { display: block; }
+  .dashboard-workspace .dashboard-card { min-height: 112px; padding: 12px; border-radius: 14px; }
+  .dashboard-workspace .dashboard-card-top { align-items: flex-start; gap: 5px; color: #52627a; line-height: 1.2; }
+  .dashboard-workspace .dashboard-card-icon { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 10px; }
+  .dashboard-workspace .dashboard-card > strong { margin-top: 9px; overflow: visible; overflow-wrap: anywhere; white-space: normal; font-size: clamp(15px, 4.4vw, 20px) !important; line-height: 1.15; }
+  .dashboard-workspace .dashboard-card > small { margin-top: 5px; line-height: 1.3; }
+  .dashboard-workspace .dashboard-sales { border-top-color: #38bdf8; }
+  .dashboard-workspace .dashboard-sales .dashboard-card-icon { background: #e0f2fe; color: #0284c7; }
+  .dashboard-workspace .dashboard-revenue { border-top-color: #34d399; }
+  .dashboard-workspace .dashboard-revenue .dashboard-card-icon { background: #dcfce7; color: #15803d; }
+  .dashboard-workspace .dashboard-purchases { border-top-color: #fbbf24; }
+  .dashboard-workspace .dashboard-purchases .dashboard-card-icon { background: #fef3c7; color: #b45309; }
+  .dashboard-workspace .dashboard-bills { border-top-color: #a78bfa; }
+  .dashboard-workspace .dashboard-bills .dashboard-card-icon { background: #ede9fe; color: #7c3aed; }
+  .dashboard-workspace .dashboard-chart { display: none; }
+  .dashboard-workspace .dashboard-action:nth-child(1) .dashboard-action-icon { background: #e0f2fe; color: #0284c7; }
+  .dashboard-workspace .dashboard-action:nth-child(2) .dashboard-action-icon { background: #dcfce7; color: #15803d; }
+  .dashboard-workspace .dashboard-action:nth-child(3) .dashboard-action-icon { background: #fef3c7; color: #b45309; }
+  .dashboard-workspace .dashboard-action:nth-child(4) .dashboard-action-icon { background: #ede9fe; color: #7c3aed; }
+}
 .search-hint { display: flex; justify-content: space-between; color: #828897; font-size: 12px; }
 .product-results-count { padding-top: 5px; color: #828897; font-size: 12px; }
 .cart-item-info { display: grid; min-width: 0; gap: 4px; }

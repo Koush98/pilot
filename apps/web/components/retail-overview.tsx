@@ -1,4 +1,4 @@
-import { ArrowDownLeft, Banknote, Package, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
+import { ArrowDownLeft, Banknote, Package, ReceiptText, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { TodayReportResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
@@ -25,15 +25,16 @@ export function RetailOverview({ report, sales, purchases, purchaseCount }: Over
     { label: "Purchases", value: purchases, color: "#d29a3a", icon: Package }
   ];
   const cards = [
-    { label: "Sales today", value: formatMoney(report?.grossRevenue ?? sales), note: `${report?.transactionCount ?? 0} bills · ${report?.itemsSold ?? 0} items`, icon: ShoppingBag, tone: "positive", href: "/reports?report=Sales&from=today&to=today" },
-    { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: `${report?.transactionCount ?? 0} bills · after returns`, icon: Banknote, tone: "positive", href: "/reports?report=Sales&from=today&to=today" },
-    { label: "Purchases today", value: formatMoney(purchases), note: `${purchaseCount} invoices · received today`, icon: ArrowDownLeft, tone: "neutral", href: "/reports?report=Purchases&from=today&to=today" }
+    { label: "Sales today", value: formatMoney(report?.grossRevenue ?? sales), note: `${report?.transactionCount ?? 0} bills · ${report?.itemsSold ?? 0} items`, icon: ShoppingBag, tone: "positive dashboard-sales", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
+    { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: `${report?.transactionCount ?? 0} bills · after returns`, icon: Banknote, tone: "positive dashboard-revenue", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
+    { label: "Purchases today", value: formatMoney(purchases), note: `${purchaseCount} invoices · received today`, icon: ArrowDownLeft, tone: "neutral dashboard-purchases", href: "/reports?report=Purchases&from=today&to=today", mobileOnly: false },
+    { label: "Bills today", value: String(report?.transactionCount ?? 0), note: `${report?.itemsSold ?? 0} items sold`, icon: ReceiptText, tone: "dashboard-bills", href: "/reports?report=Sales&from=today&to=today", mobileOnly: true }
   ];
 
   return <section id="dashboard" className="dashboard-overview" aria-label="Shop overview">
     <div className="dashboard-cards">{cards.map(card => {
       const Icon = card.icon;
-      return <Link className={`dashboard-card ${card.tone}`} href={card.href} key={card.label} aria-label={`${card.label}: ${loading ? "loading" : card.value}. Open report`}>
+      return <Link className={`dashboard-card ${card.tone}${card.mobileOnly ? " dashboard-mobile-card" : ""}`} href={card.href} key={card.label} aria-label={`${card.label}: ${loading ? "loading" : card.value}. Open report`}>
         <div className="dashboard-card-top"><span>{card.label}</span><span className="dashboard-card-icon"><Icon size={17}/></span></div>
         <strong>{loading ? "—" : card.value}</strong><small>{loading ? "Loading today’s figures" : card.note}</small>
       </Link>;
