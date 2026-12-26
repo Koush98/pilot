@@ -10,9 +10,66 @@ public sealed record AttendanceRow(Guid EmployeeId, string Code, string Employee
     string? Status, TimeOnly? CheckIn, TimeOnly? CheckOut, string Note, long? Version);
 public sealed record SaveAttendanceRequest(Guid EmployeeId, DateOnly BusinessDate, AttendanceStatus Status,
     TimeOnly? CheckIn, TimeOnly? CheckOut, string? Note);
+public sealed record WorkerSelfResponse(EmployeeResponse Employee, AttendanceRow Attendance);
 
 public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenant)
 {
+    public async Task<WorkerSelfResponse> MeAsync(CancellationToken ct)
+    {
+        var employee = await (from item in db.Employees.AsNoTracking()
+                              join location in db.Locations.AsNoTracking() on new { item.TenantId, item.LocationId } equals new { location.TenantId, LocationId = location.Id }
+                              join user in db.Users.AsNoTracking() on item.UserId equals (Guid?)user.Id
+                              where item.TenantId == tenant.TenantId && user.TenantId == tenant.TenantId && user.Id == tenant.UserId
+                              select new EmployeeResponse(item.Id, item.Code, item.DisplayName, location.Id, location.Name, item.JobTitle,
+                                  item.Address, item.MonthlySalary, item.JoinedOn, item.IsActive, user.Username, Array.Empty<Guid>(), item.Version)).SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException("This sign-in is not linked to a worker profile.");
+        var date = DateOnly.FromDateTime(BusinessLocalNow());
+        var record = await db.EmployeeAttendances.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.EmployeeId == employee.Id && x.BusinessDate == date, ct);
+        return new(employee, ToRow(employee, date, record));
+    }
+
+    public async Task<AttendanceRow> CheckInAsync(CancellationToken ct)
+    {
+        var localNow = BusinessLocalNow(); var date = DateOnly.FromDateTime(localNow); var now = TimeOnly.FromDateTime(localNow);
+        var employee = await LinkedEmployeeAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await TransactionLocks.LockAsync(db, $"attendance:{tenant.TenantId}:{employee.Id}:{date:yyyyMMdd}", ct);
+        var record = await db.EmployeeAttendances.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.EmployeeId == employee.Id && x.BusinessDate == date, ct);
+        if (record?.CheckIn is not null) throw new ConflictException("You have already checked in today.");
+        if (record is null)
+        {
+            record = new EmployeeAttendance { Id = Guid.NewGuid(), TenantId = tenant.TenantId, EmployeeId = employee.Id, BusinessDate = date };
+            db.EmployeeAttendances.Add(record);
+        }
+        record.Status = AttendanceStatus.Present; record.CheckIn = now; record.CheckOut = null; record.MarkedByUserId = tenant.UserId;
+        record.Note = string.IsNullOrWhiteSpace(record.Note) ? "Worker check-in" : record.Note;
+        db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId,
+            Action = "WorkerCheckedIn", EntityName = "EmployeeAttendance", EntityId = record.Id, OccurredAtUtc = DateTimeOffset.UtcNow,
+            AfterJson = System.Text.Json.JsonSerializer.Serialize(new { employee.Id, date, CheckIn = now }) });
+        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        return new(employee.Id, employee.Code, employee.DisplayName, employee.LocationName, date, record.Status.ToString(), record.CheckIn, record.CheckOut, record.Note, record.Version);
+    }
+
+    public async Task<AttendanceRow> CheckOutAsync(CancellationToken ct)
+    {
+        var localNow = BusinessLocalNow(); var date = DateOnly.FromDateTime(localNow); var now = TimeOnly.FromDateTime(localNow);
+        var employee = await LinkedEmployeeAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await TransactionLocks.LockAsync(db, $"attendance:{tenant.TenantId}:{employee.Id}:{date:yyyyMMdd}", ct);
+        var record = await db.EmployeeAttendances.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.EmployeeId == employee.Id && x.BusinessDate == date, ct)
+            ?? throw new ConflictException("Check in before checking out.");
+        if (record.CheckIn is null || record.Status is not (AttendanceStatus.Present or AttendanceStatus.HalfDay))
+            throw new ConflictException("Check in before checking out.");
+        if (record.CheckOut is not null) throw new ConflictException("You have already checked out today.");
+        if (now <= record.CheckIn) throw new ConflictException("Check-out time must be later than check-in.");
+        record.CheckOut = now; record.MarkedByUserId = tenant.UserId;
+        db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId,
+            Action = "WorkerCheckedOut", EntityName = "EmployeeAttendance", EntityId = record.Id, OccurredAtUtc = DateTimeOffset.UtcNow,
+            AfterJson = System.Text.Json.JsonSerializer.Serialize(new { employee.Id, date, CheckOut = now }) });
+        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        return new(employee.Id, employee.Code, employee.DisplayName, employee.LocationName, date, record.Status.ToString(), record.CheckIn, record.CheckOut, record.Note, record.Version);
+    }
+
     public async Task<AttendanceRow[]> DayAsync(DateOnly date, CancellationToken ct)
     {
         ValidateDate(date);
@@ -79,5 +136,24 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
     {
         if (date.Year < 2000 || date > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
             throw RetailTransactions.Invalid("businessDate", "Choose a date between 2000 and tomorrow.");
+    }
+
+    private async Task<EmployeeResponse> LinkedEmployeeAsync(CancellationToken ct)
+    {
+        var result = await (from item in db.Employees.AsNoTracking()
+                            join location in db.Locations.AsNoTracking() on new { item.TenantId, item.LocationId } equals new { location.TenantId, LocationId = location.Id }
+                            join user in db.Users.AsNoTracking() on item.UserId equals (Guid?)user.Id
+                            where item.TenantId == tenant.TenantId && item.IsActive && user.TenantId == tenant.TenantId && user.Id == tenant.UserId && user.IsActive
+                            select new EmployeeResponse(item.Id, item.Code, item.DisplayName, location.Id, location.Name, item.JobTitle,
+                                item.Address, item.MonthlySalary, item.JoinedOn, item.IsActive, user.Username, Array.Empty<Guid>(), item.Version)).SingleOrDefaultAsync(ct);
+        return result ?? throw new NotFoundException("This sign-in is not linked to an active worker profile.");
+    }
+
+    private static AttendanceRow ToRow(EmployeeResponse employee, DateOnly date, EmployeeAttendance? record) => new(employee.Id, employee.Code,
+        employee.DisplayName, employee.LocationName, date, record?.Status.ToString(), record?.CheckIn, record?.CheckOut, record?.Note ?? "", record?.Version);
+    private static DateTime BusinessLocalNow()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "India Standard Time" : "Asia/Kolkata");
+        return TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime;
     }
 }

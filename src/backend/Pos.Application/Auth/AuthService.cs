@@ -34,11 +34,12 @@ public sealed class AuthService
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
         {
-            throw new AppValidationException(new Dictionary<string, string[]> { ["credentials"] = ["Email and password are required."] });
+            throw new AppValidationException(new Dictionary<string, string[]> { ["credentials"] = ["Username or email and password are required."] });
         }
 
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var user = await _db.Users.SingleOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken)
+        var identifier = request.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.SingleOrDefaultAsync(u => u.IsActive &&
+            ((u.Email != null && u.Email.ToLower() == identifier) || (u.Username != null && u.Username.ToLower() == identifier)), cancellationToken)
             ?? throw new ForbiddenException("Invalid credentials.");
 
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
@@ -50,8 +51,9 @@ public sealed class AuthService
 
         var permissions = await IdentityPermissions.LoadAsync(_db, user.TenantId, user.Id, cancellationToken);
 
-        var currentUser = new CurrentUser(user.Id, user.TenantId, user.Email, permissions.ToHashSet(), user.AuthVersion);
-        return new LoginResponse(_tokenIssuer.Issue(currentUser), user.TenantId, user.Id, user.DisplayName, user.Email, permissions);
+        var loginIdentity = user.Email ?? user.Username ?? "";
+        var currentUser = new CurrentUser(user.Id, user.TenantId, loginIdentity, permissions.ToHashSet(), user.AuthVersion);
+        return new LoginResponse(_tokenIssuer.Issue(currentUser), user.TenantId, user.Id, user.DisplayName, loginIdentity, permissions);
     }
 
     public async Task<LoginResponse> RegisterAsync(RegisterRequest request, CancellationToken ct)
@@ -69,7 +71,7 @@ public sealed class AuthService
 
         await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         await TransactionLocks.LockAsync(_db, $"registration:{email}", ct);
-        if (await _db.Users.AnyAsync(u => u.Email.ToLower() == email, ct))
+        if (await _db.Users.AnyAsync(u => u.Email != null && u.Email.ToLower() == email, ct))
             throw new ConflictException("An account with this email already exists. Sign in or use another email.");
 
         var tenantId = Guid.NewGuid();
@@ -79,6 +81,7 @@ public sealed class AuthService
         var terminalId = Guid.NewGuid();
         var warehouseId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
+        var cashierRoleId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         _db.Tenants.Add(new Tenant { Id = tenantId, Name = shopName, Status = TenantStatus.Active });
         _db.Organizations.Add(new Organization { Id = organizationId, TenantId = tenantId, Name = shopName, LegalName = shopName });
@@ -89,6 +92,8 @@ public sealed class AuthService
         _db.Roles.Add(new Role { Id = roleId, TenantId = tenantId, Name = "Owner" });
         foreach (var permission in Enum.GetValues<Permission>())
             _db.RolePermissions.Add(new RolePermission { RoleId = roleId, Permission = permission });
+        _db.Roles.Add(new Role { Id = cashierRoleId, TenantId = tenantId, Name = "Cashier" });
+        _db.RolePermissions.Add(new RolePermission { RoleId = cashierRoleId, Permission = Permission.CompleteSale });
         var user = new User { Id = userId, TenantId = tenantId, DisplayName = ownerName, Email = email, PasswordHash = _passwordHasher.Hash(request.Password) };
         _db.Users.Add(user);
         _db.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId });
@@ -101,7 +106,7 @@ public sealed class AuthService
         await tx.CommitAsync(ct);
 
         var permissions = Enum.GetValues<Permission>().Order().ToArray();
-        var currentUser = new CurrentUser(user.Id, tenantId, user.Email, permissions.ToHashSet(), user.AuthVersion);
+        var currentUser = new CurrentUser(user.Id, tenantId, user.Email ?? "", permissions.ToHashSet(), user.AuthVersion);
         return new LoginResponse(_tokenIssuer.Issue(currentUser), tenantId, userId, ownerName, email, permissions);
     }
 

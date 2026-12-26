@@ -29,7 +29,7 @@ public sealed class AdministrationService(CommerceDbContext db, ITenantContext t
         if (!string.IsNullOrWhiteSpace(q))
         {
             var search = q.Trim().ToLowerInvariant();
-            query = query.Where(u => u.DisplayName.ToLower().Contains(search) || u.Email.ToLower().Contains(search));
+            query = query.Where(u => u.DisplayName.ToLower().Contains(search) || (u.Email != null && u.Email.ToLower().Contains(search)) || (u.Username != null && u.Username.ToLower().Contains(search)));
         }
         var count = await query.CountAsync(ct);
         var users = await query.OrderBy(u => u.DisplayName).ThenBy(u => u.Id).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
@@ -78,7 +78,7 @@ public sealed class AdministrationService(CommerceDbContext db, ITenantContext t
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         await LockAndAuthorizeAsync(ct);
         var roles = await ValidateRolesAsync(request.RoleIds, ct);
-        if (await db.Users.AnyAsync(u => u.Email.ToLower() == email, ct)) throw new ConflictException("Email is unavailable.");
+        if (await db.Users.AnyAsync(u => u.Email != null && u.Email.ToLower() == email, ct)) throw new ConflictException("Email is unavailable.");
         var user = new User { Id = Guid.NewGuid(), TenantId = tenant.TenantId, DisplayName = name, Email = email, PasswordHash = hasher.Hash(request.Password) };
         db.Users.Add(user);
         foreach (var role in roles) db.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = role });
@@ -164,7 +164,7 @@ public sealed class AdministrationService(CommerceDbContext db, ITenantContext t
         Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId, Action = action, EntityName = entity, EntityId = id,
         OccurredAtUtc = DateTimeOffset.UtcNow, BeforeJson = before is null ? null : JsonSerializer.Serialize(before), AfterJson = JsonSerializer.Serialize(after)
     });
-    private static UserResponse Response(User user, IEnumerable<Guid> roles) => new(user.Id, user.DisplayName, user.Email, user.IsActive, user.Version, roles.Order().ToArray());
+    private static UserResponse Response(User user, IEnumerable<Guid> roles) => new(user.Id, user.DisplayName, user.Email, user.Username, user.IsActive, user.Version, roles.Order().ToArray());
     private static object UserAudit(User user, IEnumerable<Guid> roles) => new { user.Id, user.DisplayName, user.Email, user.IsActive, RoleIds = roles.Order().ToArray() };
     private static string Name(string? value) => !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= 160 ? value.Trim() : throw Invalid("name", "Name is required and must be at most 160 characters.");
     private static void Password(string? value)

@@ -79,7 +79,8 @@ public sealed class RolePermission
 public sealed class User : TenantEntity
 {
     public string DisplayName { get; set; } = "";
-    public string Email { get; set; } = "";
+    public string? Email { get; set; }
+    public string? Username { get; set; }
     public string PasswordHash { get; set; } = "";
     public bool IsActive { get; set; } = true;
     public int AuthVersion { get; set; } = 1;

@@ -43,6 +43,7 @@ public sealed class CommerceDbContext : DbContext
     public DbSet<LiquorStockLine> LiquorStockLines => Set<LiquorStockLine>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<EmployeeAttendance> EmployeeAttendances => Set<EmployeeAttendance>();
+    public DbSet<EmployeePaySlip> EmployeePaySlips => Set<EmployeePaySlip>();
     public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -67,11 +68,15 @@ public sealed class CommerceDbContext : DbContext
             e.Property(x => x.Code).HasMaxLength(32);
             e.Property(x => x.DisplayName).HasMaxLength(160);
             e.Property(x => x.JobTitle).HasMaxLength(100);
+            e.Property(x => x.Address).HasMaxLength(320).IsRequired();
+            e.Property(x => x.MonthlySalary).HasPrecision(18, 2);
             e.Property(x => x.RequestHash).HasMaxLength(64);
             e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.ClientGeneratedId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.DisplayName, x.Id });
             e.HasOne<Location>().WithMany().HasForeignKey(x => new { x.TenantId, x.LocationId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => new { x.TenantId, x.UserId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
 
         ConfigureTenantEntity<EmployeeAttendance>(modelBuilder, "employee_attendances");
@@ -81,6 +86,18 @@ public sealed class CommerceDbContext : DbContext
             e.Property(x => x.Note).HasMaxLength(300).IsRequired();
             e.HasIndex(x => new { x.TenantId, x.EmployeeId, x.BusinessDate }).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.BusinessDate });
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => new { x.TenantId, x.EmployeeId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<EmployeePaySlip>(modelBuilder, "employee_pay_slips");
+        modelBuilder.Entity<EmployeePaySlip>(e =>
+        {
+            e.Property(x => x.MonthlySalary).HasPrecision(18, 2);
+            e.Property(x => x.GrossPay).HasPrecision(18, 2);
+            e.Property(x => x.Deduction).HasPrecision(18, 2);
+            e.Property(x => x.NetPay).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.TenantId, x.EmployeeId, x.PeriodStart }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.PeriodStart });
             e.HasOne<Employee>().WithMany().HasForeignKey(x => new { x.TenantId, x.EmployeeId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -282,9 +299,11 @@ public sealed class CommerceDbContext : DbContext
         modelBuilder.Entity<User>(entity =>
         {
             entity.Property(x => x.DisplayName).HasMaxLength(160).IsRequired();
-            entity.Property(x => x.Email).HasMaxLength(240).IsRequired();
+            entity.Property(x => x.Email).HasMaxLength(240);
+            entity.Property(x => x.Username).HasMaxLength(32);
             entity.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Email }).IsUnique();
+            entity.HasIndex(x => x.Username).IsUnique();
         });
 
         modelBuilder.Entity<UserRole>(entity =>

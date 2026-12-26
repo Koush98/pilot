@@ -89,6 +89,7 @@ builder.Services.AddScoped<AccountAndTaxService>();
 builder.Services.AddScoped<LiquorService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddScoped<PayrollService>();
 builder.Services.AddScoped<CompleteSaleService>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<CashDrawerService>();
@@ -97,6 +98,7 @@ builder.Services.AddScoped<TenancyService>();
 builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<OutboxPublisher>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<Pos.Api.OutboxWorker>();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<Pos.Api.PayrollGenerationWorker>();
 builder.Services.AddScoped<DevelopmentSeeder>();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddScoped<ITenantContext, TenantContext>();
@@ -365,13 +367,20 @@ liquor.MapGet("/documents", [Authorize(Policy = nameof(Permission.ManageInventor
 liquor.MapPost("/documents", [Authorize(Policy = nameof(Permission.ManageInventory))] async (LiquorService service, StockDocumentRequest request, CancellationToken ct) => Results.Ok(await service.RecordAsync(request, ct)));
 liquor.MapGet("/stock-book", [Authorize(Policy = nameof(Permission.ViewReports))] async (LiquorService service, Guid warehouseId, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.StockBookAsync(warehouseId, from, to, ct)));
 
-var people = protectedApi.MapGroup("/people").RequireAuthorization(nameof(Permission.ManageEmployees));
-people.MapGet("/locations", async (EmployeeService service, CancellationToken ct) => Results.Ok(await service.LocationsAsync(ct)));
-people.MapGet("/employees", async (EmployeeService service, string? q, bool? isActive, int? page, CancellationToken ct) => Results.Ok(await service.ListAsync(q, isActive, page ?? 1, ct)));
-people.MapPost("/employees", async (EmployeeService service, CreateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(request, ct)));
-people.MapPut("/employees/{id:guid}", async (EmployeeService service, Guid id, UpdateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.UpdateAsync(id, request, ct)));
-people.MapGet("/attendance/day", async (AttendanceService service, DateOnly date, CancellationToken ct) => Results.Ok(await service.DayAsync(date, ct)));
-people.MapPut("/attendance", async (AttendanceService service, SaveAttendanceRequest request, CancellationToken ct) => Results.Ok(await service.SaveAsync(request, ct)));
+var people = protectedApi.MapGroup("/people");
+people.MapGet("/me", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.MeAsync(ct)));
+people.MapPost("/me/attendance/check-in", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckInAsync(ct)));
+people.MapPost("/me/attendance/check-out", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckOutAsync(ct)));
+people.MapGet("/me/pay-slips", async (PayrollService service, CancellationToken ct) => Results.Ok(await service.MyListAsync(ct)));
+var employeeManagement = people.MapGroup("").RequireAuthorization(nameof(Permission.ManageEmployees));
+employeeManagement.MapGet("/locations", async (EmployeeService service, CancellationToken ct) => Results.Ok(await service.LocationsAsync(ct)));
+employeeManagement.MapGet("/employees", async (EmployeeService service, string? q, bool? isActive, int? page, CancellationToken ct) => Results.Ok(await service.ListAsync(q, isActive, page ?? 1, ct)));
+employeeManagement.MapPost("/employees", async (EmployeeService service, CreateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(request, ct)));
+employeeManagement.MapPut("/employees/{id:guid}", async (EmployeeService service, Guid id, UpdateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.UpdateAsync(id, request, ct)));
+employeeManagement.MapGet("/attendance/day", async (AttendanceService service, DateOnly date, CancellationToken ct) => Results.Ok(await service.DayAsync(date, ct)));
+employeeManagement.MapPut("/attendance", async (AttendanceService service, SaveAttendanceRequest request, CancellationToken ct) => Results.Ok(await service.SaveAsync(request, ct)));
+employeeManagement.MapGet("/pay-slips", async (PayrollService service, int year, int month, CancellationToken ct) => Results.Ok(await service.ListAsync(year, month, ct)));
+employeeManagement.MapPost("/pay-slips/generate", async (PayrollService service, int year, int month, CancellationToken ct) => Results.Ok(await service.GenerateAsync(year, month, ct)));
 
 app.Run();
 

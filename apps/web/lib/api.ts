@@ -7,9 +7,11 @@ export type LoginResponse = {
   permissions: string[];
 };
 export type LiquorItem = { productId: string; productName: string; sku: string; brand: string; manufacturer: string; liquorClass: string; bottleMl: number; packSize: number; exciseCode: string; version: number };
-export type EmployeeFields = { code: string; displayName: string; locationId: string; jobTitle: string; joinedOn: string; isActive: boolean };
-export type Employee = EmployeeFields & { id: string; locationName: string; version: number };
+export type EmployeeFields = { code: string; displayName: string; locationId: string; jobTitle: string; address: string; monthlySalary: number; joinedOn: string; isActive: boolean };
+export type Employee = EmployeeFields & { id: string; locationName: string; username: string | null; roleIds: string[]; version: number };
 export type AttendanceRow = { employeeId: string; code: string; employeeName: string; locationName: string; businessDate: string; status: string | null; checkIn: string | null; checkOut: string | null; note: string; version: number | null };
+export type WorkerSelf = { employee: Employee; attendance: AttendanceRow };
+export type PaySlip = { id: string; employeeId: string; code: string; employeeName: string; jobTitle: string; locationName: string; periodStart: string; periodEnd: string; monthlySalary: number; grossPay: number; presentDays: number; halfDays: number; absentDays: number; leaveDays: number; holidayDays: number; unmarkedDays: number; deduction: number; netPay: number; generatedAtUtc: string };
 export type LiquorWarehouse = { id: string; locationId: string; organizationId: string; name: string };
 export type LiquorDocument = { id: string; number: string; kind: string; warehouseId: string; destinationWarehouseId: string | null; businessDate: string; financialYearStart: string; financialYearEnd: string; supplier: string; invoice: string; transportPass: string; reason: string; lines: { productId: string; productName: string; packSize: number; cases: number; loose: number; free: number; bottles: number }[]; idempotentReplay: boolean };
 export type StockBookRow = { productId: string; productName: string; brand: string; liquorClass: string; bottleMl: number; packSize: number; opening: number; receipts: number; sales: number; returns: number; transferIn: number; transferOut: number; breakage: number; other: number; closing: number };
@@ -48,7 +50,7 @@ export type ProductFilterOptionsResponse = { categories: { id: string; name: str
 
 export type PagedResponse<T> = { items: T[]; page: number; pageSize: number; totalCount: number };
 export type AdminRole = { id: string; name: string; version: number; permissions: string[] };
-export type AdminUser = { id: string; displayName: string; email: string; isActive: boolean; version: number; roleIds: string[] };
+export type AdminUser = { id: string; displayName: string; email: string | null; username: string | null; isActive: boolean; version: number; roleIds: string[] };
 export type AuditEntry = { id: string; actorUserId: string | null; actorName: string | null; action: string; entityName: string; entityId: string; terminalId: string | null; occurredAtUtc: string; beforeJson: string | null; afterJson: string | null };
 export type RefundAllocation = { method: string; amount: number; reference: string | null };
 export type CorrectionLine = { saleLineId: string; quantity: number; restock: boolean; warehouseId: string | null; discountAmount: number; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number };
@@ -211,6 +213,12 @@ export function createClient(token: string) {
     updateEmployee: (id: string, body: unknown) => request<Employee>(`/api/v1/people/employees/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
     attendanceDay: (date: string) => request<AttendanceRow[]>(`/api/v1/people/attendance/day?date=${encodeURIComponent(date)}`, {}, token),
     saveAttendance: (body: unknown) => request<AttendanceRow>("/api/v1/people/attendance", { method: "PUT", body: JSON.stringify(body) }, token),
+    workerMe: () => request<WorkerSelf>("/api/v1/people/me", {}, token),
+    checkIn: () => request<AttendanceRow>("/api/v1/people/me/attendance/check-in", { method: "POST" }, token),
+    checkOut: () => request<AttendanceRow>("/api/v1/people/me/attendance/check-out", { method: "POST" }, token),
+    myPaySlips: () => request<PaySlip[]>("/api/v1/people/me/pay-slips", {}, token),
+    paySlips: (year: number, month: number) => request<PaySlip[]>(`/api/v1/people/pay-slips?${new URLSearchParams({ year: String(year), month: String(month) })}`, {}, token),
+    generatePaySlips: (year: number, month: number) => request<PaySlip[]>(`/api/v1/people/pay-slips/generate?${new URLSearchParams({ year: String(year), month: String(month) })}`, { method: "POST" }, token),
     liquorItems: () => request<LiquorItem[]>("/api/v1/liquor/items", {}, token),
     liquorWarehouses: () => request<LiquorWarehouse[]>("/api/v1/liquor/warehouses", {}, token),
     saveLiquorItem: (id: string, body: unknown) => request<LiquorItem>(`/api/v1/liquor/items/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),

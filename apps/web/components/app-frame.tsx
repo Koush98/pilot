@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Activity, BarChart3, Boxes, BriefcaseBusiness, ChevronDown, FileBarChart, LogOut, Menu, Package, PackagePlus, ReceiptText, Settings2, ShoppingBag, Users, UserRound, X } from "lucide-react";
-import { logout } from "../lib/api";
+import { login, logout } from "../lib/api";
 
 type NavigationLink = { label: string; href: string; matches: (path: string) => boolean };
 type NavigationGroup = { label: string; icon: typeof Boxes; links: NavigationLink[] };
@@ -48,8 +48,10 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const currentRoute = `${pathname}${routeSearch}`;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<string[] | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { setDrawerOpen(false); }, [pathname]);
+  useEffect(() => { login().then(auth => setPermissions(auth.permissions)).catch(() => setPermissions([])); }, []);
   useEffect(() => { setRouteSearch(window.location.search); }, [pathname]);
   useEffect(() => { const updateSearch = () => setRouteSearch(window.location.search); window.addEventListener("popstate", updateSearch); return () => window.removeEventListener("popstate", updateSearch); }, []);
   useEffect(() => {
@@ -66,6 +68,21 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const publicPage = pathname === "/login" || pathname === "/register";
   if (publicPage) return <div className="app-frame public-frame"><div className="app-main" id="main-content" tabIndex={-1}>{children}</div></div>;
 
+  const permissionFor = (link: NavigationLink) => {
+    if (link.href === "/" || link.href === "/attendance") return null;
+    if (link.href === "/sales") return "CompleteSale";
+    if (link.href === "/items") return "ManageCatalog";
+    if (["/purchases", "/opening-stock", "/breakage"].includes(link.href)) return "ManageInventory";
+    if (link.href === "/workers") return "ManageEmployees";
+    if (["/customers", "/suppliers"].includes(link.href)) return "CompleteSale";
+    if (link.href.startsWith("/reports/")) return "ViewReports";
+    if (link.href === "/settings/workers") return "ManageUsers";
+    if (link.href === "/settings/audits") return "ViewAudit";
+    if (link.href.startsWith("/settings/")) return "ManageSettings";
+    return null;
+  };
+  const visibleGroups = permissions === null ? groups : groups.map(group => ({ ...group, links: group.links.filter(link => { const required = permissionFor(link); return required === null || permissions.includes(required); }) })).filter(group => group.links.length > 0);
+
   const renderLink = (link: NavigationLink) => {
     const Icon = link.label === "Dashboard" ? BarChart3 : link.label === "Sell" ? ReceiptText : link.label === "Items" ? Package : link.label === "Purchases" ? ShoppingBag : link.label === "Opening stock" ? PackagePlus : link.label === "Workers" || link.label === "Worker settings" ? UserRound : link.label === "Customers" || link.label === "Suppliers" ? Users : link.label === "Stock" ? Boxes : link.label === "Audits" ? FileBarChart : Settings2;
     return <Link key={link.label} href={link.href} onClick={() => setRouteSearch(link.href.includes("?") ? link.href.slice(link.href.indexOf("?")) : "")} className={`pilot-nav-link${link.matches(currentRoute) ? " active" : ""}`} aria-current={link.matches(currentRoute) ? "page" : undefined}><Icon size={17}/><span>{link.label}</span></Link>;
@@ -81,7 +98,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       <Link href="/" className="pilot-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><span><strong>Pilot POS</strong></span></Link>
       <nav id="pilot-sidebar-navigation" className="pilot-sidebar-nav" aria-label="Pilot sections">
         <div className="pilot-nav-group">{primaryLinks.map(renderLink)}</div>
-        {groups.map(group => {
+        {visibleGroups.map(group => {
           const Icon = group.icon; const isOpen = expanded === group.label; const containsActive = group.links.some(link => link.matches(currentRoute));
           return <section className={`pilot-nav-group group-${group.label.toLowerCase()}${containsActive ? " has-active" : ""}`} key={group.label}>
             <button className={`pilot-nav-group-toggle${containsActive ? " active" : ""}`} type="button" aria-expanded={isOpen} onClick={() => setExpanded(value => value === group.label ? null : group.label)}><Icon size={17}/><span>{group.label}</span><ChevronDown className={isOpen ? "expanded" : ""} size={15}/></button>

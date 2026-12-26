@@ -75,6 +75,69 @@
 .feature-placeholder p { margin: 0; color: var(--muted, #68758b); }
 .sell-workspace > .page-header { margin-bottom: 14px; }
 
+.worker-register .panel-title { margin-bottom: 12px; }
+.worker-register .panel-title h2 { margin: 0; }
+.worker-register .panel-title p { margin: 4px 0 0; color: var(--muted, #68758b); font-size: 13px; }
+.worker-register .party-register-sheet table { min-width: 980px; }
+.worker-login { display: inline-flex; align-items: center; gap: 5px; color: #2456c5; font-weight: 650; }
+.worker-editor { width: min(760px, calc(100vw - 32px)); max-height: min(92dvh, 900px); overflow: auto; }
+.worker-editor .party-form { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.worker-editor .party-form > label { min-width: 0; }
+.worker-editor .party-form input:not([type="checkbox"]), .worker-editor .party-form select { width: 100%; min-height: 42px; }
+.worker-editor .worker-active-field { display: flex; align-items: center; gap: 8px; }
+.worker-access-panel { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 14px; border: 1px solid #dce5f2; border-radius: 12px; background: #f7f9fd; }
+.worker-access-panel > div:first-child { grid-column: 1 / -1; }
+.worker-access-panel h3 { margin: 0; color: #17243b; font-size: 15px; }
+.worker-access-panel p { margin: 4px 0 0; color: var(--muted, #68758b); font-size: 12px; }
+.worker-access-panel > label { display: grid; gap: 5px; color: #344565; font-size: 13px; font-weight: 650; }
+.worker-role-options { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; min-width: 0; margin: 0; padding: 9px; border: 1px solid #dce5f2; border-radius: 10px; }
+.worker-role-options legend { padding: 0 4px; color: #344565; font-size: 13px; font-weight: 700; }
+.worker-role-options > label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 8px; border: 1px solid #e4eaf3; border-radius: 8px; background: #fff; }
+.worker-role-options > label > span { display: grid; gap: 3px; min-width: 0; }
+.worker-role-options strong { color: #263550; font-size: 13px; }
+.worker-role-options small { color: #718098; font-size: 11px; line-height: 1.35; }
+.worker-access-note { grid-column: 1 / -1; margin: 0; padding: 10px; border-radius: 9px; background: #f4f7fc; color: #53627a; font-size: 13px; }
+.worker-editor .item-form-actions { grid-column: 1 / -1; }
+
+.attendance-workspace { display: grid; align-content: start; gap: 14px; }
+.attendance-workspace > .page-header { margin: 0; }
+.attendance-self-card, .attendance-register, .payslip-register { padding: 16px; border: 1px solid #dce5f2; border-radius: 16px; background: #fff; box-shadow: 0 6px 20px rgba(26,46,88,.05); }
+.attendance-self-heading, .attendance-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.attendance-self-heading h2, .attendance-toolbar h2 { margin: 0; color: #17243b; font-size: 18px; }
+.attendance-self-heading p, .attendance-toolbar p { margin: 4px 0 0; color: var(--muted, #68758b); font-size: 13px; }
+.attendance-kicker { color: #55709b; font-size: 11px; font-weight: 750; letter-spacing: .08em; }
+.attendance-status { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.attendance-status.complete, .attendance-status.present { color: #087652; background: #e4f7ef; }
+.attendance-status.pending { color: #8a5a04; background: #fff3d7; }
+.attendance-clock-row { display: grid; grid-template-columns: repeat(3,minmax(90px,1fr)) auto; align-items: center; gap: 10px; margin-top: 15px; padding-top: 13px; border-top: 1px solid #e8edf4; }
+.attendance-clock-row > div:not(.attendance-punch-actions) { display: grid; gap: 4px; }
+.attendance-clock-row > div > span { color: var(--muted, #68758b); font-size: 12px; }
+.attendance-clock-row strong { color: #17243b; font-size: 17px; }
+.attendance-punch-actions { justify-self: end; }
+.attendance-punch-actions > span { display: inline-flex; align-items: center; gap: 6px; color: #087652; font-weight: 700; }
+.attendance-tabs { align-self: start; }
+.attendance-section-title { display: flex; align-items: center; gap: 8px; color: #2456c5; }
+.attendance-section-title h2 { margin: 0; color: #17243b; font-size: 18px; }
+.attendance-register, .payslip-register { display: grid; gap: 12px; min-width: 0; }
+.attendance-date-field { display: flex; align-items: center; gap: 7px; color: #475670; font-size: 13px; font-weight: 650; }
+.attendance-date-field input, .payslip-actions input { min-height: 38px; padding: 6px 9px; border: 1px solid #ccd7e6; border-radius: 8px; color: #263550; background: white; }
+.attendance-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.attendance-summary span { padding: 7px 10px; border-radius: 9px; background: #f3f6fb; color: #5c6b83; font-size: 12px; }
+.attendance-summary strong { margin-right: 3px; color: #1d3154; font-size: 14px; }
+.attendance-table, .payslip-table { max-height: min(58dvh, 650px); overflow: auto; overscroll-behavior: contain; border: 1px solid #e0e7f0; border-radius: 10px; }
+.attendance-table table, .payslip-table table { width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 0; }
+.attendance-table th, .payslip-table th { position: sticky; top: 0; z-index: 1; padding: 9px 10px; background: #eff4fb; color: #44546e; font-size: 12px; text-align: left; }
+.attendance-table td, .payslip-table td { padding: 7px 10px; border-bottom: 1px solid #e9eef5; color: #2c3b55; font-size: 13px; vertical-align: middle; }
+.attendance-table td strong, .payslip-table td strong { display: block; color: #17243b; }
+.attendance-table td small, .payslip-table td small { display: block; margin-top: 3px; color: #748198; font-size: 11px; }
+.attendance-table input, .attendance-table select { width: 100%; min-width: 0; min-height: 34px; padding: 5px 7px; border: 1px solid #d4deeb; border-radius: 7px; background: #fff; color: #24334d; font-size: 13px; }
+.payslip-actions { display: flex; align-items: end; gap: 9px; }
+.payslip-actions > label { display: grid; gap: 4px; color: #53627a; font-size: 12px; font-weight: 650; }
+.payslip-table table { min-width: 960px; }
+.payslip-table td:last-child { text-align: right; }
+.payslip-table td:last-child .ui-button { min-height: 34px; padding: 5px 9px; font-size: 12px; }
+.payslip-register > .report-empty { display: flex; align-items: center; gap: 8px; margin: 0; }
+
 @media (min-width: 721px) and (max-width: 1023px) {
   .purchase-page-feature .stock-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .purchase-page-feature .purchase-register-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -84,6 +147,27 @@
   .stock-page-workspace .stock-action-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 720px) {
+  .worker-editor { width: 100%; max-width: none; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; }
+  .worker-editor .party-form { grid-template-columns: minmax(0,1fr); }
+  .worker-access-panel { grid-template-columns: minmax(0,1fr); padding: 11px; }
+  .worker-access-panel > div:first-child, .worker-role-options { grid-column: auto; }
+  .worker-role-options { grid-template-columns: minmax(0,1fr); }
+  .worker-register .party-register-sheet table { min-width: 1050px; }
+  .attendance-workspace { gap: 10px; }
+  .attendance-self-card, .attendance-register, .payslip-register { padding: 12px; border-radius: 13px; }
+  .attendance-self-heading, .attendance-toolbar { align-items: flex-start; flex-direction: column; }
+  .attendance-clock-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .attendance-punch-actions { grid-column: 1 / -1; justify-self: stretch; }
+  .attendance-punch-actions .ui-button { width: 100%; }
+  .attendance-date-field { width: 100%; }
+  .attendance-date-field input { flex: 1; min-width: 0; }
+  .attendance-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .payslip-actions { width: 100%; align-items: stretch; flex-direction: column; }
+  .payslip-actions > label, .payslip-actions input { width: 100%; }
+  .payslip-actions .ui-button { justify-content: center; }
+  .attendance-table, .payslip-table { max-height: 62dvh; }
+  .attendance-table table, .payslip-table table { min-width: 820px; }
+  .attendance-workspace .attendance-tabs { max-width: 100%; overflow-x: auto; }
   .workspace.stock-page-workspace,
   .workspace.parties-workspace { padding-inline: 12px; }
   .stock-page-workspace .stock-action-grid { grid-template-columns: minmax(0,1fr); }

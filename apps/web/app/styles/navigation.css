@@ -144,14 +144,18 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .pilot-mobile-header { position: sticky; top: 0; z-index: 140; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px; border-bottom: 1px solid #27344a; background: #0f172a; color: #fff; }
   .pilot-mobile-menu-button { display: inline-flex; flex: 0 0 38px; width: 38px; height: 38px; align-items: center; justify-content: center; margin: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; }
   .pilot-mobile-page-title { min-width: 0; overflow: hidden; color: #f8fafc; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-  .pilot-sidebar { position: fixed; z-index: 150; inset: 52px auto 0 0; display: flex; flex-direction: column; width: min(320px, 88vw); height: calc(100dvh - 52px); min-height: 0; overflow-y: auto; padding: 14px 13px max(14px, env(safe-area-inset-bottom)); border: 0; border-right: 1px solid #26334a; box-shadow: 12px 0 30px rgba(10,18,35,.22); transform: translateX(-105%); transition: transform .22s ease; }
+  .pilot-sidebar { position: fixed; z-index: 150; inset: 52px 0 0 auto; display: flex; flex-direction: column; width: min(320px, 88vw); height: calc(100dvh - 52px); min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 12px 13px max(14px, env(safe-area-inset-bottom)); border: 0; border-left: 1px solid #26334a; border-radius: 0 0 0 16px; box-shadow: -12px 0 30px rgba(10,18,35,.22); transform: translateX(105%); transition: transform .22s cubic-bezier(.2,.75,.25,1); }
   .pilot-sidebar.drawer-open { transform: translateX(0); }
-  .pilot-sidebar > .pilot-brand { min-height: 52px; margin: 0 0 18px; padding: 0 5px; border: 0; }
+  .pilot-sidebar > .pilot-brand { min-height: 48px; margin: 0 0 12px; padding: 0 5px; border: 0; }
   .pilot-sidebar > .pilot-sidebar-nav, .pilot-sidebar > .pilot-sidebar-footer { display: grid !important; }
-  .pilot-sidebar-nav { gap: 16px; }
-  .pilot-sidebar-nav a { min-height: 44px; font-size: 13px !important; }
+  .pilot-sidebar-nav { gap: 12px; padding: 2px; }
+  .pilot-sidebar-nav .pilot-nav-group { gap: 3px; }
+  .pilot-sidebar-nav .pilot-nav-group-toggle { min-height: 42px; border-radius: 9px; color: #e3eaf5; font-size: 13px; }
+  .pilot-sidebar-nav .pilot-nav-children { display: grid; gap: 2px; margin: 1px 0 2px 12px; padding: 4px 0 4px 9px; border-left: 1px solid #34445f; }
+  .pilot-sidebar-nav .pilot-nav-children .pilot-nav-link { min-height: 37px; padding-inline: 9px; border-radius: 8px; color: #c3cede; font-size: 12px !important; font-weight: 450 !important; }
+  .pilot-sidebar-nav .pilot-nav-children .pilot-nav-link.active { color: #fff; }
   .pilot-sidebar-footer { margin-top: auto; }
-  .pilot-drawer-backdrop { position: fixed; z-index: 145; inset: 52px 0 0; display: block; width: 100%; height: calc(100dvh - 52px); border: 0; background: rgba(10,18,35,.46); }
+  .pilot-drawer-backdrop { position: fixed; z-index: 145; inset: 52px 0 0; display: block; width: 100%; height: calc(100dvh - 52px); border: 0; background: rgba(10,18,35,.46); backdrop-filter: blur(2px); }
   .app-main { min-width: 0; max-width: 100%; padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
 @media (min-width: 1024px) {

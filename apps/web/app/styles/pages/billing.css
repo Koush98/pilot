@@ -1980,3 +1980,39 @@
   .current-bill-panel .bill-foot .paid-now-control input { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; min-height: 36px; padding-inline: 7px; font-size: 13px; }
   .current-bill-panel .bill-foot .payment-row > .icon-button { width: 28px; min-width: 28px; height: 36px; min-height: 36px; }
 }
+
+/* Keep every mobile tender option visible and the checkout controls reachable. */
+@media screen and (max-width: 1023px) {
+  .current-bill-panel .bill-foot { box-sizing: border-box; max-height: min(58dvh, 360px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .current-bill-panel .bill-foot .payment-methods { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .current-bill-panel .bill-foot .payment-methods button { min-width: 0; white-space: nowrap; }
+  .current-bill-panel .bill-foot .payment-actions { grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); }
+  .current-bill-panel .bill-foot .payment-actions .bill-save { min-width: 0; }
+}
+
+@media screen and (max-width: 380px) {
+  .current-bill-panel .bill-foot { max-height: min(62dvh, 390px); }
+  .current-bill-panel .bill-foot .payment-methods { gap: 4px; }
+  .current-bill-panel .bill-foot .payment-methods button { padding-inline: 2px; font-size: 11px; }
+  .current-bill-panel .bill-foot .paid-now-control { grid-template-columns: minmax(0,1fr) 98px; }
+}
+
+@media screen and (max-width: 720px) {
+  .current-bill-panel .bill-row { grid-template-columns: 42px 58px minmax(82px,1fr) 30px; grid-template-rows: auto 32px; gap: 4px; min-height: 62px; }
+  .current-bill-panel .bill-row-item { display: contents; }
+  .current-bill-panel .bill-row-item > strong { grid-column: 1 / -1; grid-row: 1; }
+  .current-bill-panel .bill-row-item > div { grid-column: 1; grid-row: 2; min-width: 0; }
+  .current-bill-panel .bill-row-item .bill-discount { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; min-height: 30px !important; padding-inline: 3px; font-size: 12px !important; }
+  .current-bill-panel .bill-price { grid-column: 2; grid-row: 2; width: 100%; height: 32px; min-height: 32px !important; padding-inline: 3px; font-size: 14px !important; }
+  .current-bill-panel .bill-qty { grid-column: 3; grid-row: 2; grid-template-columns: 28px minmax(24px,1fr) 28px; height: 32px; min-height: 32px !important; }
+  .current-bill-panel .bill-qty button { width: 28px; min-width: 28px !important; height: 32px; min-height: 32px !important; }
+  .current-bill-panel .bill-qty input { height: 30px; min-height: 30px !important; font-size: 14px !important; }
+  .current-bill-panel .bill-row > b { display: none; }
+  .current-bill-panel .bill-row .bill-remove { grid-column: 4; grid-row: 2; width: 30px; min-width: 30px !important; height: 32px; min-height: 32px !important; }
+  .current-bill-panel .bill-price,
+  .current-bill-panel .bill-qty input { -moz-appearance: textfield; }
+  .current-bill-panel .bill-price::-webkit-inner-spin-button,
+  .current-bill-panel .bill-price::-webkit-outer-spin-button,
+  .current-bill-panel .bill-qty input::-webkit-inner-spin-button,
+  .current-bill-panel .bill-qty input::-webkit-outer-spin-button { margin: 0; appearance: none; }
+}
