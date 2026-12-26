@@ -20,6 +20,49 @@ const reportCards = [
   { tab: "GST" as ReportTab, description: "Sales tax and eligible purchase ITC", icon: FileBarChart }
 ];
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
+const chartColors = ["#2563eb", "#12a879", "#f59e0b", "#8b5cf6", "#e25c72", "#0ea5b7", "#64748b"];
+type ChartSegment = { label: string; value: number; color: string };
+type ChartRow = { label: string; segments: ChartSegment[] };
+type ReportVisualData = { barTitle: string; donutTitle: string; valueKind: "money" | "count"; rows: ChartRow[]; donut: ChartSegment[]; centerLabel: string };
+
+function ReportVisualizations({ data }: { data: ReportVisualData }) {
+  const maxValue = Math.max(0, ...data.rows.map(row => row.segments.reduce((sum, segment) => sum + Math.max(0, segment.value), 0)));
+  const donutTotal = data.donut.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
+  const circumference = 2 * Math.PI * 40;
+  const formatValue = (value: number) => data.valueKind === "money" ? formatMoney(value) : value.toLocaleString("en-IN", { maximumFractionDigits: 1 });
+  const legend = [...new Map([...data.rows.flatMap(row => row.segments), ...data.donut].filter(segment => segment.value > 0).map(segment => [segment.label, segment])).values()];
+  return <section className="report-visualizations" aria-label={`${data.barTitle} and ${data.donutTitle}`}>
+    <article className="report-chart-panel">
+      <header><div><h3>Stacked bar</h3><p>{data.barTitle}</p></div><span>{data.rows.length} groups</span></header>
+      {data.rows.length && maxValue > 0 ? <div className="report-chart-bars">{data.rows.map((row, index) => {
+        const total = row.segments.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
+        return <div className="report-chart-bar-row" key={`${row.label}-${index}`}>
+          <span className="report-chart-bar-label" title={row.label}>{row.label}</span>
+          <div className="report-chart-track" role="img" aria-label={`${row.label}: ${row.segments.map(segment => `${segment.label} ${formatValue(segment.value)}`).join(", ")}`}>
+            {row.segments.filter(segment => segment.value > 0).map(segment => <span key={segment.label} title={`${segment.label}: ${formatValue(segment.value)}`} style={{ width: `${segment.value / maxValue * 100}%`, backgroundColor: segment.color }}/>)}</div>
+          <strong>{formatValue(total)}</strong>
+        </div>;
+      })}</div> : <p className="report-chart-empty">No chart data for these filters.</p>}
+      <div className="report-chart-legend">{legend.map(segment => <span key={`bar-${segment.label}`}><i style={{ backgroundColor: segment.color }}/>{segment.label}</span>)}</div>
+    </article>
+    <article className="report-chart-panel report-donut-panel">
+      <header><div><h3>Donut summary</h3><p>{data.donutTitle}</p></div><span>{data.donut.length} parts</span></header>
+      <div className="report-donut-content">
+        <svg className="report-donut" viewBox="0 0 100 100" role="img" aria-label={`${data.donutTitle}: ${data.donut.map(segment => `${segment.label} ${formatValue(segment.value)}`).join(", ")}`}>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#e8edf4" strokeWidth="13"/>
+          {donutTotal > 0 && data.donut.filter(segment => segment.value > 0).map((segment, index, active) => {
+            const before = active.slice(0, index).reduce((sum, item) => sum + item.value, 0);
+            const length = segment.value / donutTotal * circumference;
+            return <circle key={segment.label} cx="50" cy="50" r="40" fill="none" stroke={segment.color} strokeWidth="13" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-before / donutTotal * circumference} transform="rotate(-90 50 50)"/>;
+          })}
+          <text x="50" y="47" textAnchor="middle" className="report-donut-value">{formatValue(donutTotal)}</text>
+          <text x="50" y="59" textAnchor="middle" className="report-donut-label">{data.centerLabel}</text>
+        </svg>
+        <div className="report-chart-legend report-donut-legend">{data.donut.map(segment => <span key={`donut-${segment.label}`}><i style={{ backgroundColor: segment.color }}/><span>{segment.label}</span><strong>{formatValue(segment.value)}</strong></span>)}</div>
+      </div>
+    </article>
+  </section>;
+}
 
 function ReportTable({ title, children }: { title: string; count: number; children: ReactNode }) {
   return <DataTable label={`${title} table`}>{children}</DataTable>;
@@ -87,7 +130,7 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
     if (queryFrom) setFrom(queryFrom === "today" ? today : queryFrom);
     if (queryTo) setTo(queryTo === "today" ? today : queryTo);
   }, []);
-  useEffect(() => { if (client) void refresh(client); }, [client, tab, from, to, refresh]);
+  useEffect(() => { if (client && reportOpen) void refresh(client); }, [client, reportOpen, tab, from, to, refresh]);
 
   const totals = useMemo(() => ({
     sales: salesSummary.salesTotal,
@@ -101,6 +144,72 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
   const unitOptions = useMemo(() => Array.from(new Set(movementProducts.map(row => row.unitOfMeasure).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [movementProducts]);
   const visibleStock = useMemo(() => stock.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [stock, categoryFilter, unitFilter]);
   const visibleMovements = useMemo(() => movements.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [movements, categoryFilter, unitFilter]);
+  const reportVisualData = useMemo<ReportVisualData>(() => {
+    if (tab === "Sales") {
+      const rows = sales.slice(0, 8).map(sale => {
+        const paid = Math.min(sale.grandTotal, sale.payments.reduce((sum, payment) => sum + payment.amountDue, 0));
+        return { label: sale.invoiceNumber, segments: [{ label: "Paid", value: paid, color: "#12a879" }, { label: "Due", value: Math.max(0, sale.grandTotal - paid), color: "#f59e0b" }] };
+      });
+      const paid = sales.reduce((sum, sale) => sum + Math.min(sale.grandTotal, sale.payments.reduce((total, payment) => total + payment.amountDue, 0)), 0);
+      const due = sales.reduce((sum, sale) => sum + Math.max(0, sale.grandTotal - Math.min(sale.grandTotal, sale.payments.reduce((total, payment) => total + payment.amountDue, 0))), 0);
+      return { barTitle: "Paid and due by invoice", donutTitle: "Paid versus due on visible invoices", valueKind: "money", rows, donut: [{ label: "Paid", value: paid, color: "#12a879" }, { label: "Due", value: due, color: "#f59e0b" }], centerLabel: "page total" };
+    }
+    if (tab === "Purchases") {
+      const rows = purchases.slice(0, 8).map(purchase => {
+        const paid = Math.min(purchase.grandTotal, purchase.paidAmount);
+        return { label: purchase.invoiceNumber, segments: [{ label: "Paid", value: paid, color: "#12a879" }, { label: "Due", value: Math.max(0, purchase.grandTotal - paid), color: "#f59e0b" }] };
+      });
+      const paid = purchases.reduce((sum, purchase) => sum + Math.min(purchase.grandTotal, purchase.paidAmount), 0);
+      const due = purchases.reduce((sum, purchase) => sum + Math.max(0, purchase.grandTotal - purchase.paidAmount), 0);
+      return { barTitle: "Paid and due by supplier invoice", donutTitle: "Paid versus due on filtered purchases", valueKind: "money", rows, donut: [{ label: "Paid", value: paid, color: "#12a879" }, { label: "Due", value: due, color: "#f59e0b" }], centerLabel: "invoice total" };
+    }
+    if (tab === "Sales returns") {
+      const refundTotal = (item: SaleCorrectionReportEntry) => item.refunds.reduce((sum, refund) => sum + refund.amount, 0);
+      const rows = salesCorrections.slice(0, 8).map(item => {
+        const refunded = Math.min(item.total, refundTotal(item));
+        return { label: item.invoiceNumber, segments: [{ label: "Refunded", value: refunded, color: "#e25c72" }, { label: "Credit remaining", value: Math.max(0, item.total - refunded), color: "#8b5cf6" }] };
+      });
+      const total = salesCorrections.reduce((sum, item) => sum + item.total, 0);
+      const refunded = salesCorrections.reduce((sum, item) => sum + Math.min(item.total, refundTotal(item)), 0);
+      return { barTitle: "Refunded and remaining return value", donutTitle: "Refunds against return value", valueKind: "money", rows, donut: [{ label: "Refunded", value: refunded, color: "#e25c72" }, { label: "Remaining", value: Math.max(0, total - refunded), color: "#8b5cf6" }], centerLabel: "return value" };
+    }
+    if (tab === "Stock") {
+      const stores = [...new Set(visibleStock.map(row => row.warehouseName))];
+      const categories = [...new Set(visibleStock.map(row => row.categoryName || "Uncategorized"))];
+      const categoryCount = (name: string) => visibleStock.filter(row => (row.categoryName || "Uncategorized") === name).length;
+      const topCategories = categories.map(name => ({ name, count: categoryCount(name) })).sort((a, b) => b.count - a.count).slice(0, 6);
+      const rows = topCategories.map(({ name }) => ({ label: name, segments: stores.map((store, index) => ({ label: store, value: visibleStock.filter(row => (row.categoryName || "Uncategorized") === name && row.warehouseName === store).length, color: chartColors[index % chartColors.length] })) }));
+      const donut = topCategories.map((item, index) => ({ label: item.name, value: item.count, color: chartColors[index % chartColors.length] }));
+      const other = visibleStock.length - topCategories.reduce((sum, item) => sum + item.count, 0);
+      if (other > 0) donut.push({ label: "Other categories", value: other, color: "#94a3b8" });
+      return { barTitle: "Stock item count by category and store", donutTitle: "Share of visible stock lines by category", valueKind: "count", rows, donut, centerLabel: "stock lines" };
+    }
+    if (tab === "Stock movements") {
+      const byDate = new Map<string, { inbound: number; outbound: number }>();
+      for (const movement of visibleMovements) {
+        const date = movement.occurredAtUtc.slice(0, 10);
+        const totals = byDate.get(date) ?? { inbound: 0, outbound: 0 };
+        if (movement.quantityDelta > 0) totals.inbound++; else if (movement.quantityDelta < 0) totals.outbound++;
+        byDate.set(date, totals);
+      }
+      const rows = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-8).map(([date, value]) => ({ label: date.slice(5), segments: [{ label: "In", value: value.inbound, color: "#12a879" }, { label: "Out", value: value.outbound, color: "#e25c72" }] }));
+      const inbound = visibleMovements.filter(item => item.quantityDelta > 0).length;
+      const outbound = visibleMovements.filter(item => item.quantityDelta < 0).length;
+      return { barTitle: "Incoming and outgoing entries by day", donutTitle: "Incoming versus outgoing movement entries", valueKind: "count", rows, donut: [{ label: "Incoming", value: inbound, color: "#12a879" }, { label: "Outgoing", value: outbound, color: "#e25c72" }], centerLabel: "entries" };
+    }
+    if (tab === "Balances") {
+      const customerRows = customers.filter(customer => customer.outstanding > 0).map(customer => ({ label: customer.customerName, value: customer.outstanding, segments: [{ label: "Customer due", value: customer.outstanding, color: "#2563eb" }] }));
+      const supplierRows = purchases.map(purchase => {
+        const paid = Math.min(purchase.grandTotal, purchase.paidAmount);
+        return { label: purchase.supplierName, value: Math.max(0, purchase.grandTotal - paid), segments: [{ label: "Paid", value: paid, color: "#12a879" }, { label: "Supplier due", value: Math.max(0, purchase.grandTotal - paid), color: "#f59e0b" }] };
+      });
+      const rows = [...customerRows, ...supplierRows].sort((a, b) => b.value - a.value).slice(0, 8).map(({ label, segments }) => ({ label, segments }));
+      return { barTitle: "Largest customer and supplier balances", donutTitle: "Receivables versus supplier dues", valueKind: "money", rows, donut: [{ label: "Customer receivables", value: customers.reduce((sum, customer) => sum + Math.max(0, customer.outstanding), 0), color: "#2563eb" }, { label: "Supplier dues", value: purchases.reduce((sum, purchase) => sum + Math.max(0, purchase.grandTotal - purchase.paidAmount), 0), color: "#f59e0b" }], centerLabel: "open balances" };
+    }
+    const salesTax = (gst?.salesCgst ?? 0) + (gst?.salesSgst ?? 0) + (gst?.salesIgst ?? 0);
+    const purchaseTax = (gst?.purchaseCgst ?? 0) + (gst?.purchaseSgst ?? 0) + (gst?.purchaseIgst ?? 0);
+    return { barTitle: "Tax components by transaction type", donutTitle: "Output tax versus eligible input credit", valueKind: "money", rows: [{ label: "Sales", segments: [{ label: "CGST", value: gst?.salesCgst ?? 0, color: "#2563eb" }, { label: "SGST", value: gst?.salesSgst ?? 0, color: "#12a879" }, { label: "IGST", value: gst?.salesIgst ?? 0, color: "#f59e0b" }] }, { label: "Purchases", segments: [{ label: "CGST", value: gst?.purchaseCgst ?? 0, color: "#2563eb" }, { label: "SGST", value: gst?.purchaseSgst ?? 0, color: "#12a879" }, { label: "IGST", value: gst?.purchaseIgst ?? 0, color: "#f59e0b" }] }], donut: [{ label: "Output tax", value: salesTax, color: "#2563eb" }, { label: "Eligible input credit", value: gst?.eligibleInputTax ?? purchaseTax, color: "#12a879" }], centerLabel: "GST" };
+  }, [tab, sales, purchases, salesCorrections, visibleStock, visibleMovements, customers, gst]);
 
   async function downloadCsv() {
     if (tab === "GST") {
@@ -176,6 +285,7 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
     {tab === "Balances" && <><div className="metrics"><article className="metric"><span>Customer receivables</span><strong>{formatMoney(totals.outstanding)}</strong></article><article className="metric"><span>Supplier due · loaded invoices</span><strong>{formatMoney(totals.supplierDue)}</strong></article></div><section className="history-section"><h2>Customer balances</h2><ReportTable title="Customer balances" count={customers.length}><table><thead><tr><th>Customer</th><th>Phone</th><th>Credit limit</th><th>Outstanding</th></tr></thead><tbody>{customers.map(c => <tr key={c.customerId}><td>{c.customerName}</td><td>{c.phone || "—"}</td><td>{formatMoney(c.creditLimit)}</td><td>{formatMoney(c.outstanding)}</td></tr>)}</tbody></table></ReportTable>{customers.length === 0 && <p className="report-empty">No customer balances found.</p>}</section><section className="history-section"><h2>Supplier balances</h2><ReportTable title="Supplier balances" count={purchases.length}><table><thead><tr><th>Supplier</th><th>Invoice</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody>{purchases.map(p => <tr key={p.id}><td>{p.supplierName}</td><td>{p.invoiceNumber}</td><td>{formatMoney(p.grandTotal)}</td><td>{formatMoney(p.paidAmount)}</td><td>{formatMoney(Math.max(0, p.grandTotal - p.paidAmount))}</td></tr>)}</tbody></table></ReportTable>{purchases.length === 0 && <p className="report-empty">No supplier invoices found.</p>}</section><section className="history-section"><h2>Recent supplier payments</h2><ReportTable title="Supplier payments" count={payments.length}><table><thead><tr><th>Date</th><th>Supplier</th><th>Invoice</th><th>Method</th><th>Amount</th></tr></thead><tbody>{payments.map(p => <tr key={p.id}><td>{dateTime(p.paidAtUtc)}</td><td>{p.supplierName}</td><td>{p.invoiceNumber}</td><td>{p.method}</td><td>{formatMoney(p.amount)}</td></tr>)}</tbody></table></ReportTable>{payments.length === 0 && <p className="report-empty">No supplier payments found.</p>}</section></>}
 
     {tab === "GST" && <><div className="metrics"><article className="metric"><span>Sales tax</span><strong>{formatMoney((gst?.salesCgst ?? 0) + (gst?.salesSgst ?? 0) + (gst?.salesIgst ?? 0))}</strong></article><article className="metric"><span>Eligible purchase ITC</span><strong>{formatMoney(gst?.eligibleInputTax ?? 0)}</strong></article></div>{gst?.notice && <p className="report-note">{gst.notice}</p>}<section className="history-section"><h2>GST preparation · {from} to {to}</h2><div className="table-scroll"><table><thead><tr><th>Type</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody><tr><td>Sales</td><td>{formatMoney(gst?.salesTaxable ?? 0)}</td><td>{formatMoney(gst?.salesCgst ?? 0)}</td><td>{formatMoney(gst?.salesSgst ?? 0)}</td><td>{formatMoney(gst?.salesIgst ?? 0)}</td></tr><tr><td>Purchases</td><td>{formatMoney(gst?.purchaseTaxable ?? 0)}</td><td>{formatMoney(gst?.purchaseCgst ?? 0)}</td><td>{formatMoney(gst?.purchaseSgst ?? 0)}</td><td>{formatMoney(gst?.purchaseIgst ?? 0)}</td></tr></tbody></table></div><p className="report-note">Preparation figures for review. Confirm GST classification and filing with your accountant.</p></section></>}
+      <ReportVisualizations data={reportVisualData}/>
     </Dialog>
   </section></main>;
 }

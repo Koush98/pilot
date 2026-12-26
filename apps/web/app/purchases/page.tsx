@@ -17,14 +17,10 @@ export default function PurchasesPage() {
     let cancelled = false;
     login().then(async auth => {
       const api = createClient(auth.accessToken);
-      const [boot, firstPage] = await Promise.all([api.bootstrap(), api.productPage("", 1, 100)]);
-      const all = [...firstPage.items];
-      for (let page = 2; all.length < firstPage.totalCount; page++) {
-        const next = await api.productPage("", page, 100);
-        if (!next.items.length) break;
-        all.push(...next.items);
-      }
-      if (!cancelled) { setClient(api); setContext(boot); setProducts(all); }
+      const boot = await api.bootstrap();
+      if (cancelled) return;
+      setClient(api); setContext(boot);
+      void api.productPage("", 1, 10).then(firstPage => { if (!cancelled) setProducts(firstPage.items); }).catch(() => { if (!cancelled) setError("Items could not be loaded. Use item search to retry."); });
     }).catch(() => { if (!cancelled) setError("Purchases could not be loaded. Check your connection and try again."); });
     return () => { cancelled = true; };
   }, []);

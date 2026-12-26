@@ -1,8 +1,8 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Boxes, ClipboardCheck, FileUp, Plus, X } from "lucide-react";
-import { BootstrapResponse, InventoryWarehouseResponse, ProductResponse, StockBalanceResponse, SupplierResponse, createClient } from "../lib/api";
+import { BootstrapResponse, InventoryWarehouseResponse, ProductFilterOptionsResponse, ProductResponse, StockBalanceResponse, SupplierResponse, createClient } from "../lib/api";
 import { Button, PageHeader } from "./ui";
 import { ProductPicker } from "./product-picker";
 
@@ -21,6 +21,7 @@ function csvCells(line: string) {
 
 export function InventoryManager({ client, context, mode = "hub" }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null; mode?: "hub" | "opening" }) {
   const [products, setProducts] = useState<ProductResponse[]>([]);
+  const [pickerOptions, setPickerOptions] = useState<ProductFilterOptionsResponse>({ categories: [], brands: [], units: [] });
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
   const [warehouses, setWarehouses] = useState<InventoryWarehouseResponse[]>([]);
   const [stockBalances, setStockBalances] = useState<StockBalanceResponse[]>([]);
@@ -33,8 +34,16 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
   const [openingProductId, setOpeningProductId] = useState("");
+  const [transferProductId, setTransferProductId] = useState("");
+  const [countProductId, setCountProductId] = useState("");
   const openingCsvInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const [supplierRows, warehouseRows, balanceRows, categories] = await Promise.all([client!.suppliers(), client!.inventoryWarehouses(), client!.inventoryBalances(), client!.categories()]); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); setWarehouses(warehouseRows); setStockBalances(balanceRows); setCategoryNames(Object.fromEntries(categories.map(category => [category.id, category.name]))); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
+  const searchProducts = useCallback(async (query: string, categoryId: string, brand: string) => {
+    if (!client) return [];
+    const result = await client.productPickerSearch(query, { categoryId: categoryId || undefined, brand: brand || undefined });
+    return result.items;
+  }, [client]);
+  const cacheProduct = useCallback((product: ProductResponse) => setProducts(current => current.some(item => item.id === product.id) ? current : [...current, product]), []);
+  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const [firstPage, supplierRows, warehouseRows, balanceRows, filters] = await Promise.all([client!.productPage("", 1, 10), client!.suppliers(), client!.inventoryWarehouses(), client!.inventoryBalances(), client!.productFilters()]); if (!cancelled) { setProducts(firstPage.items); setSuppliers(supplierRows); setWarehouses(warehouseRows); setStockBalances(balanceRows); setPickerOptions(filters); setCategoryNames(Object.fromEntries(filters.categories.map(category => [category.id, category.name]))); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
   async function chooseCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; setRows([]); setFileName(""); setMessage("");
     if (!file || !client) return;
@@ -45,9 +54,13 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
       const skuIndex = header.indexOf("sku"); const nameIndex = header.indexOf("name"); const quantityIndex = header.indexOf("quantity"); const costIndex = header.indexOf("unit_cost");
       if (quantityIndex < 0 || (skuIndex < 0 && nameIndex < 0) || lines.length > 500) throw new Error("CSV must include sku or name and quantity; it can contain up to 500 rows.");
       if (!lines.length) throw new Error("The CSV has no stock rows.");
+      const first = await client.productPage("", 1, 100);
+      const pageCount = Math.ceil(first.totalCount / first.pageSize);
+      const pages = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => client.productPage("", index + 2, 100)));
+      const catalog = [...first.items, ...pages.flatMap(page => page.items)]; setProducts(current => [...catalog, ...current.filter(item => !catalog.some(product => product.id === item.id))]);
       const parsed: OpeningRow[] = lines.map((line, index) => {
         const cells = csvCells(line); const term = cells[skuIndex >= 0 ? skuIndex : nameIndex]?.toLowerCase();
-        const matches = products.filter(item => skuIndex >= 0 ? item.sku.toLowerCase() === term : item.name.toLowerCase() === term);
+        const matches = catalog.filter(item => skuIndex >= 0 ? item.sku.toLowerCase() === term : item.name.toLowerCase() === term);
         if (matches.length > 1) throw new Error(`Row ${index + 2}: item name matches multiple products. Use the SKU instead.`);
         const product = matches[0];
         const quantity = Number(cells[quantityIndex]); const unitCost = costIndex >= 0 ? Number(cells[costIndex] || 0) : 0;
@@ -74,7 +87,7 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
   async function saveTransfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!client) return;
     const data = new FormData(event.currentTarget);
-    const productId = String(data.get("productId") || "");
+    const productId = transferProductId;
     const fromWarehouseId = String(data.get("fromWarehouseId") || "");
     const toWarehouseId = String(data.get("toWarehouseId") || "");
     const quantity = Number(data.get("quantity"));
@@ -96,7 +109,7 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
   async function saveCount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!client) return;
     const data = new FormData(event.currentTarget);
-    const productId = String(data.get("productId") || "");
+    const productId = countProductId;
     const warehouseId = String(data.get("warehouseId") || "");
     const countedQuantity = Number(data.get("countedQuantity"));
     const reason = String(data.get("reason") || "").trim();
@@ -116,7 +129,7 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
 
   async function refreshSuppliers() { if (!client) return; setSupplierLoading(true); try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } finally { setSupplierLoading(false); } }
   const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));
-  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setOpeningProductId(""); setFileName(""); }
+  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setOpeningProductId(""); setTransferProductId(""); setCountProductId(""); setFileName(""); }
   return <section id="inventory" className={`history-section stock-workspace stock-mode-${mode}`}>
     {mode === "opening" ? <><PageHeader eyebrow="INVENTORY" title="Opening stock" description="Set starting quantities for items already on hand."
       actions={<><Button onClick={() => openingCsvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={openingCsvInput} className="stock-hidden-file" aria-label="Import opening stock CSV" type="file" accept=".csv,text/csv" onChange={event => void chooseCsv(event)}/><Button variant="primary" onClick={() => { setActive("opening"); setError(""); setMessage(""); }} disabled={!client}><Plus size={17}/>Add opening stock</Button></>} />
@@ -131,7 +144,7 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
     {active === "opening" && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><section role="dialog" aria-modal="true" aria-label="Opening stock" className="product-editor stock-entry-modal opening-entry"><div className="panel-title"><div><h2>Opening stock</h2><p>Set the quantity currently on hand.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
       <form className="entry-form" onSubmit={saveOpening}>
         <div className="entry-section">
-          <div className="entry-wide">{rows.length ? <div className="product-picker-selected"><span><strong>{rows.length} items loaded from CSV</strong><small>{fileName}</small></span><button type="button" onClick={() => { setRows([]); setFileName(""); setMessage(""); }}>Choose item instead</button></div> : <><span className="entry-picker-label">Item</span><ProductPicker products={products} categoryNames={categoryNames} value={openingProductId} onChange={setOpeningProductId} label="Search opening stock items"/></>}</div>
+          <div className="entry-wide">{rows.length ? <div className="product-picker-selected"><span><strong>{rows.length} items loaded from CSV</strong><small>{fileName}</small></span><button type="button" onClick={() => { setRows([]); setFileName(""); setMessage(""); }}>Choose item instead</button></div> : <><span className="entry-picker-label">Item</span><ProductPicker products={products} categoryNames={categoryNames} categoryOptions={pickerOptions.categories} brandOptions={pickerOptions.brands} searchProducts={searchProducts} onSelectedProduct={cacheProduct} value={openingProductId} onChange={setOpeningProductId} label="Search opening stock items"/></>}</div>
           <label>Quantity on hand<input name="quantity" type="number" inputMode="decimal" min="0.001" step="0.001" required placeholder="0" disabled={Boolean(rows.length)}/></label>
           <label>Cost per unit (₹)<input name="unitCost" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" disabled={Boolean(rows.length)}/></label>
         </div>
@@ -142,23 +155,23 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
       </form></section></div>}
     {active === "transfer" && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Transfer stock" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Transfer stock</h2><p>Move quantities between tenant warehouses. Both ledger entries are recorded together.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
       <form className="form-panel" onSubmit={saveTransfer}>
-        <label>Item<select name="productId" required>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></label>
+        <div className="entry-wide"><span className="entry-picker-label">Item</span><ProductPicker products={products} categoryNames={categoryNames} categoryOptions={pickerOptions.categories} brandOptions={pickerOptions.brands} searchProducts={searchProducts} onSelectedProduct={cacheProduct} value={transferProductId} onChange={setTransferProductId} label="Search transfer item"/></div>
         <label>From store<select name="fromWarehouseId" required defaultValue={warehouses[0]?.id}>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
         <label>To store<select name="toWarehouseId" required defaultValue={warehouses[1]?.id || ""}>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
         <label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required/></label>
         <label>Unit cost (optional)<input name="unitCost" type="number" min="0" step="0.01"/></label>
         <label>Reason<input name="reason" maxLength={200} placeholder="Branch replenishment, warehouse move…"/></label>
         {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-        <div className="item-form-actions"><button className="primary-link" disabled={busy || warehouses.length < 2 || !products.length}>{busy ? "Transferring…" : "Confirm transfer"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
+        <div className="item-form-actions"><button className="primary-link" disabled={busy || warehouses.length < 2 || !transferProductId}>{busy ? "Transferring…" : "Confirm transfer"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
       </form></section></div>}
     {active === "count" && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Physical stock count" className="product-editor stock-entry-modal"><div className="panel-title"><div><h2>Physical stock count</h2><p>Enter the quantity physically counted. The difference will be posted as one auditable adjustment.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
       <form className="form-panel" onSubmit={saveCount}>
-        <label>Item<select name="productId" required>{products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></label>
+        <div className="entry-wide"><span className="entry-picker-label">Item</span><ProductPicker products={products} categoryNames={categoryNames} categoryOptions={pickerOptions.categories} brandOptions={pickerOptions.brands} searchProducts={searchProducts} onSelectedProduct={cacheProduct} value={countProductId} onChange={setCountProductId} label="Search counted item"/></div>
         <label>Store<select name="warehouseId" required>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.locationName} · {warehouse.name}</option>)}</select></label>
         <label>Physically counted quantity<input name="countedQuantity" type="number" min="0" step="0.001" required/></label>
         <label>Reason / count reference<input name="reason" minLength={3} maxLength={200} required placeholder="Monthly count, cycle count…"/></label>
         {error && <p className="sync-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-        <div className="item-form-actions"><button className="primary-link" disabled={busy || !warehouses.length || !products.length}>{busy ? "Saving count…" : "Confirm stock count"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
+        <div className="item-form-actions"><button className="primary-link" disabled={busy || !warehouses.length || !countProductId}>{busy ? "Saving count…" : "Confirm stock count"}</button><button type="button" className="secondary-link" disabled={busy} onClick={close}>Close</button></div>
       </form></section></div>}
     {mode === "hub" && <section className="supplier-balance-panel" aria-labelledby="supplier-balance-title">
       <div className="supplier-balance-heading"><div><h3 id="supplier-balance-title">Supplier balances</h3><p>Outstanding amounts based on recorded purchases and opening balances.</p></div><button type="button" className="secondary-link" onClick={() => void refreshSuppliers()}>Refresh</button></div>

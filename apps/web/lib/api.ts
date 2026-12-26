@@ -260,6 +260,13 @@ export function createClient(token: string) {
       if (filters?.unit) params.set("unit", filters.unit);
       return request<PagedResponse<ProductResponse>>(`/api/v1/products/search?${params}`, {}, token);
     },
+    productPickerSearch: (q = "", filters?: { categoryId?: string; brand?: string }) => {
+      const params = new URLSearchParams({ page: "1", pageSize: "10" });
+      if (q) params.set("q", q);
+      if (filters?.categoryId) params.set("categoryId", filters.categoryId);
+      if (filters?.brand) params.set("brand", filters.brand);
+      return request<PagedResponse<ProductResponse>>(`/api/v1/products/search?${params}`, {}, token);
+    },
     products: async (q = "", filters?: { categoryId?: string; brand?: string; unit?: string }) => {
       const params = new URLSearchParams({ page: "1", pageSize: "100" });
       if (q) params.set("q", q);

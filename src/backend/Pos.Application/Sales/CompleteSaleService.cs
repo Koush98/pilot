@@ -512,10 +512,22 @@ public sealed class CompleteSaleService
         pageSize = Math.Clamp(pageSize, 1, 100);
         var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc);
         var count = await query.CountAsync(cancellationToken);
-        var ids = await query.OrderByDescending(s => s.CompletedAtUtc).ThenBy(s => s.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize).Select(s => s.Id).ToArrayAsync(cancellationToken);
-        var items = new List<SaleResponse>();
-        foreach (var id in ids) items.Add(await LoadSaleAsync(id, false, cancellationToken));
+        var sales = await query.OrderByDescending(s => s.CompletedAtUtc).ThenBy(s => s.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(cancellationToken);
+        var ids = sales.Select(sale => sale.Id).ToArray();
+        var lineRows = ids.Length == 0 ? [] : await _db.SaleLines.AsNoTracking()
+            .Where(line => line.TenantId == _tenant.TenantId && ids.Contains(line.SaleId))
+            .OrderBy(line => line.ProductNameSnapshot)
+            .Select(line => new { line.SaleId, Value = new SaleLineResponse(line.Id, line.ProductId, line.ProductNameSnapshot, line.SkuSnapshot, line.BarcodeSnapshot, line.Quantity, line.UnitPrice, line.DiscountAmount, line.TaxableAmount, line.TaxRate, line.TaxAmount, line.CgstAmount, line.SgstAmount, line.IgstAmount, line.LineTotal, line.HsnSacSnapshot) })
+            .ToArrayAsync(cancellationToken);
+        var paymentRows = ids.Length == 0 ? [] : await _db.Payments.AsNoTracking()
+            .Where(payment => payment.TenantId == _tenant.TenantId && ids.Contains(payment.SaleId))
+            .Select(payment => new { payment.SaleId, Value = new PaymentResponse(payment.Id, payment.Method, payment.Amount, payment.AmountDue, payment.AmountTendered, payment.ChangeDue, payment.Currency, payment.Status, payment.Reference) })
+            .ToArrayAsync(cancellationToken);
+        var linesBySale = lineRows.ToLookup(row => row.SaleId, row => row.Value);
+        var paymentsBySale = paymentRows.ToLookup(row => row.SaleId, row => row.Value);
+        var items = sales.Select(sale => new SaleResponse(sale.Id, sale.LocationId, sale.TerminalId, sale.CustomerId, sale.InvoiceNumber, sale.Status, sale.Currency, sale.Subtotal, sale.DiscountTotal, sale.TaxTotal, sale.GrandTotal, sale.ClientGeneratedId, sale.CompletedAtUtc, sale.SyncStatus, linesBySale[sale.Id].ToArray(), paymentsBySale[sale.Id].ToArray(), false,
+            sale.ReceiptJson is null ? null : JsonSerializer.Deserialize<ReceiptHeader>(sale.ReceiptJson))).ToArray();
         return new PagedResponse<SaleResponse>(items, page, pageSize, count);
     }
 

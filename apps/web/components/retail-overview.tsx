@@ -20,6 +20,12 @@ const quickActions = [
 export function RetailOverview({ report, sales, purchases, purchaseCount }: OverviewData) {
   const max = Math.max(sales, purchases);
   const loading = report === null;
+  const colors = ["#2563eb", "#0d9b79", "#f59e0b", "#8b5cf6", "#e25c72", "#0ea5b7"];
+  const payments = (report?.paymentMix ?? []).filter(item => item.amount > 0);
+  const paymentTotal = payments.reduce((sum, item) => sum + item.amount, 0);
+  const topProducts = (report?.topSellingProducts ?? []).filter(item => item.revenue > 0).slice(0, 5);
+  const maxProductRevenue = Math.max(0, ...topProducts.map(item => item.revenue));
+  const circumference = 2 * Math.PI * 40;
   const rows = [
     { label: "Sales", value: sales, color: "#0b8c71", icon: ShoppingBag },
     { label: "Purchases", value: purchases, color: "#d29a3a", icon: Package }
@@ -66,5 +72,30 @@ export function RetailOverview({ report, sales, purchases, purchaseCount }: Over
         <div className="dashboard-chart-scale" aria-hidden="true"><span>{formatMoney(0)}</span><span>{formatMoney(max / 2)}</span><span>{formatMoney(max)}</span></div>
       </div>}
     </section>
+    <div className="dashboard-insights" aria-label="Today's business charts">
+      <section className="dashboard-insight-card dashboard-products-chart" aria-labelledby="dashboard-products-title">
+        <header><div><h2 id="dashboard-products-title">Top selling items</h2><p>Revenue from today’s sales</p></div><span>Today</span></header>
+        {loading ? <p className="dashboard-insight-empty" role="status">Loading items…</p> : !topProducts.length ? <p className="dashboard-insight-empty">No item sales today yet.</p> : <div className="dashboard-product-bars">{topProducts.map((item, index) => <div className="dashboard-product-row" key={item.productId}>
+          <div><span title={item.productName}>{item.productName}</span><strong>{formatMoney(item.revenue)}</strong></div>
+          <div className="dashboard-product-track" role="img" aria-label={`${item.productName}: ${formatMoney(item.revenue)}, ${item.quantity} sold`}><span style={{ width: `${item.revenue / maxProductRevenue * 100}%`, backgroundColor: colors[index % colors.length] }}/></div>
+          <small>{item.quantity.toLocaleString("en-IN")} sold</small>
+        </div>)}</div>}
+      </section>
+      <section className="dashboard-insight-card dashboard-payment-chart" aria-labelledby="dashboard-payments-title">
+        <header><div><h2 id="dashboard-payments-title">Payment mix</h2><p>Payments recorded today</p></div><span>Today</span></header>
+        {loading ? <p className="dashboard-insight-empty" role="status">Loading payments…</p> : !paymentTotal ? <p className="dashboard-insight-empty">No payments recorded today yet.</p> : <div className="dashboard-payment-content">
+          <svg viewBox="0 0 100 100" role="img" aria-label={`Today's payments: ${payments.map(item => `${item.method} ${formatMoney(item.amount)}`).join(", ")}`}>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#e8eef6" strokeWidth="13"/>
+            {payments.map((item, index) => {
+              const before = payments.slice(0, index).reduce((sum, previous) => sum + previous.amount, 0);
+              const length = item.amount / paymentTotal * circumference;
+              return <circle key={`${item.method}-${index}`} cx="50" cy="50" r="40" fill="none" stroke={colors[index % colors.length]} strokeWidth="13" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-before / paymentTotal * circumference} transform="rotate(-90 50 50)"/>;
+            })}
+            <text x="50" y="47" textAnchor="middle" className="dashboard-donut-total">{formatMoney(paymentTotal)}</text><text x="50" y="59" textAnchor="middle" className="dashboard-donut-caption">payments</text>
+          </svg>
+          <div className="dashboard-payment-legend">{payments.map((item, index) => <div key={`${item.method}-${index}`}><i style={{ backgroundColor: colors[index % colors.length] }}/><span>{item.method}</span><strong>{formatMoney(item.amount)}</strong></div>)}</div>
+        </div>}
+      </section>
+    </div>
   </section>;
 }

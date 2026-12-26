@@ -498,3 +498,45 @@ main :is(.workspace, .admin-workspace) :is(
   border-radius: 0 !important;
 }
 main.admin-workspace :is(.history-filters input, .history-filters select, .admin-filters input, .admin-filters select, .admin-mobile-filter-trigger) { border-radius: 0 !important; }
+
+/* Dashboard insights use the summary already loaded for today's cards. */
+.dashboard-insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dashboard-insight-card { min-width: 0; padding: 18px; border: 1px solid #dbe4f0; border-radius: 16px; background: #fff; box-shadow: 0 8px 24px rgba(23,37,84,.06); }
+.dashboard-insight-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.dashboard-insight-card h2 { margin: 0; color: #162b4c; font-size: 16px; }
+.dashboard-insight-card header p { margin: 4px 0 0; color: #697d97; font-size: 13px; }
+.dashboard-insight-card header > span { padding: 4px 9px; border-radius: 6px; background: #eaf1ff; color: #2856ac; font-size: 12px; font-weight: 700; }
+.dashboard-product-bars { display: grid; gap: 12px; }
+.dashboard-product-row > div:first-child { display: flex; justify-content: space-between; gap: 10px; color: #324865; font-size: 13px; }
+.dashboard-product-row > div:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-product-row strong { flex: 0 0 auto; color: #17366d; font-variant-numeric: tabular-nums; }
+.dashboard-product-track { height: 10px; margin-top: 6px; overflow: hidden; border-radius: 5px; background: #edf2f8; }
+.dashboard-product-track > span { display: block; height: 100%; border-radius: inherit; }
+.dashboard-product-row small { display: block; margin-top: 3px; color: #6d8099; font-size: 12px; }
+.dashboard-payment-content { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.dashboard-payment-content svg { flex: 0 0 auto; width: 158px; height: 158px; }
+.dashboard-donut-total { fill: #17366d; font-size: 8px; font-weight: 750; }
+.dashboard-donut-caption { fill: #718096; font-size: 5px; }
+.dashboard-payment-legend { display: grid; flex: 1; min-width: 0; gap: 10px; }
+.dashboard-payment-legend > div { display: grid; grid-template-columns: 10px minmax(0,1fr) auto; align-items: center; gap: 8px; color: #526783; font-size: 13px; }
+.dashboard-payment-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.dashboard-payment-legend strong { color: #17366d; font-variant-numeric: tabular-nums; }
+.dashboard-insight-empty { display: grid; min-height: 100px; place-items: center; margin: 0; color: #71839b; text-align: center; font-size: 13px; }
+
+/* Use the dashboard palette for report cards and workspace summaries. */
+main .workspace .metrics > .metric:nth-child(4n+1) { border-color: #cfe0ff; background: linear-gradient(135deg, #f0f6ff, #fff); }
+main .workspace .metrics > .metric:nth-child(4n+2) { border-color: #ccebe0; background: linear-gradient(135deg, #effbf7, #fff); }
+main .workspace .metrics > .metric:nth-child(4n+3) { border-color: #f4dfbc; background: linear-gradient(135deg, #fff9ed, #fff); }
+main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; background: linear-gradient(135deg, #f8f3ff, #fff); }
+.reports-workspace .report-card:nth-child(4n+1) .report-card-icon { background: #e4eeff; color: #2458bb; }
+.reports-workspace .report-card:nth-child(4n+2) .report-card-icon { background: #dff6ec; color: #087c60; }
+.reports-workspace .report-card:nth-child(4n+3) .report-card-icon { background: #fff1d5; color: #9b6104; }
+.reports-workspace .report-card:nth-child(4n+4) .report-card-icon { background: #f0e7ff; color: #7143b1; }
+.reports-workspace .report-chart-panel:first-child { border-top: 3px solid #2563eb; }
+.reports-workspace .report-chart-panel:last-child { border-top: 3px solid #12a879; }
+@media (max-width: 720px) {
+  .dashboard-insights { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .dashboard-insight-card { padding: 14px; border-radius: 12px; }
+  .dashboard-payment-content { gap: 12px; }
+  .dashboard-payment-content svg { width: 130px; height: 130px; }
+}
