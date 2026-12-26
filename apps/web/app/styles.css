@@ -9,3 +9,64 @@
 @import "./styles/typography.css";
 @import "./styles/navigation.css";
 @import "./styles/forms.css";
+
+/* Keep page headers consistent with the compact Items page pattern. */
+main :is(.workspace, .admin-workspace) > .page-header {
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 18px;
+  padding: 0 0 15px;
+  border-bottom: 1px solid #e3e9f1;
+}
+main :is(.workspace, .admin-workspace) > .page-header .page-header-copy { min-width: 0; }
+main :is(.workspace, .admin-workspace) > .page-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #16243e;
+  font-size: 25px;
+  letter-spacing: -.035em;
+}
+main :is(.workspace, .admin-workspace) > .page-header .muted {
+  margin: 5px 0 0;
+  color: #77849a;
+  font-size: 13px;
+  line-height: 1.35;
+}
+main :is(.workspace, .admin-workspace) > .page-header .page-header-actions {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 8px;
+}
+main :is(.workspace, .admin-workspace) > .page-header .page-header-actions .ui-button {
+  min-height: 38px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+main :is(.workspace, .admin-workspace) > .page-header .page-header-actions .ui-button svg { width: 15px; height: 15px; }
+
+@media (max-width: 720px) {
+  main :is(.workspace, .admin-workspace) > .page-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+  main :is(.workspace, .admin-workspace) > .page-header h1 { gap: 7px; font-size: 23px; }
+  main :is(.workspace, .admin-workspace) > .page-header .muted { max-width: 42ch; font-size: 13px; }
+  main :is(.workspace, .admin-workspace) > .page-header .page-header-actions {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+  }
+  main :is(.workspace, .admin-workspace) > .page-header .page-header-actions > * {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    min-height: 42px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+}

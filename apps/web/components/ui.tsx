@@ -11,10 +11,9 @@ type PageHeaderProps = {
   className?: string;
 };
 
-export function PageHeader({ title, titleBadge, eyebrow, description, actions, className = "" }: PageHeaderProps) {
+export function PageHeader({ title, titleBadge, description, actions, className = "" }: PageHeaderProps) {
   return <header className={`topbar page-header ${className}`.trim()}>
     <div className="page-header-copy">
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
       <h1>{title}{titleBadge && <span className="page-header-count">{titleBadge}</span>}</h1>
       {description && <p className="muted">{description}</p>}
     </div>
