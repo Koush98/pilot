@@ -50,6 +50,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const [expanded, setExpanded] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<string[] | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const sidebarNav = useRef<HTMLElement>(null);
   const publicPage = pathname === "/login" || pathname === "/register";
   useEffect(() => { setDrawerOpen(false); }, [pathname]);
   useEffect(() => {
@@ -66,9 +67,13 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   }, [pathname, currentRoute]);
   useEffect(() => {
     if (!drawerOpen) return;
+    const mobile = window.matchMedia("(max-width: 1023px)");
+    const previousOverflow = document.body.style.overflow;
+    if (mobile.matches) document.body.style.overflow = "hidden";
+    if (sidebarNav.current) sidebarNav.current.scrollTop = 0;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") { setDrawerOpen(false); menuButton.current?.focus(); } };
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", closeOnEscape); };
   }, [drawerOpen]);
 
   if (publicPage) return <div className="app-frame public-frame"><div className="app-main" id="main-content" tabIndex={-1}>{children}</div></div>;
@@ -90,7 +95,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
 
   const renderLink = (link: NavigationLink) => {
     const Icon = link.label === "Dashboard" ? BarChart3 : link.label === "Sell" ? ReceiptText : link.label === "Items" ? Package : link.label === "Purchases" ? ShoppingBag : link.label === "Opening stock" ? PackagePlus : link.label === "Workers" || link.label === "Worker settings" ? UserRound : link.label === "Customers" || link.label === "Suppliers" ? Users : link.label === "Stock" ? Boxes : link.label === "Audits" ? FileBarChart : Settings2;
-    return <Link key={link.label} href={link.href} onClick={() => setRouteSearch(link.href.includes("?") ? link.href.slice(link.href.indexOf("?")) : "")} className={`pilot-nav-link${link.matches(currentRoute) ? " active" : ""}`} aria-current={link.matches(currentRoute) ? "page" : undefined}><Icon size={17}/><span>{link.label}</span></Link>;
+    return <Link key={link.label} href={link.href} onClick={() => { setDrawerOpen(false); setRouteSearch(link.href.includes("?") ? link.href.slice(link.href.indexOf("?")) : ""); }} className={`pilot-nav-link${link.matches(currentRoute) ? " active" : ""}`} aria-current={link.matches(currentRoute) ? "page" : undefined}><Icon size={17}/><span>{link.label}</span></Link>;
   };
 
   return <div className="app-frame">
@@ -100,8 +105,9 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
     </header>
     {drawerOpen && <button type="button" className="pilot-drawer-backdrop" aria-label="Close navigation menu" tabIndex={-1} onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}/>}
     <aside className={`pilot-sidebar${drawerOpen ? " drawer-open" : ""}`}>
+      <div className="pilot-drawer-heading"><strong>Menu</strong><button type="button" className="pilot-drawer-close" aria-label="Close navigation menu" onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}><X size={19}/></button></div>
       <Link href="/" className="pilot-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><span><strong>Pilot POS</strong></span></Link>
-      <nav id="pilot-sidebar-navigation" className="pilot-sidebar-nav" aria-label="Pilot sections">
+      <nav ref={sidebarNav} id="pilot-sidebar-navigation" className="pilot-sidebar-nav" aria-label="Pilot sections">
         <div className="pilot-nav-group">{primaryLinks.map(renderLink)}</div>
         {visibleGroups.map(group => {
           const Icon = group.icon; const isOpen = expanded === group.label; const containsActive = group.links.some(link => link.matches(currentRoute));
