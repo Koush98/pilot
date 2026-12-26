@@ -58,6 +58,14 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     const next = [...lines, { productId: product.id, name: product.name, quantity, unitCost }];
     setLines(next); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2)); setSelectedProductId(""); setMessage(""); e.currentTarget.reset();
   }
+  function updateLine(productId: string, patch: Partial<{ quantity: number; unitCost: number }>) {
+    const next = lines.map(line => line.productId === productId ? { ...line, ...patch } : line);
+    setLines(next); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2));
+  }
+  function removeLine(productId: string) {
+    const next = lines.filter(line => line.productId !== productId);
+    setLines(next); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2));
+  }
   async function send(command: PurchaseCommand) {
     if (!client || !key) return;
     setBusy(true); setMessage("");
@@ -156,35 +164,49 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
           </label>
           <label>Invoice number<input required maxLength={100} value={invoice} onChange={event => setInvoice(event.target.value)}/></label>
           <label>Invoice date<input required type="date" value={date} onChange={event => setDate(event.target.value)}/></label>
-          <label className="entry-wide">Supplier GSTIN<input form="purchase-submit-form" name="supplierGstin" maxLength={15}/></label>
-          <label className="entry-wide">Invoice PDF (optional, up to 2 MB)<input form="purchase-submit-form" type="file" accept="application/pdf,.pdf" onChange={event => void selectPdf(event.target.files?.[0])}/>{pdf && <small>{pdf.name} · attached</small>}</label>
+          <details className="entry-wide entry-more purchase-optional-details"><summary>Optional invoice details</summary><div><label>Supplier GSTIN<input form="purchase-submit-form" name="supplierGstin" maxLength={15}/></label><label>Invoice PDF (up to 2 MB)<input form="purchase-submit-form" type="file" accept="application/pdf,.pdf" onChange={event => void selectPdf(event.target.files?.[0])}/>{pdf && <small>{pdf.name} · attached</small>}</label></div></details>
         </fieldset>
       </div>
-      {/* The item inputs belong to their own form so Enter adds a line, not the whole invoice. */}
-      <form id="purchase-line-form" onSubmit={addLine}/>
-      <div className="entry-form">
-        <fieldset className="entry-section"><legend>2. Items</legend>
-          <div className="entry-wide"><span className="entry-picker-label">Item</span><ProductPicker products={products.filter(p => p.isActive && p.isStockTracked)} categoryNames={categoryNames} value={selectedProductId} onChange={setSelectedProductId} label="Search purchase items"/></div>
-          <label>Quantity<input form="purchase-line-form" name="quantity" type="number" inputMode="decimal" min="0.001" step="0.001" required/></label>
-          <label>Cost per unit (₹)<input form="purchase-line-form" name="unitCost" type="number" inputMode="decimal" min="0" step="0.01" required/></label>
-          <button form="purchase-line-form" className="secondary-link entry-wide" disabled={!products.length || busy}><Plus size={17}/>Add item to invoice</button>
-          <div className="entry-wide">
-      {lines.length > 0 && <div className="purchase-lines-review"><div className="purchase-lines-heading"><strong>Invoice items ({lines.length})</strong><strong>{formatPurchaseMoney(lineSubtotal)}</strong></div><ul>{lines.map(l => { const product = products.find(p => p.id === l.productId); return <li key={l.productId}><span>{l.name}<small>{l.quantity} × {formatPurchaseMoney(l.unitCost)} · {product?.brand || "No brand"} · {categoryNames[product?.categoryId || ""] || "No category"} · {product?.type || "No type"} · {product?.unitOfMeasure || ""}</small></span><strong>{formatPurchaseMoney(l.quantity * l.unitCost)}</strong><button type="button" className="secondary-link" disabled={busy} onClick={() => { const next = lines.filter(x => x.productId !== l.productId); setLines(next); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2)); }}>Remove</button></li>; })}</ul></div>}
-          </div>
-          {presentation !== "page" && <details className="entry-wide entry-more"><summary>Import items from CSV</summary><p>Columns: sku, quantity, unit_cost. <a download="pilot-purchase-template.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('sku,quantity,unit_cost\nP-EXAMPLE,10,45.00\n')}>Download template</a></p><input aria-label="Load purchase lines CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/></details>}
-        </fieldset>
-      </div>
-      <form id="purchase-submit-form" className="entry-form" onSubmit={submit}>
-        <fieldset className="entry-section"><legend>3. Tax and payment</legend>
-          <label className="entry-wide">Taxable value<input name="taxableAmount" type="number" inputMode="decimal" min="0" step="0.01" value={taxableAmount} onChange={e => setTaxableAmount(e.target.value)} required/></label><label>CGST<input name="cgstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={cgstAmount} onChange={e => setCgstAmount(e.target.value)}/></label><label>SGST<input name="sgstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={sgstAmount} onChange={e => setSgstAmount(e.target.value)}/></label><label>IGST<input name="igstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={igstAmount} onChange={e => setIgstAmount(e.target.value)}/></label><label>Paid now<input name="paidAmount" type="number" inputMode="decimal" min="0" step="0.01" value={paidAmount} onChange={e => setPaidAmount(e.target.value)}/></label><label>Payment method<select name="paidMethod"><option>Cash</option><option>UPI</option><option>Bank</option><option>Card</option></select></label>
-          <label className="entry-check entry-wide"><input name="inputTaxCreditEligible" type="checkbox" defaultChecked/>ITC eligible as per invoice</label>
-        </fieldset>
-        <div className="entry-footer">
-          <div className="purchase-total-review"><div><span>Invoice total</span><strong>{formatPurchaseMoney(invoiceTotal)}</strong></div><div><span>Balance due</span><strong>{formatPurchaseMoney(amountDue)}</strong></div></div>
-          {message && <p role="status">{message}</p>}
-          <button className="primary-link" disabled={!client || !context || busy || !lines.length}>{busy ? "Saving…" : "Receive purchase"}</button>
+      <div className="purchase-entry-body">
+        <div className="purchase-entry-columns">
+          <section className="purchase-items-pane" aria-label="Choose purchase items">
+            <div className="purchase-pane-heading"><h3>Items</h3><span>Search and add products to the invoice.</span></div>
+            {/* Keep item entry separate so Enter adds a line, not the whole invoice. */}
+            <form id="purchase-line-form" onSubmit={addLine}/>
+            <div className="entry-form">
+              <fieldset className="entry-section purchase-items-entry">
+                <legend>Find item</legend>
+                <div className="entry-wide"><span className="entry-picker-label">Item</span><ProductPicker products={products.filter(p => p.isActive && p.isStockTracked)} categoryNames={categoryNames} value={selectedProductId} onChange={setSelectedProductId} label="Search purchase items"/></div>
+                <label>Quantity<input form="purchase-line-form" name="quantity" type="number" inputMode="decimal" min="0.001" step="0.001" required/></label>
+                <label>Cost per unit (₹)<input form="purchase-line-form" name="unitCost" type="number" inputMode="decimal" min="0" step="0.01" required/></label>
+                <button form="purchase-line-form" className="secondary-link entry-wide" disabled={!products.length || busy}><Plus size={17}/>Add item to invoice</button>
+                {presentation !== "page" && <details className="entry-wide entry-more"><summary>Import items from CSV</summary><p>Columns: sku, quantity, unit_cost. <a download="pilot-purchase-template.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('sku,quantity,unit_cost\nP-EXAMPLE,10,45.00\n')}>Download template</a></p><input aria-label="Load purchase lines CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/></details>}
+              </fieldset>
+            </div>
+          </section>
+          <section className="purchase-preview-pane" aria-label="Purchase invoice preview">
+            <div className="purchase-pane-heading"><h3>Invoice preview</h3><strong>{formatPurchaseMoney(lineSubtotal)}</strong></div>
+            {lines.length ? <div className="purchase-lines-review"><ul>{lines.map(line => { const product = products.find(item => item.id === line.productId); return <li key={line.productId}>
+              <span className="purchase-line-name"><strong>{line.name}</strong><small>{[product?.brand, categoryNames[product?.categoryId || ""], product?.type, product?.unitOfMeasure].filter(Boolean).join(" · ")}</small></span>
+              <label>Qty<input aria-label={`Quantity ${line.name}`} type="number" inputMode="decimal" min="0.001" step="0.001" value={line.quantity} disabled={busy} onChange={event => { const value = Number(event.target.value); if (event.target.value && Number.isFinite(value) && value > 0) updateLine(line.productId, { quantity: value }); }}/></label>
+              <label>Unit cost<input aria-label={`Unit cost ${line.name}`} type="number" inputMode="decimal" min="0" step="0.01" value={line.unitCost} disabled={busy} onChange={event => { const value = Number(event.target.value); if (event.target.value && Number.isFinite(value) && value >= 0) updateLine(line.productId, { unitCost: value }); }}/></label>
+              <strong className="purchase-line-total">{formatPurchaseMoney(line.quantity * line.unitCost)}</strong>
+              <button type="button" className="secondary-link purchase-line-remove" disabled={busy} onClick={() => removeLine(line.productId)}>Remove</button>
+            </li>; })}</ul></div> : <div className="purchase-preview-empty"><strong>No items added</strong><span>Search for an item to start this invoice.</span></div>}
+          </section>
         </div>
-      </form>
+        <form id="purchase-submit-form" className="entry-form purchase-tax-form" onSubmit={submit}>
+          <fieldset className="entry-section"><legend>Tax and payment</legend>
+            <label className="entry-wide">Taxable value<input name="taxableAmount" type="number" inputMode="decimal" min="0" step="0.01" value={taxableAmount} onChange={e => setTaxableAmount(e.target.value)} required/></label><label>CGST<input name="cgstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={cgstAmount} onChange={e => setCgstAmount(e.target.value)}/></label><label>SGST<input name="sgstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={sgstAmount} onChange={e => setSgstAmount(e.target.value)}/></label><label>IGST<input name="igstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={igstAmount} onChange={e => setIgstAmount(e.target.value)}/></label><label>Paid now<input name="paidAmount" type="number" inputMode="decimal" min="0" step="0.01" value={paidAmount} onChange={e => setPaidAmount(e.target.value)}/></label><label>Payment method<select name="paidMethod"><option>Cash</option><option>UPI</option><option>Bank</option><option>Card</option></select></label>
+            <label className="entry-check entry-wide"><input name="inputTaxCreditEligible" type="checkbox" defaultChecked/>ITC eligible as per invoice</label>
+          </fieldset>
+          <div className="entry-footer">
+            <div className="purchase-total-review"><div><span>Invoice total</span><strong>{formatPurchaseMoney(invoiceTotal)}</strong></div><div><span>Balance due</span><strong>{formatPurchaseMoney(amountDue)}</strong></div></div>
+            {message && <p role="status">{message}</p>}
+            <button className="primary-link" disabled={!client || !context || busy || !lines.length}>{busy ? "Saving…" : "Receive purchase"}</button>
+          </div>
+        </form>
+      </div>
     </>}
     {message && (pending || presentation === "page" && !pageFormOpen) && <p role="status">{message}</p>}
     </div></div> : null}
