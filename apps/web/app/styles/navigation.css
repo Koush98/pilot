@@ -257,3 +257,43 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .pilot-sidebar-nav .pilot-nav-link.active { box-shadow: inset -3px 0 #4c8dff, 0 5px 16px rgba(5,13,31,.16); }
   .pilot-sidebar-footer .pilot-signout { flex-direction: row-reverse; justify-content: flex-start; text-align: right; }
 }
+
+/* Compact mobile drawer: the header already carries the Pilot branding. */
+@media (max-width: 1023px) {
+  .app-frame:not(.public-frame) > .pilot-sidebar {
+    box-sizing: border-box;
+    width: min(298px, 84vw);
+    padding: 12px 12px max(10px, env(safe-area-inset-bottom));
+    overflow: hidden;
+    background: #101b2f;
+  }
+  .pilot-sidebar > .pilot-brand { display: none; }
+  .pilot-sidebar > .pilot-sidebar-nav {
+    display: grid !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 5px;
+    padding: 2px 2px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #34445f transparent;
+  }
+  .pilot-sidebar-nav .pilot-nav-group { gap: 2px; }
+  .pilot-sidebar-nav .pilot-nav-group-toggle,
+  .pilot-sidebar-nav .pilot-nav-link {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0 11px;
+    border-radius: 9px;
+    line-height: 1.3;
+  }
+  .pilot-sidebar-nav .pilot-nav-group-toggle { color: #e6edf8; font-size: 14px; font-weight: 650; }
+  .pilot-sidebar-nav .pilot-nav-group-toggle.active { background: #1c2b43; }
+  .pilot-sidebar-nav .pilot-nav-children { gap: 1px; margin-block: 3px 5px; padding-block: 2px; }
+  .pilot-sidebar-nav .pilot-nav-children .pilot-nav-link { min-height: 42px; color: #c5d2e4; font-size: 13px !important; font-weight: 400 !important; }
+  .pilot-sidebar-nav .pilot-nav-children .pilot-nav-link.active { color: #fff; }
+  .pilot-sidebar > .pilot-sidebar-footer { display: block !important; flex: 0 0 auto; margin: 0; padding: 8px 2px 0; border-top: 1px solid #293a54; }
+  .pilot-sidebar-footer .pilot-sidebar-note { display: none; }
+  .pilot-sidebar-footer .pilot-signout { width: 100%; min-height: 44px; padding: 0 11px; border-radius: 9px; color: #c5d2e4; font-size: 13px; }
+}
