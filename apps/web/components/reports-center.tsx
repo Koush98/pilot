@@ -26,22 +26,20 @@ type ChartRow = { label: string; segments: ChartSegment[] };
 type ReportVisualData = { barTitle: string; donutTitle: string; valueKind: "money" | "count"; rows: ChartRow[]; donut: ChartSegment[]; centerLabel: string };
 
 function ReportVisualizations({ data }: { data: ReportVisualData }) {
-  const maxValue = Math.max(0, ...data.rows.map(row => row.segments.reduce((sum, segment) => sum + Math.max(0, segment.value), 0)));
+  const maxValue = Math.max(0, ...data.rows.flatMap(row => row.segments.map(segment => Math.max(0, segment.value))));
   const donutTotal = data.donut.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
   const circumference = 2 * Math.PI * 40;
   const formatValue = (value: number) => data.valueKind === "money" ? formatMoney(value) : value.toLocaleString("en-IN", { maximumFractionDigits: 1 });
   const legend = [...new Map([...data.rows.flatMap(row => row.segments), ...data.donut].filter(segment => segment.value > 0).map(segment => [segment.label, segment])).values()];
   return <section className="report-visualizations" aria-label={`${data.barTitle} and ${data.donutTitle}`}>
     <article className="report-chart-panel">
-      <header><div><h3>Stacked bar</h3><p>{data.barTitle}</p></div><span>{data.rows.length} groups</span></header>
+      <header><div><h3>Bar chart</h3><p>{data.barTitle}</p></div><span>{data.rows.length} groups</span></header>
       {data.rows.length && maxValue > 0 ? <div className="report-chart-bars">{data.rows.map((row, index) => {
-        const total = row.segments.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
-        return <div className="report-chart-bar-row" key={`${row.label}-${index}`}>
-          <span className="report-chart-bar-label" title={row.label}>{row.label}</span>
-          <div className="report-chart-track" role="img" aria-label={`${row.label}: ${row.segments.map(segment => `${segment.label} ${formatValue(segment.value)}`).join(", ")}`}>
-            {row.segments.filter(segment => segment.value > 0).map(segment => <span key={segment.label} title={`${segment.label}: ${formatValue(segment.value)}`} style={{ width: `${segment.value / maxValue * 100}%`, backgroundColor: segment.color }}/>)}</div>
-          <strong>{formatValue(total)}</strong>
-        </div>;
+        return <div className="report-chart-bar-group" key={`${row.label}-${index}`}><span className="report-chart-group-label" title={row.label}>{row.label}</span>{row.segments.map(segment => <div className="report-chart-bar-row" key={segment.label}>
+          <span className="report-chart-bar-label" title={segment.label}>{segment.label}</span>
+          <div className="report-chart-track" role="img" aria-label={`${row.label}, ${segment.label}: ${formatValue(segment.value)}`}><span style={{ width: `${Math.max(0, segment.value) / maxValue * 100}%`, backgroundColor: segment.color }}/></div>
+          <strong>{formatValue(segment.value)}</strong>
+        </div>)}</div>;
       })}</div> : <p className="report-chart-empty">No chart data for these filters.</p>}
       <div className="report-chart-legend">{legend.map(segment => <span key={`bar-${segment.label}`}><i style={{ backgroundColor: segment.color }}/>{segment.label}</span>)}</div>
     </article>
@@ -78,6 +76,7 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
   const [party, setParty] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [brandFilter, setBrandFilter] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
   const [sales, setSales] = useState<SaleResponse[]>([]);
   const [salesTotalCount, setSalesTotalCount] = useState(0);
@@ -141,9 +140,10 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
   }), [salesSummary, purchases, customers, stock]);
   const movementProducts = useMemo(() => [...stock, ...movements], [stock, movements]);
   const categoryOptions = useMemo(() => Array.from(new Map(movementProducts.map(row => [row.categoryId, row.categoryName])).entries()).sort((a, b) => a[1].localeCompare(b[1])), [movementProducts]);
+  const brandOptions = useMemo(() => Array.from(new Set(movementProducts.map(row => row.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [movementProducts]);
   const unitOptions = useMemo(() => Array.from(new Set(movementProducts.map(row => row.unitOfMeasure).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [movementProducts]);
-  const visibleStock = useMemo(() => stock.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [stock, categoryFilter, unitFilter]);
-  const visibleMovements = useMemo(() => movements.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [movements, categoryFilter, unitFilter]);
+  const visibleStock = useMemo(() => stock.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!brandFilter || row.brand === brandFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [stock, categoryFilter, brandFilter, unitFilter]);
+  const visibleMovements = useMemo(() => movements.filter(row => (!categoryFilter || row.categoryId === categoryFilter) && (!brandFilter || row.brand === brandFilter) && (!unitFilter || row.unitOfMeasure === unitFilter)), [movements, categoryFilter, brandFilter, unitFilter]);
   const reportVisualData = useMemo<ReportVisualData>(() => {
     if (tab === "Sales") {
       const rows = sales.slice(0, 8).map(sale => {
@@ -269,8 +269,8 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
         {tab !== "Balances" && tab !== "Stock" && <><Field label="From" htmlFor="report-from"><input id="report-from" type="date" value={from} max={to} onChange={e => { setFrom(e.target.value); setSalesPage(1); }}/></Field><Field label="To" htmlFor="report-to"><input id="report-to" type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setSalesPage(1); }}/></Field></>}
         {(tab === "Purchases" || tab === "Balances") && <label>{tab === "Purchases" ? "Supplier" : "Filter supplier"}<input value={party} placeholder="Any supplier" onChange={e => setParty(e.target.value)}/></label>}
         {tab === "Sales" && <><label>Customer<select value={customerId} onChange={e => { setCustomerId(e.target.value); setParty(""); setSalesPage(1); }}><option value="">All customers</option>{customers.map(c => <option key={c.customerId} value={c.customerId}>{c.customerName}</option>)}</select></label><label>Invoice number<input value={party} placeholder="Search invoices" onChange={e => { setParty(e.target.value); setCustomerId(""); setSalesPage(1); }}/></label></>}
-        {(tab === "Stock" || tab === "Stock movements") && <><label>Category<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{categoryOptions.map(([id, name]) => <option key={id} value={id}>{name || "Uncategorized"}</option>)}</select></label><label>Unit<select value={unitFilter} onChange={e => setUnitFilter(e.target.value)}><option value="">All units</option>{unitOptions.map(unit => <option key={unit}>{unit}</option>)}</select></label></>}
-        <div className="report-filter-actions"><button type="button" className="secondary-link" onClick={() => { setFrom(monthStart); setTo(today); setParty(""); setCustomerId(""); setCategoryFilter(""); setUnitFilter(""); setSalesPage(1); }}>Reset</button><button type="button" className="primary-link" onClick={() => { setSalesPage(1); setMobileFiltersOpen(false); void refresh(); }} disabled={loading}><FileBarChart size={16}/>Apply filters</button></div>
+        {(tab === "Stock" || tab === "Stock movements") && <><label>Category<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{categoryOptions.map(([id, name]) => <option key={id} value={id}>{name || "Uncategorized"}</option>)}</select></label><label>Brand<select value={brandFilter} onChange={e => setBrandFilter(e.target.value)}><option value="">All brands</option>{brandOptions.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label><label>Unit<select value={unitFilter} onChange={e => setUnitFilter(e.target.value)}><option value="">All units</option>{unitOptions.map(unit => <option key={unit}>{unit}</option>)}</select></label></>}
+        <div className="report-filter-actions"><button type="button" className="secondary-link" onClick={() => { setFrom(monthStart); setTo(today); setParty(""); setCustomerId(""); setCategoryFilter(""); setBrandFilter(""); setUnitFilter(""); setSalesPage(1); }}>Reset</button><button type="button" className="primary-link" onClick={() => { setSalesPage(1); setMobileFiltersOpen(false); void refresh(); }} disabled={loading}><FileBarChart size={16}/>Apply filters</button></div>
       </div>
     </section>
 

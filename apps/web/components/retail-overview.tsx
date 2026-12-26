@@ -1,13 +1,13 @@
 import { ArrowDownLeft, Banknote, Package, ReceiptText, ShoppingBag, ShoppingCart, CirclePlus, Truck, UsersRound, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { TodayReportResponse } from "../lib/api";
+import { PurchaseSummary, TodayReportResponse } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 
 type OverviewData = {
   report: TodayReportResponse | null;
   sales: number;
   purchases: number;
-  purchaseCount: number;
+  purchaseInvoices: PurchaseSummary[];
 };
 
 const quickActions = [
@@ -17,8 +17,7 @@ const quickActions = [
   { label: "Manage parties", description: "Customers and suppliers", href: "/parties", icon: UsersRound }
 ];
 
-export function RetailOverview({ report, sales, purchases, purchaseCount }: OverviewData) {
-  const max = Math.max(sales, purchases);
+export function RetailOverview({ report, sales, purchases, purchaseInvoices }: OverviewData) {
   const loading = report === null;
   const colors = ["#2563eb", "#0d9b79", "#f59e0b", "#8b5cf6", "#e25c72", "#0ea5b7"];
   const payments = (report?.paymentMix ?? []).filter(item => item.amount > 0);
@@ -26,14 +25,15 @@ export function RetailOverview({ report, sales, purchases, purchaseCount }: Over
   const topProducts = (report?.topSellingProducts ?? []).filter(item => item.revenue > 0).slice(0, 5);
   const maxProductRevenue = Math.max(0, ...topProducts.map(item => item.revenue));
   const circumference = 2 * Math.PI * 40;
-  const rows = [
-    { label: "Sales", value: sales, color: "#0b8c71", icon: ShoppingBag },
-    { label: "Purchases", value: purchases, color: "#d29a3a", icon: Package }
-  ];
+  const lowStock = (report?.lowStockProducts ?? []).slice(0, 5);
+  const maxStock = Math.max(0, ...lowStock.map(item => item.quantityOnHand));
+  const paidPurchases = purchaseInvoices.reduce((sum, invoice) => sum + Math.min(invoice.grandTotal, invoice.paidAmount), 0);
+  const duePurchases = purchaseInvoices.reduce((sum, invoice) => sum + Math.max(0, invoice.grandTotal - invoice.paidAmount), 0);
+  const purchaseMax = Math.max(paidPurchases, duePurchases);
   const cards = [
     { label: "Sales today", value: formatMoney(report?.grossRevenue ?? sales), note: `${report?.transactionCount ?? 0} bills · ${report?.itemsSold ?? 0} items`, icon: ShoppingBag, tone: "positive dashboard-sales", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
     { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: `${report?.transactionCount ?? 0} bills · after returns`, icon: Banknote, tone: "positive dashboard-revenue", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
-    { label: "Purchases today", value: formatMoney(purchases), note: `${purchaseCount} invoices · received today`, icon: ArrowDownLeft, tone: "neutral dashboard-purchases", href: "/reports?report=Purchases&from=today&to=today", mobileOnly: false },
+    { label: "Purchases today", value: formatMoney(purchases), note: `${purchaseInvoices.length} invoices · received today`, icon: ArrowDownLeft, tone: "neutral dashboard-purchases", href: "/reports?report=Purchases&from=today&to=today", mobileOnly: false },
     { label: "Bills today", value: String(report?.transactionCount ?? 0), note: `${report?.itemsSold ?? 0} items sold`, icon: ReceiptText, tone: "dashboard-bills", href: "/reports?report=Sales&from=today&to=today", mobileOnly: true }
   ];
 
@@ -58,20 +58,6 @@ export function RetailOverview({ report, sales, purchases, purchaseCount }: Over
         </Link>;
       })}</div>
     </section>
-    <section className="dashboard-chart" aria-label="Sales and purchases today">
-      <div className="dashboard-chart-heading"><div><h2>Sales &amp; purchases</h2><p>Today's business at a glance</p></div><span className="dashboard-period">TODAY</span></div>
-      {loading ? <p className="dashboard-chart-empty" role="status">Loading today’s sales and purchases…</p> : max === 0 ? <p className="dashboard-chart-empty">No sales or purchases recorded today yet.</p> : <div className="dashboard-bars" role="img" aria-label={`Sales ${formatMoney(sales)}; purchases ${formatMoney(purchases)}`}>
-        {rows.map(row => {
-          const Icon = row.icon;
-          const width = max ? row.value / max * 100 : 0;
-          return <div className="dashboard-bar-row" key={row.label}>
-            <div className="dashboard-bar-label"><span className="dashboard-bar-name"><Icon size={16}/>{row.label}</span><strong>{formatMoney(row.value)}</strong></div>
-            <div className="dashboard-bar-track"><span style={{ width: `${width}%`, background: row.color }}/></div>
-          </div>;
-        })}
-        <div className="dashboard-chart-scale" aria-hidden="true"><span>{formatMoney(0)}</span><span>{formatMoney(max / 2)}</span><span>{formatMoney(max)}</span></div>
-      </div>}
-    </section>
     <div className="dashboard-insights" aria-label="Today's business charts">
       <section className="dashboard-insight-card dashboard-products-chart" aria-labelledby="dashboard-products-title">
         <header><div><h2 id="dashboard-products-title">Top selling items</h2><p>Revenue from today’s sales</p></div><span>Today</span></header>
@@ -95,6 +81,14 @@ export function RetailOverview({ report, sales, purchases, purchaseCount }: Over
           </svg>
           <div className="dashboard-payment-legend">{payments.map((item, index) => <div key={`${item.method}-${index}`}><i style={{ backgroundColor: colors[index % colors.length] }}/><span>{item.method}</span><strong>{formatMoney(item.amount)}</strong></div>)}</div>
         </div>}
+      </section>
+      <section className="dashboard-insight-card" aria-labelledby="dashboard-purchase-status-title">
+        <header><div><h2 id="dashboard-purchase-status-title">Purchase payments</h2><p>Paid and due on today’s invoices</p></div><span>Today</span></header>
+        {loading ? <p className="dashboard-insight-empty" role="status">Loading purchases…</p> : !purchaseInvoices.length ? <p className="dashboard-insight-empty">No purchases recorded today yet.</p> : <div className="dashboard-product-bars">{[{ label: "Paid", value: paidPurchases, color: "#0d9b79" }, { label: "Due", value: duePurchases, color: "#f59e0b" }].map(item => <div className="dashboard-product-row" key={item.label}><div><span>{item.label}</span><strong>{formatMoney(item.value)}</strong></div><div className="dashboard-product-track" role="img" aria-label={`${item.label}: ${formatMoney(item.value)}`}><span style={{ width: `${purchaseMax ? item.value / purchaseMax * 100 : 0}%`, backgroundColor: item.color }}/></div></div>)}</div>}
+      </section>
+      <section className="dashboard-insight-card" aria-labelledby="dashboard-low-stock-title">
+        <header><div><h2 id="dashboard-low-stock-title">Low stock</h2><p>Items that may need replenishing</p></div><Link href="/reports?report=Stock">Stock report</Link></header>
+        {loading ? <p className="dashboard-insight-empty" role="status">Loading stock…</p> : !lowStock.length ? <p className="dashboard-insight-empty">No low-stock items reported.</p> : <div className="dashboard-product-bars">{lowStock.map((item, index) => <div className="dashboard-product-row" key={item.productId}><div><span title={item.productName}>{item.productName}</span><strong>{item.quantityOnHand.toLocaleString("en-IN")}</strong></div><div className="dashboard-product-track" role="img" aria-label={`${item.productName}: ${item.quantityOnHand} on hand`}><span style={{ width: `${maxStock ? Math.max(0, item.quantityOnHand) / maxStock * 100 : 0}%`, backgroundColor: colors[(index + 2) % colors.length] }}/></div></div>)}</div>}
       </section>
     </div>
   </section>;
