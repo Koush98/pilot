@@ -3,11 +3,11 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BootstrapResponse, ProductResponse, PurchaseCommand, PurchaseDetail, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, createClient } from "../lib/api";
 import { FileUp, Plus, SlidersHorizontal, X } from "lucide-react";
-import { Button, PageHeader } from "./ui";
+import { Button, Dialog, Field, PageHeader } from "./ui";
 import { ProductPicker } from "./product-picker";
 
 export function PurchaseManager({ client, context, products, open, onClose, onReceived, presentation = "modal" }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null; products: ProductResponse[]; open: boolean; onClose: () => void; onReceived: () => void; presentation?: "modal" | "page" }) {
-  const [supplier, setSupplier] = useState(""); const [invoice, setInvoice] = useState(""); const [date, setDate] = useState("");
+  const [supplier, setSupplier] = useState(""); const [invoice, setInvoice] = useState(""); const [date, setDate] = useState(() => localDateValue());
   const [selectedProductId, setSelectedProductId] = useState("");
   const [lines, setLines] = useState<{ productId: string; name: string; quantity: number; unitCost: number }[]>([]);
   const [taxableAmount, setTaxableAmount] = useState("0");
@@ -33,7 +33,12 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const [pdf, setPdf] = useState<{ name: string; base64: string } | null>(null);
   const [pageFormOpen, setPageFormOpen] = useState(false);
   const [mobileHistoryFiltersOpen, setMobileHistoryFiltersOpen] = useState(false);
-  const [supplierMode, setSupplierMode] = useState<"existing" | "new">("existing");
+  const [supplierDialogOpen, setSupplierDialogOpen] = useState(false);
+  const [supplierNameDraft, setSupplierNameDraft] = useState("");
+  const [supplierCompanyDraft, setSupplierCompanyDraft] = useState("");
+  const [supplierPhoneDraft, setSupplierPhoneDraft] = useState("");
+  const [supplierAddressDraft, setSupplierAddressDraft] = useState("");
+  const [supplierSaving, setSupplierSaving] = useState(false);
   const csvInput = useRef<HTMLInputElement>(null);
   const key = context ? `pilot-purchase-pending-${context.tenantId}` : null;
   const filteredHistory = useMemo(() => history.filter(item => (!historyFrom || item.invoiceDate >= historyFrom) && (!historyTo || item.invoiceDate <= historyTo) && (!historySupplier.trim() || item.supplierName.toLowerCase().includes(historySupplier.trim().toLowerCase()) || item.invoiceNumber.toLowerCase().includes(historySupplier.trim().toLowerCase()))), [history, historyFrom, historyTo, historySupplier]);
@@ -59,7 +64,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     try {
       sessionStorage.setItem(key, JSON.stringify(command)); setPending(command);
       const result = await client.receivePurchase(command);
-      sessionStorage.removeItem(key); setPending(null); setLines([]); setSelectedProductId(""); setSupplier(""); setSupplierMode("existing"); setInvoice(""); setDate("");
+      sessionStorage.removeItem(key); setPending(null); setLines([]); setSelectedProductId(""); setSupplier(""); setInvoice(""); setDate(localDateValue());
       setTaxableAmount("0"); setCgstAmount("0"); setSgstAmount("0"); setIgstAmount("0"); setPaidAmount("0");
       setPdf(null);
       setMessage(result.idempotentReplay ? "This purchase was already recorded; stock was not added twice." : "Purchase received and stock updated.");
@@ -121,16 +126,44 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     try { const blob = await client.purchaseInvoice(id); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `pilot-purchase-${id}.pdf`; link.click(); URL.revokeObjectURL(url); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not download invoice PDF."); }
   }
+  async function createSupplier(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || !supplierNameDraft.trim()) return;
+    setSupplierSaving(true); setMessage("");
+    try {
+      const created = await client.createSupplier({ name: supplierNameDraft.trim(), companyName: supplierCompanyDraft.trim(), phone: supplierPhoneDraft.trim(), address: supplierAddressDraft.trim(), openingBalance: 0, openingBalanceDirection: "Debit" });
+      setSuppliers(current => [...current.filter(item => item.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name)));
+      setSupplier(created.name); setSupplierDialogOpen(false);
+      setSupplierNameDraft(""); setSupplierCompanyDraft(""); setSupplierPhoneDraft(""); setSupplierAddressDraft("");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not create supplier."); }
+    finally { setSupplierSaving(false); }
+  }
   return <>{open && <div className={presentation === "page" ? "purchase-page-shell" : "modal-shade"} onMouseDown={event => { if (presentation === "modal" && event.target === event.currentTarget && !busy) onClose(); }}><section role={presentation === "page" ? undefined : "dialog"} aria-modal={presentation === "page" ? undefined : true} aria-label="Purchases" className={`product-editor purchase-modal${presentation === "page" ? " purchase-page-feature" : ""}`}>
     {presentation === "page" ? <><PageHeader eyebrow="INVENTORY" title="Purchases" titleBadge={`${history.length} invoices`} description="Receive supplier invoices, add stock and track amounts due."
-      actions={<><Button onClick={() => csvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import purchase CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/><Button variant="primary" onClick={() => { setPageFormOpen(true); setMessage(""); }} disabled={!client}><Plus size={17}/>Add purchase</Button></>}/></> : <div className="panel-title"><div><h2>Record purchase</h2><p>Receive stock and enter the supplier invoice details.</p></div><button className="icon-button" aria-label="Close" onClick={onClose}><X size={18}/></button></div>}
-    {presentation !== "page" || pageFormOpen || pending ? <div className={presentation === "page" ? "purchase-entry-content" : ""}>
+      actions={<><Button onClick={() => csvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import purchase CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/><Button variant="primary" onClick={() => { setDate(localDateValue()); setPageFormOpen(true); setMessage(""); }} disabled={!client}><Plus size={17}/>Add purchase</Button></>}/></> : <div className="panel-title"><div><h2>Record purchase</h2><p>Receive stock and enter the supplier invoice details.</p></div><button className="icon-button" aria-label="Close" onClick={onClose}><X size={18}/></button></div>}
+    {presentation !== "page" || pageFormOpen || pending ? <div className={presentation === "page" && pageFormOpen ? "purchase-form-overlay" : ""} onMouseDown={event => { if (presentation === "page" && pageFormOpen && event.target === event.currentTarget && !busy) setPageFormOpen(false); }}>
+    <div className={presentation === "page" ? "purchase-entry-content" : ""} role={presentation === "page" && pageFormOpen ? "dialog" : undefined} aria-modal={presentation === "page" && pageFormOpen ? true : undefined} aria-label={presentation === "page" && pageFormOpen ? "Add purchase" : undefined}>
     {presentation === "page" && !pending && <div className="purchase-entry-heading"><div><h2>New supplier invoice</h2><p>Add invoice items, supplier details and payments.</p></div><button type="button" className="secondary-link" onClick={() => { setPageFormOpen(false); setMessage(""); }}>Close form</button></div>}
     {pending ? <div><p>A purchase may be awaiting confirmation: {pending.supplierName}, invoice {pending.invoiceNumber}. Retry the same request to avoid adding stock twice.</p><button disabled={busy} onClick={() => void send(pending)}>Retry purchase</button><button disabled={busy} onClick={() => { if (key) sessionStorage.removeItem(key); setPending(null); setMessage("Check purchase history before entering this invoice again."); void refresh(); }}>Clear pending after checking history</button></div> : <>
+      <div className="entry-form">
+        <fieldset className="entry-section purchase-top-details"><legend>1. Supplier and invoice</legend>
+          <label className="entry-wide">Supplier
+            <span className="purchase-supplier-control">
+              {presentation === "page" ? <select required value={supplier} onChange={event => setSupplier(event.target.value)}><option value="">Choose supplier</option>{suppliers.map(item => <option key={item.id} value={item.name}>{item.name}{item.companyName ? ` · ${item.companyName}` : ""}</option>)}</select> : <input required maxLength={160} list="purchase-supplier-options" value={supplier} onChange={event => setSupplier(event.target.value)} placeholder="Supplier name"/>}
+              <Button type="button" className="purchase-supplier-add" aria-label="Add supplier" title="Add supplier" onClick={() => { setSupplierNameDraft(""); setSupplierCompanyDraft(""); setSupplierPhoneDraft(""); setSupplierAddressDraft(""); setSupplierDialogOpen(true); }} disabled={!client}><Plus size={17}/></Button>
+            </span>
+            {presentation !== "page" && <datalist id="purchase-supplier-options">{suppliers.map(item => <option key={item.id} value={item.name}>{item.companyName}</option>)}</datalist>}
+          </label>
+          <label>Invoice number<input required maxLength={100} value={invoice} onChange={event => setInvoice(event.target.value)}/></label>
+          <label>Invoice date<input required type="date" value={date} onChange={event => setDate(event.target.value)}/></label>
+          <label className="entry-wide">Supplier GSTIN<input form="purchase-submit-form" name="supplierGstin" maxLength={15}/></label>
+          <label className="entry-wide">Invoice PDF (optional, up to 2 MB)<input form="purchase-submit-form" type="file" accept="application/pdf,.pdf" onChange={event => void selectPdf(event.target.files?.[0])}/>{pdf && <small>{pdf.name} · attached</small>}</label>
+        </fieldset>
+      </div>
       {/* The item inputs belong to their own form so Enter adds a line, not the whole invoice. */}
       <form id="purchase-line-form" onSubmit={addLine}/>
       <div className="entry-form">
-        <fieldset className="entry-section"><legend>1. Items</legend>
+        <fieldset className="entry-section"><legend>2. Items</legend>
           <div className="entry-wide"><span className="entry-picker-label">Item</span><ProductPicker products={products.filter(p => p.isActive && p.isStockTracked)} categoryNames={categoryNames} value={selectedProductId} onChange={setSelectedProductId} label="Search purchase items"/></div>
           <label>Quantity<input form="purchase-line-form" name="quantity" type="number" inputMode="decimal" min="0.001" step="0.001" required/></label>
           <label>Cost per unit (₹)<input form="purchase-line-form" name="unitCost" type="number" inputMode="decimal" min="0" step="0.01" required/></label>
@@ -141,11 +174,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
           {presentation !== "page" && <details className="entry-wide entry-more"><summary>Import items from CSV</summary><p>Columns: sku, quantity, unit_cost. <a download="pilot-purchase-template.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('sku,quantity,unit_cost\nP-EXAMPLE,10,45.00\n')}>Download template</a></p><input aria-label="Load purchase lines CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/></details>}
         </fieldset>
       </div>
-      <form className="entry-form" onSubmit={submit}>
-        <fieldset className="entry-section"><legend>2. Supplier and invoice</legend>
-          <label className="entry-wide">Supplier{presentation === "page" ? <select required value={supplierMode === "new" ? "__new__" : supplier} onChange={event => { if (event.target.value === "__new__") { setSupplierMode("new"); setSupplier(""); } else { setSupplierMode("existing"); setSupplier(event.target.value); } }}><option value="">Choose supplier</option>{suppliers.map(item => <option key={item.id} value={item.name}>{item.name}{item.companyName ? ` · ${item.companyName}` : ""}</option>)}<option value="__new__">+ Add new supplier</option></select> : null}{(presentation === "modal" || supplierMode === "new") && <input required maxLength={160} list={presentation === "modal" ? "purchase-supplier-options" : undefined} value={supplier} onChange={e => setSupplier(e.target.value)} placeholder={presentation === "page" ? "Enter new supplier name" : "Supplier name"}/ >}{presentation === "modal" && <datalist id="purchase-supplier-options">{suppliers.map(item => <option key={item.id} value={item.name}>{item.companyName}</option>)}</datalist>}</label><label>Invoice number<input required maxLength={100} value={invoice} onChange={e => setInvoice(e.target.value)}/></label><label>Invoice date<input required type="date" value={date} onChange={e => setDate(e.target.value)}/></label><label className="entry-wide">Supplier GSTIN<input name="supplierGstin" maxLength={15}/></label>
-          <label className="entry-wide">Invoice PDF (optional, up to 2 MB)<input type="file" accept="application/pdf,.pdf" onChange={event => void selectPdf(event.target.files?.[0])}/>{pdf && <small>{pdf.name} · attached</small>}</label>
-        </fieldset>
+      <form id="purchase-submit-form" className="entry-form" onSubmit={submit}>
         <fieldset className="entry-section"><legend>3. Tax and payment</legend>
           <label className="entry-wide">Taxable value<input name="taxableAmount" type="number" inputMode="decimal" min="0" step="0.01" value={taxableAmount} onChange={e => setTaxableAmount(e.target.value)} required/></label><label>CGST<input name="cgstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={cgstAmount} onChange={e => setCgstAmount(e.target.value)}/></label><label>SGST<input name="sgstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={sgstAmount} onChange={e => setSgstAmount(e.target.value)}/></label><label>IGST<input name="igstAmount" type="number" inputMode="decimal" min="0" step="0.01" value={igstAmount} onChange={e => setIgstAmount(e.target.value)}/></label><label>Paid now<input name="paidAmount" type="number" inputMode="decimal" min="0" step="0.01" value={paidAmount} onChange={e => setPaidAmount(e.target.value)}/></label><label>Payment method<select name="paidMethod"><option>Cash</option><option>UPI</option><option>Bank</option><option>Card</option></select></label>
           <label className="entry-check entry-wide"><input name="inputTaxCreditEligible" type="checkbox" defaultChecked/>ITC eligible as per invoice</label>
@@ -158,7 +187,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
       </form>
     </>}
     {message && (pending || presentation === "page" && !pageFormOpen) && <p role="status">{message}</p>}
-    </div> : null}
+    </div></div> : null}
     <details className={`purchase-history${mobileHistoryFiltersOpen ? " purchase-mobile-filters-open" : ""}`} open><summary>Purchase register ({filteredHistory.length})</summary>
       <div className="purchase-mobile-history-actions"><span>{filteredHistory.length} invoices</span><button type="button" onClick={() => setMobileHistoryFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</button></div>
       {mobileHistoryFiltersOpen && <button type="button" className="purchase-mobile-filter-backdrop" aria-label="Close purchase filters" onClick={() => setMobileHistoryFiltersOpen(false)}/>}
@@ -186,7 +215,17 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
         <div className="purchase-detail-footer"><span>Recorded {new Date(selectedPurchase.createdAtUtc).toLocaleString("en-IN")}</span>{history.find(item => item.id === selectedPurchase.id)?.invoiceAttachmentName && <button type="button" className="secondary-link" onClick={() => void downloadInvoice(selectedPurchase.id)}>Download attached invoice PDF</button>}</div>
       </section>}
     </details>
-    </section></div>}{/* Purchase history remains available in this compact form. */}</>;
+    </section></div>}
+    <Dialog open={presentation === "page" && supplierDialogOpen} onClose={() => setSupplierDialogOpen(false)} title="Add supplier" className="purchase-supplier-dialog" footer={<><Button onClick={() => setSupplierDialogOpen(false)} disabled={supplierSaving}>Cancel</Button><Button variant="primary" type="submit" form="purchase-supplier-form" disabled={supplierSaving || !supplierNameDraft.trim()}>{supplierSaving ? "Saving…" : "Save supplier"}</Button></>}>
+      <form id="purchase-supplier-form" className="purchase-supplier-fields" onSubmit={event => void createSupplier(event)}>
+        <Field label="Supplier name"><input required maxLength={160} autoComplete="organization" value={supplierNameDraft} onChange={event => setSupplierNameDraft(event.target.value)}/></Field>
+        <Field label="Business name"><input maxLength={160} autoComplete="organization" value={supplierCompanyDraft} onChange={event => setSupplierCompanyDraft(event.target.value)}/></Field>
+        <Field label="Phone"><input type="tel" maxLength={40} autoComplete="tel" value={supplierPhoneDraft} onChange={event => setSupplierPhoneDraft(event.target.value)}/></Field>
+        <Field label="Address"><textarea rows={3} maxLength={500} autoComplete="street-address" value={supplierAddressDraft} onChange={event => setSupplierAddressDraft(event.target.value)}/></Field>
+      </form>
+    </Dialog>
+    {/* Purchase history remains available in this compact form. */}</>;
 }
 
+function localDateValue(now = new Date()) { return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; }
 function formatPurchaseMoney(value: number) { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(value); }

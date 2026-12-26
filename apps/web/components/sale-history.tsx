@@ -50,7 +50,7 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
     }
     setPage(1); setQuery(params.toString()); setMobileFiltersOpen(false);
   }
-  return <section className={`history-section${mobileFiltersOpen ? " sales-mobile-filters-open" : ""}`} id="sales"><div className="sales-history-heading"><h2>Sales History</h2><button type="button" className="sales-mobile-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</button></div>
+  return <><div className="sales-history-heading"><h2>Sales History</h2><button type="button" className="sales-mobile-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</button></div><section className={`history-section${mobileFiltersOpen ? " sales-mobile-filters-open" : ""}`} id="sales">
     {mobileFiltersOpen && <button type="button" className="sales-mobile-filter-backdrop" aria-label="Close sales filters" onClick={() => setMobileFiltersOpen(false)}/>}
     <form className="history-filters" onSubmit={search}><div className="sales-mobile-filter-title"><strong>Filter sales</strong><button type="button" className="icon-button" aria-label="Close sales filters" onClick={() => setMobileFiltersOpen(false)}><X size={19}/></button></div><input name="invoice" aria-label="Invoice search" placeholder="Invoice"/>
       <label className="sales-date-filter"><span>From date</span><input name="fromUtc" aria-label="From date" type="datetime-local"/></label><label className="sales-date-filter"><span>To date</span><input name="toUtc" aria-label="To date" type="datetime-local"/></label>
@@ -71,5 +71,5 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
         <div className="sales-receipt-dialog-content"><ReceiptView sale={selected}/>{client && <RetailCorrections key={selected.id} client={client} sale={selected}/>}</div>
       </section>
     </div>}
-  </section>;
+  </section></>;
 }

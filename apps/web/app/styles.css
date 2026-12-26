@@ -135,6 +135,20 @@ main .workspace #sales .sales-history-table-sheet tbody td {
 }
 main .workspace #sales .sales-history-table-sheet tbody tr:nth-child(even) td { background: #f8faff; }
 main .workspace #sales .sales-history-table-sheet tbody tr:hover td { background: #f2f6ff; }
+main .workspace #sales .history-filters:not(.mobile-open) {
+  padding: 9px;
+  border: 1px solid #d7e1ef;
+  border-radius: 13px;
+  background: #f8faff;
+}
+main .workspace #sales .history-filters > input,
+main .workspace #sales .history-filters > select,
+main .workspace #sales .history-filters .sales-date-filter input {
+  border: 1px solid #d3deed;
+  border-radius: 11px;
+  background: #fbfcff;
+  color: #253550;
+}
 
 main .workspace .history-filters:not(.mobile-open) {
   padding: 9px;
@@ -183,4 +197,148 @@ main .workspace .report-filter-fields select:focus {
   main .workspace #sales .sales-history-table-sheet { border-radius: 10px; }
   main .workspace .history-filters:not(.mobile-open) { padding: 7px; border-radius: 11px; }
   main.admin-workspace .history-filters:not(.mobile-open) { padding: 7px; border-radius: 11px; }
+}
+
+/* Purchase entry is a focused dialog; supplier and invoice controls lead the flow. */
+.purchase-form-overlay {
+  position: fixed;
+  z-index: 500;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  overflow: auto;
+  background: rgba(15, 23, 42, .48);
+  backdrop-filter: blur(2px);
+}
+.purchase-form-overlay .purchase-entry-content {
+  width: min(980px, calc(100vw - 36px));
+  max-height: min(92dvh, 960px);
+  margin: 0;
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid #d2deed;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 72px rgba(15, 23, 42, .24);
+}
+.purchase-form-overlay .purchase-entry-heading {
+  position: sticky;
+  z-index: 4;
+  top: -18px;
+  margin: -18px -18px 14px;
+  padding: 15px 18px 12px;
+  border-bottom: 1px solid #e4eaf2;
+  background: #fff;
+}
+.purchase-form-overlay .purchase-entry-heading h2 { color: #16243e; font-size: 19px; }
+.purchase-form-overlay .purchase-entry-heading p { margin: 4px 0 0; color: #77849a; font-size: 13px; }
+.purchase-form-overlay .purchase-top-details { background: #f8faff; }
+.purchase-form-overlay .purchase-supplier-control { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 7px; min-width: 0; }
+.purchase-form-overlay .purchase-supplier-control .purchase-supplier-add { width: 44px; min-width: 44px; min-height: 46px; padding: 0; border-radius: 10px; }
+.purchase-supplier-dialog { width: min(520px, calc(100vw - 32px)); }
+.purchase-supplier-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.purchase-supplier-fields > :last-child { grid-column: 1 / -1; }
+.purchase-supplier-fields input,
+.purchase-supplier-fields textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid #d3deed; border-radius: 10px; background: #fbfcff; color: #253550; font-size: 15px; }
+.purchase-supplier-fields textarea { min-height: 82px; resize: vertical; }
+
+@media (max-width: 720px) {
+  .purchase-form-overlay { align-items: stretch; padding: 0; }
+  .purchase-form-overlay .purchase-entry-content {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+  }
+  .purchase-form-overlay .purchase-entry-heading { top: -12px; margin: -12px -12px 10px; padding: 12px; }
+  .purchase-form-overlay .purchase-entry-heading .secondary-link { min-height: 38px; padding-inline: 10px; }
+  .purchase-form-overlay .purchase-top-details { grid-template-columns: minmax(0,1fr); }
+  .purchase-form-overlay .purchase-top-details > .entry-wide { grid-column: 1; }
+  .purchase-supplier-dialog { width: calc(100vw - 24px); }
+  .purchase-supplier-fields { grid-template-columns: minmax(0,1fr); }
+  .purchase-supplier-fields > :last-child { grid-column: auto; }
+}
+
+/* Sales uses the same open sheet and page pagination as the Items catalogue. */
+.sell-workspace > .sales-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 0 10px;
+}
+.sell-workspace > .sales-history-heading h2 { margin: 0; color: #16243e; font-size: 18px; }
+.sell-workspace > #sales.history-section {
+  display: flex;
+  height: auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.sell-workspace > #sales .history-filters:not(.mobile-open) {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(120px,1.2fr) repeat(2,minmax(150px,1fr)) repeat(3,minmax(120px,.8fr)) auto;
+  align-items: end;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.sell-workspace > #sales .history-filters > input,
+.sell-workspace > #sales .history-filters > select,
+.sell-workspace > #sales .history-filters .sales-date-filter input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #dbe4f0;
+  border-radius: 10px;
+  background: #fff;
+}
+.sell-workspace > #sales .sales-history-table-sheet {
+  flex: 0 0 auto;
+  width: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  overscroll-behavior: auto;
+  border: 1px solid #d7e1ef;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(24, 45, 78, .045);
+}
+.sell-workspace > #sales .sales-history-table-sheet table { width: 100%; min-width: 0; table-layout: fixed; }
+.sell-workspace > #sales .sales-history-table-sheet thead th { position: static; padding: 11px 12px; }
+.sell-workspace > #sales .sales-history-table-sheet tbody td { height: auto; padding: 12px; }
+.sell-workspace > #sales .sales-history-table-sheet tbody tr td { border-radius: 0 !important; }
+.sell-workspace > #sales .sales-history-table-sheet tbody tr:last-child td { border-bottom: 0; }
+.sell-workspace > #sales .sales-history-date { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sell-workspace > #sales > .toolbar { justify-content: flex-start; gap: 8px; margin: 0; }
+
+@media (max-width: 1100px) {
+  .sell-workspace > #sales .history-filters:not(.mobile-open) { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .sell-workspace > #sales .history-filters > input[name="invoice"] { grid-column: span 2; }
+  .sell-workspace > #sales .history-filters > button { grid-column: span 4; }
+}
+@media (max-width: 720px) {
+  .sell-workspace > .sales-history-heading { margin: 12px 0 8px; }
+  .sell-workspace > .sales-history-heading .sales-mobile-filter-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 10px; border: 1px solid #d8e1ed; border-radius: 9px; background: #fff; color: #2d4d83; font-size: 12px; font-weight: 700; }
+  .sell-workspace > #sales.history-section { gap: 10px; }
+  .sell-workspace > #sales .history-filters:not(.mobile-open) { display: none !important; }
+  .sell-workspace > #sales .sales-history-table-sheet { overflow: visible; border-radius: 10px; }
+  .sell-workspace > #sales .sales-history-table-sheet table { width: 100%; min-width: 0; table-layout: fixed; }
+  .sell-workspace > #sales .sales-history-table-sheet tbody td { min-height: 42px; padding: 8px; }
+  .sell-workspace > #sales .sales-history-date { align-items: flex-start; flex-direction: column; gap: 2px; }
 }
