@@ -32,11 +32,18 @@ function ReportVisualizations({ data }: { data: ReportVisualData }) {
   const donutTotal = data.donut.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
   const circumference = 2 * Math.PI * 40;
   const formatValue = (value: number) => data.valueKind === "money" ? formatMoney(value) : value.toLocaleString("en-IN", { maximumFractionDigits: 1 });
-  const legend = [...new Map([...data.rows.flatMap(row => row.segments), ...data.donut].filter(segment => segment.value > 0).map(segment => [segment.label, segment])).values()];
-  return <section className="report-visualizations" aria-label={`${data.barTitle} and ${data.donutTitle}`}>
-    <article className="report-chart-panel">
+  const legend = [...new Map(data.rows.flatMap(row => row.segments).filter(segment => segment.value > 0).map(segment => [segment.label, segment])).values()];
+  const useVertical = data.rows.length > 3 || data.rows.reduce((count, row) => count + row.segments.length, 0) > 8;
+  return <section className={`report-visualizations${useVertical ? " report-visualizations-wide" : ""}`} aria-label={`${data.barTitle} and ${data.donutTitle}`}>
+    <article className={`report-chart-panel${useVertical ? " report-chart-panel-wide" : ""}`}>
       <header><div><h3>Bar chart</h3><p>{data.barTitle}</p></div><span>{data.rows.length} groups</span></header>
-      {data.rows.length && maxValue > 0 ? <div className="report-chart-bars">{data.rows.map((row, index) => {
+      {data.rows.length && maxValue > 0 && useVertical ? <div className="report-vertical-scroll"><div className="report-vertical-chart">{data.rows.map((row, index) => <div className="report-vertical-group" key={`${row.label}-${index}`}>
+        <div className="report-vertical-bars">{row.segments.map(segment => <div className="report-vertical-column" key={segment.label}>
+          <span className="report-vertical-value">{formatValue(segment.value)}</span>
+          <div className="report-vertical-track" role="img" aria-label={`${row.label}, ${segment.label}: ${formatValue(segment.value)}`}><span style={{ height: `${Math.max(0, segment.value) / maxValue * 100}%`, backgroundColor: segment.color }}/></div>
+        </div>)}</div>
+        <span className="report-vertical-label" title={row.label}>{row.label}</span>
+      </div>)}</div></div> : data.rows.length && maxValue > 0 ? <div className="report-chart-bars">{data.rows.map((row, index) => {
         return <div className="report-chart-bar-group" key={`${row.label}-${index}`}><span className="report-chart-group-label" title={row.label}>{row.label}</span>{row.segments.map(segment => <div className="report-chart-bar-row" key={segment.label}>
           <span className="report-chart-bar-label" title={segment.label}>{segment.label}</span>
           <div className="report-chart-track" role="img" aria-label={`${row.label}, ${segment.label}: ${formatValue(segment.value)}`}><span style={{ width: `${Math.max(0, segment.value) / maxValue * 100}%`, backgroundColor: segment.color }}/></div>

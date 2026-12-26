@@ -538,6 +538,16 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
 .reports-workspace .report-chart-group-label { color: #243c60; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
 .reports-workspace .report-chart-bar-row { grid-template-columns: minmax(70px, 108px) minmax(40px, 1fr) auto; }
 .reports-workspace .report-chart-bar-row > strong { overflow: visible; text-overflow: clip; }
+.report-visualizations-wide .report-chart-panel-wide { grid-column: 1 / -1; }
+.report-vertical-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; }
+.report-vertical-chart { display: flex; align-items: end; gap: 14px; width: max-content; min-width: 100%; padding: 4px 2px 0; }
+.report-vertical-group { display: grid; flex: 1 0 auto; min-width: 115px; gap: 7px; text-align: center; }
+.report-vertical-bars { display: flex; align-items: end; justify-content: center; gap: 8px; height: 200px; padding-bottom: 3px; border-bottom: 1px solid #dce5f0; }
+.report-vertical-column { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; justify-content: end; width: 75px; height: 100%; gap: 5px; }
+.report-vertical-value { color: #233650; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report-vertical-track { display: flex; align-items: end; justify-content: center; width: 100%; height: 165px; }
+.report-vertical-track > span { display: block; width: min(38px, 75%); min-height: 0; border-radius: 4px 4px 0 0; }
+.report-vertical-label { display: block; max-width: 180px; overflow: hidden; color: #52627a; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .reports-workspace .report-detail-dialog .report-filter-panel { gap: 6px; padding: 8px 10px; margin-bottom: 10px; }
 .reports-workspace .report-detail-dialog .report-filter-heading-copy { display: none; }
 .reports-workspace .report-detail-dialog .report-filter-heading { display: flex; min-width: 0; }
@@ -566,4 +576,7 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-heading-copy { display: grid; }
   .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields :is(input, select) { height: 42px; min-height: 42px; font-size: 16px; }
   .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields > :is(label, .ui-field) { flex: 0 0 145px; min-width: 145px; }
+  .report-vertical-group { min-width: 95px; }
+  .report-vertical-column { width: 67px; }
+  .report-vertical-bars { gap: 4px; }
 }
