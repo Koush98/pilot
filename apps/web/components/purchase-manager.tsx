@@ -4,9 +4,11 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BootstrapResponse, ProductResponse, PurchaseCommand, PurchaseDetail, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, createClient } from "../lib/api";
 import { FileUp, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Button, PageHeader } from "./ui";
+import { ProductPicker } from "./product-picker";
 
 export function PurchaseManager({ client, context, products, open, onClose, onReceived, presentation = "modal" }: { client: ReturnType<typeof createClient> | null; context: BootstrapResponse | null; products: ProductResponse[]; open: boolean; onClose: () => void; onReceived: () => void; presentation?: "modal" | "page" }) {
   const [supplier, setSupplier] = useState(""); const [invoice, setInvoice] = useState(""); const [date, setDate] = useState("");
+  const [selectedProductId, setSelectedProductId] = useState("");
   const [lines, setLines] = useState<{ productId: string; name: string; quantity: number; unitCost: number }[]>([]);
   const [taxableAmount, setTaxableAmount] = useState("0");
   const [cgstAmount, setCgstAmount] = useState("0");
@@ -44,11 +46,12 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   }, [client, key]);
   function addLine(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const data = new FormData(e.currentTarget);
-    const product = products.find(p => p.id === data.get("productId")); const quantity = Number(data.get("quantity")); const unitCost = Number(data.get("unitCost"));
-    if (!product || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) return;
+    const product = products.find(p => p.id === selectedProductId); const quantity = Number(data.get("quantity")); const unitCost = Number(data.get("unitCost"));
+    if (!product) { setMessage("Search for and select an item first."); return; }
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) { setMessage("Enter a valid quantity and unit cost."); return; }
     if (lines.some(l => l.productId === product.id)) { setMessage("This product is already in the invoice. Remove it before changing the quantity."); return; }
     const next = [...lines, { productId: product.id, name: product.name, quantity, unitCost }];
-    setLines(next); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2)); setMessage(""); e.currentTarget.reset();
+    setLines(next); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2)); setSelectedProductId(""); setMessage(""); e.currentTarget.reset();
   }
   async function send(command: PurchaseCommand) {
     if (!client || !key) return;
@@ -56,7 +59,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     try {
       sessionStorage.setItem(key, JSON.stringify(command)); setPending(command);
       const result = await client.receivePurchase(command);
-      sessionStorage.removeItem(key); setPending(null); setLines([]); setSupplier(""); setSupplierMode("existing"); setInvoice(""); setDate("");
+      sessionStorage.removeItem(key); setPending(null); setLines([]); setSelectedProductId(""); setSupplier(""); setSupplierMode("existing"); setInvoice(""); setDate("");
       setTaxableAmount("0"); setCgstAmount("0"); setSgstAmount("0"); setIgstAmount("0"); setPaidAmount("0");
       setPdf(null);
       setMessage(result.idempotentReplay ? "This purchase was already recorded; stock was not added twice." : "Purchase received and stock updated.");
@@ -85,7 +88,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
       if ((skuIndex < 0 && nameIndex < 0) || quantityIndex < 0 || rows.length > 100) throw new Error("CSV needs sku or name and quantity columns, with up to 100 rows.");
       const next = rows.map((row, index) => { const cells = split(row); const code = (cells[skuIndex >= 0 ? skuIndex : nameIndex] ?? "").toLowerCase(); const matches = products.filter(product => skuIndex >= 0 ? product.sku.toLowerCase() === code : product.name.toLowerCase() === code); if (matches.length > 1) throw new Error(`Row ${index + 2}: item name matches multiple products. Use the SKU instead.`); const item = matches[0]; const quantity = Number(cells[quantityIndex]); const unitCost = Number(cells[costIndex] || 0); if (!item || quantity <= 0 || !Number.isFinite(quantity) || unitCost < 0 || !Number.isFinite(unitCost)) throw new Error(`Invalid item or quantity on CSV row ${index + 2}.`); return { productId: item.id, name: item.name, quantity, unitCost }; });
       if (new Set(next.map(line => line.productId)).size !== next.length) throw new Error("Each product may appear once in this purchase CSV.");
-      setLines(next); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2)); setMessage(`${next.length} invoice lines loaded from ${file.name}.`); if (presentation === "page") setPageFormOpen(true);
+      setLines(next); setSelectedProductId(""); setTaxableAmount(next.reduce((sum, line) => sum + line.quantity * line.unitCost, 0).toFixed(2)); setMessage(`${next.length} invoice lines loaded from ${file.name}.`); if (presentation === "page") setPageFormOpen(true);
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not read purchase CSV."); }
   }
   async function selectPdf(file?: File) {
@@ -128,7 +131,7 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
       <form id="purchase-line-form" onSubmit={addLine}/>
       <div className="entry-form">
         <fieldset className="entry-section"><legend>1. Items</legend>
-          <label className="entry-wide">Product<select form="purchase-line-form" name="productId" required>{products.filter(p => p.isActive && p.isStockTracked).map(p => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}</select></label>
+          <div className="entry-wide"><span className="entry-picker-label">Item</span><ProductPicker products={products.filter(p => p.isActive && p.isStockTracked)} categoryNames={categoryNames} value={selectedProductId} onChange={setSelectedProductId} label="Search purchase items"/></div>
           <label>Quantity<input form="purchase-line-form" name="quantity" type="number" inputMode="decimal" min="0.001" step="0.001" required/></label>
           <label>Cost per unit (₹)<input form="purchase-line-form" name="unitCost" type="number" inputMode="decimal" min="0" step="0.01" required/></label>
           <button form="purchase-line-form" className="secondary-link entry-wide" disabled={!products.length || busy}><Plus size={17}/>Add item to invoice</button>

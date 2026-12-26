@@ -2116,7 +2116,7 @@
 @media screen and (max-width: 720px) {
   .app-frame:not(.public-frame):has(.pos) { height: 100dvh; min-height: 0; grid-template-rows: 52px minmax(0,1fr); overflow: hidden; }
   .app-main:has(.pos) { grid-row: 2; height: 100%; min-height: 0; padding: 0 !important; overflow: hidden; }
-  .pos { height: 100%; min-height: 0; gap: 0; padding: 4px 6px max(3px, env(safe-area-inset-bottom, 0px)); }
+  .pos { height: 100%; min-height: 0; gap: 0; padding: 4px 6px 0; }
   .pos-page-heading { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pos .pos-workspace { display: flex !important; flex: 1 1 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; }
   .pos .current-bill-panel { flex: 1 1 0; width: 100% !important; height: auto !important; min-height: 0; max-height: none; margin: 0; border-radius: 10px; }
@@ -2131,4 +2131,27 @@
   .pos .current-bill-panel .mobile-bill-customer-controls .customer-picker-add { box-sizing: border-box; width: 40px; min-width: 40px !important; height: 38px; min-height: 38px !important; border-radius: 8px; }
   .pos .current-bill-panel .bill-cart-wrap { flex: 1 1 0; min-height: 64px; margin: 4px 6px 0; }
   .pos .current-bill-panel .cart-count { margin: 2px 7px; line-height: 1.2; }
+  .pos .current-bill-panel { padding-bottom: 0 !important; border-radius: 10px 10px 0 0; }
+}
+
+/* Keep the desktop payment actions compact and prevent their labels from colliding. */
+@media screen and (min-width: 1024px) {
+  .pos .current-bill-panel .payment-actions {
+    display: grid;
+    grid-template-columns: minmax(84px, .72fr) minmax(112px, 1.28fr);
+    width: min(100%, 226px);
+    min-width: 0;
+    justify-self: end;
+    gap: 6px;
+  }
+  .pos .current-bill-panel .payment-actions button {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pos .current-bill-panel .payment-actions .split-payment { gap: 4px; white-space: nowrap; }
+  .pos .current-bill-panel .payment-actions .bill-save { width: 100%; white-space: nowrap; }
+  .pos .current-bill-panel .payment-actions .bill-save-full { overflow: hidden; text-overflow: ellipsis; }
 }

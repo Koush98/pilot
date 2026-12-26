@@ -4,6 +4,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Boxes, ClipboardCheck, FileUp, Plus, X } from "lucide-react";
 import { BootstrapResponse, InventoryWarehouseResponse, ProductResponse, StockBalanceResponse, SupplierResponse, createClient } from "../lib/api";
 import { Button, PageHeader } from "./ui";
+import { ProductPicker } from "./product-picker";
 
 type OpeningRow = { productId: string; quantity: number; unitCost: number };
 function csvCells(line: string) {
@@ -23,6 +24,7 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
   const [warehouses, setWarehouses] = useState<InventoryWarehouseResponse[]>([]);
   const [stockBalances, setStockBalances] = useState<StockBalanceResponse[]>([]);
+  const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
   const [transferRequestId, setTransferRequestId] = useState("");
   const [countRequestId, setCountRequestId] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
@@ -30,8 +32,9 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
   const [active, setActive] = useState<"opening" | "transfer" | "count" | null>(null);
   const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<OpeningRow[]>([]); const [fileName, setFileName] = useState("");
+  const [openingProductId, setOpeningProductId] = useState("");
   const openingCsvInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const [supplierRows, warehouseRows, balanceRows] = await Promise.all([client!.suppliers(), client!.inventoryWarehouses(), client!.inventoryBalances()]); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); setWarehouses(warehouseRows); setStockBalances(balanceRows); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
+  useEffect(() => { if (!client) return; let cancelled = false; async function load() { const all: ProductResponse[] = []; for (let page = 1; ; page++) { const response = await client!.productPage("", page, 100); all.push(...response.items); if (!response.items.length || all.length >= response.totalCount) break; } const [supplierRows, warehouseRows, balanceRows, categories] = await Promise.all([client!.suppliers(), client!.inventoryWarehouses(), client!.inventoryBalances(), client!.categories()]); if (!cancelled) { setProducts(all); setSuppliers(supplierRows); setWarehouses(warehouseRows); setStockBalances(balanceRows); setCategoryNames(Object.fromEntries(categories.map(category => [category.id, category.name]))); setSupplierLoading(false); } } void load().catch(e => { if (!cancelled) { setError(e.message); setSupplierLoading(false); } }); return () => { cancelled = true; }; }, [client]);
   async function chooseCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; setRows([]); setFileName(""); setMessage("");
     if (!file || !client) return;
@@ -52,19 +55,20 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
         return { productId: product.id, quantity, unitCost };
       });
       if (new Set(parsed.map(row => row.productId)).size !== parsed.length) throw new Error("Each item must appear only once in the opening stock CSV.");
-      setRows(parsed); setFileName(file.name); setError(""); setMessage(`${parsed.length} stock rows ready.`); setActive("opening");
+      setRows(parsed); setOpeningProductId(""); setFileName(file.name); setError(""); setMessage(`${parsed.length} stock rows ready.`); setActive("opening");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not read opening stock CSV."); }
   }
   async function saveOpening(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!client || !context) return;
     const form = event.currentTarget; const data = new FormData(form);
-    const oneRow = rows.length ? rows : [{ productId: String(data.get("productId")), quantity: Number(data.get("quantity")), unitCost: Number(data.get("unitCost") || 0) }];
+    if (!rows.length && !openingProductId) { setError("Search for and select an item first."); return; }
+    const oneRow = rows.length ? rows : [{ productId: openingProductId, quantity: Number(data.get("quantity")), unitCost: Number(data.get("unitCost") || 0) }];
     setBusy(true); setError(""); setMessage("");
     let completed = 0;
     try {
       for (const row of oneRow) { await client.openingStock({ locationId: context.locationId, warehouseId: context.warehouseId, ...row }); completed++; }
-      setMessage(`${oneRow.length} opening stock ${oneRow.length === 1 ? "entry" : "entries"} saved.`); setRows([]); setFileName(""); form.reset();
-    } catch (e) { setRows([]); setFileName(""); setError(`${completed} entries were saved. ${e instanceof Error ? e.message : "Could not save opening stock."} Check stock balances before trying again; the last entry may have been saved.`); }
+      setMessage(`${oneRow.length} opening stock ${oneRow.length === 1 ? "entry" : "entries"} saved.`); setRows([]); setOpeningProductId(""); setFileName(""); form.reset();
+    } catch (e) { setRows([]); setOpeningProductId(""); setFileName(""); setError(`${completed} entries were saved. ${e instanceof Error ? e.message : "Could not save opening stock."} Check stock balances before trying again; the last entry may have been saved.`); }
     finally { setBusy(false); }
   }
   async function saveTransfer(event: FormEvent<HTMLFormElement>) {
@@ -112,7 +116,7 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
 
   async function refreshSuppliers() { if (!client) return; setSupplierLoading(true); try { setSuppliers(await client.suppliers()); } catch (e) { setError(e instanceof Error ? e.message : "Could not refresh supplier balances."); } finally { setSupplierLoading(false); } }
   const visibleSuppliers = suppliers.filter(item => `${item.name} ${item.companyName} ${item.phone ?? ""}`.toLowerCase().includes(supplierSearch.trim().toLowerCase()));
-  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setFileName(""); }
+  function close() { if (busy) return; setActive(null); setError(""); setMessage(""); setRows([]); setOpeningProductId(""); setFileName(""); }
   return <section id="inventory" className={`history-section stock-workspace stock-mode-${mode}`}>
     {mode === "opening" ? <><PageHeader eyebrow="INVENTORY" title="Opening stock" description="Set starting quantities for items already on hand."
       actions={<><Button onClick={() => openingCsvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={openingCsvInput} className="stock-hidden-file" aria-label="Import opening stock CSV" type="file" accept=".csv,text/csv" onChange={event => void chooseCsv(event)}/><Button variant="primary" onClick={() => { setActive("opening"); setError(""); setMessage(""); }} disabled={!client}><Plus size={17}/>Add opening stock</Button></>} />
@@ -127,7 +131,7 @@ export function InventoryManager({ client, context, mode = "hub" }: { client: Re
     {active === "opening" && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><section role="dialog" aria-modal="true" aria-label="Opening stock" className="product-editor stock-entry-modal opening-entry"><div className="panel-title"><div><h2>Opening stock</h2><p>Set the quantity currently on hand.</p></div><button className="icon-button" type="button" aria-label="Close" onClick={close}><X size={18}/></button></div>
       <form className="entry-form" onSubmit={saveOpening}>
         <div className="entry-section">
-          <label className="entry-wide">Item<select name="productId" required disabled={Boolean(rows.length)}>{products.map(product => <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>)}</select></label>
+          <div className="entry-wide">{rows.length ? <div className="product-picker-selected"><span><strong>{rows.length} items loaded from CSV</strong><small>{fileName}</small></span><button type="button" onClick={() => { setRows([]); setFileName(""); setMessage(""); }}>Choose item instead</button></div> : <><span className="entry-picker-label">Item</span><ProductPicker products={products} categoryNames={categoryNames} value={openingProductId} onChange={setOpeningProductId} label="Search opening stock items"/></>}</div>
           <label>Quantity on hand<input name="quantity" type="number" inputMode="decimal" min="0.001" step="0.001" required placeholder="0" disabled={Boolean(rows.length)}/></label>
           <label>Cost per unit (₹)<input name="unitCost" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" disabled={Boolean(rows.length)}/></label>
         </div>
