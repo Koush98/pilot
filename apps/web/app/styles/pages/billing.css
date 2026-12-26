@@ -2142,6 +2142,7 @@
     column-gap: 4px;
   }
   .pos .current-bill-panel .bill-row-head {
+    grid-template-rows: none;
     min-height: 30px;
     padding-inline: 8px;
     font-size: 10px;
@@ -2242,6 +2243,47 @@
     background: #fff2f2;
     color: #b43b41;
   }
+  .pos .current-bill-panel > .panel-title {
+    min-height: 38px;
+    margin-inline: 12px;
+    padding: 0;
+  }
+  .pos .current-bill-panel > .panel-title h2 { font-size: 15px; }
+  .pos .current-bill-panel .desktop-bill-customer-controls { margin: 6px 10px 0; }
+  .pos .current-bill-panel .desktop-bill-customer-controls .customer-picker { gap: 6px; }
+  .pos .current-bill-panel .desktop-bill-customer-controls .customer-select,
+  .pos .current-bill-panel .desktop-bill-customer-controls .customer-picker-add { height: 34px; min-height: 34px !important; }
+  .pos .current-bill-panel .bill-cart-wrap { margin-top: 5px; }
+  .pos .current-bill-panel .payment-panel legend {
+    display: block !important;
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 650;
+  }
+  .pos .current-bill-panel .payment-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(100px, .58fr);
+    align-items: end;
+    gap: 7px;
+  }
+  .pos .current-bill-panel .payment-methods {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    min-width: 0;
+  }
+  .pos .current-bill-panel .payment-methods button {
+    min-width: 0;
+    min-height: 34px !important;
+    padding-inline: 3px;
+    border-radius: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .pos .current-bill-panel .mobile-payment-select { display: none !important; }
   .pos .current-bill-panel .payment-actions {
     display: grid;
     grid-template-columns: minmax(84px, .72fr) minmax(112px, 1.28fr);
@@ -2257,7 +2299,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .pos .current-bill-panel .payment-actions .split-payment { gap: 4px; white-space: nowrap; }
+  .pos .current-bill-panel .payment-actions .split-payment { min-height: 32px !important; gap: 3px; padding-inline: 2px; font-size: 10px; white-space: nowrap; }
   .pos .current-bill-panel .payment-actions .bill-save { width: 100%; white-space: nowrap; }
   .pos .current-bill-panel .payment-actions .bill-save-full { overflow: hidden; text-overflow: ellipsis; }
 }
