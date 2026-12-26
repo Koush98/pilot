@@ -239,3 +239,26 @@
   .reports-workspace.report-open .report-detail-dialog .ui-dialog-header { padding: 10px 12px; }
   .reports-workspace.report-open .report-detail-dialog .ui-dialog-body { padding: 10px 11px 14px; }
 }
+
+@media (max-width: 720px) {
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-heading { display: grid; grid-template-columns: minmax(0,1fr) 40px; align-items: center; gap: 8px; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-heading-copy { min-width: 0; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-presets { grid-column: 1 / -1; width: 100%; justify-content: flex-start; overflow-x: auto; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; gap: 10px; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields > label,
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields > .ui-field { min-width: 0; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields > label:has(input[placeholder="Any supplier"]) { grid-column: 1 / -1; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields input,
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-fields select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-actions { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .reports-workspace .report-detail-dialog.mobile-filter-open .report-filter-actions button { min-width: 0; min-height: 44px; }
+}
+
+@media (min-width: 721px) {
+  .reports-workspace .report-detail-dialog .report-filter-heading { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 12px; }
+  .reports-workspace .report-detail-dialog .report-presets { grid-column: 2; justify-content: flex-end; width: 100%; }
+  .reports-workspace .report-detail-dialog .mobile-report-filter-close { display: none !important; }
+  .reports-workspace .report-detail-dialog .report-filter-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,155px),1fr)); align-items: end; gap: 10px; }
+  .reports-workspace .report-detail-dialog .report-filter-actions { display: flex; align-items: end; justify-content: stretch; gap: 7px; }
+  .reports-workspace .report-detail-dialog .report-filter-actions button { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
+}
