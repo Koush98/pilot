@@ -2303,3 +2303,83 @@
   .pos .current-bill-panel .payment-actions .bill-save { width: 100%; white-space: nowrap; }
   .pos .current-bill-panel .payment-actions .bill-save-full { overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Final desktop overrides: header rows and checkout controls must not inherit
+   the two-line cart layout or shrink below their usable width. */
+@media screen and (min-width: 1024px) {
+  .pos .current-bill-panel .bill-row-head {
+    grid-template-rows: none !important;
+    height: 30px;
+    min-height: 30px !important;
+    padding-block: 0 !important;
+  }
+  .pos .current-bill-panel .bill-row:not(.bill-row-head) {
+    grid-template-rows: minmax(20px, auto) 40px;
+  }
+  .pos .current-bill-panel .bill-row:not(.bill-row-head) .bill-discount {
+    padding-inline: 4px;
+    font-size: 11px !important;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel {
+    box-sizing: border-box;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel > legend,
+  .pos .current-bill-panel .bill-foot .payment-panel > .payment-row,
+  .pos .current-bill-panel .bill-foot .payment-panel > .payment-settlement,
+  .pos .current-bill-panel .bill-foot .payment-panel > .payment-actions,
+  .pos .current-bill-panel .bill-foot .payment-panel > .payment-error {
+    grid-column: 1 / -1 !important;
+    min-width: 0;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel > .payment-row {
+    box-sizing: border-box;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(104px, 118px) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    align-items: end;
+    gap: 8px;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel .payment-methods {
+    box-sizing: border-box;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 5px;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel .payment-methods button {
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-width: 0 !important;
+    padding-inline: 3px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel .paid-now-control {
+    box-sizing: border-box;
+    display: grid;
+    width: 100%;
+    min-width: 0;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel .payment-actions {
+    grid-template-columns: minmax(88px, .72fr) minmax(132px, 1.28fr);
+    width: min(100%, 240px);
+    gap: 5px;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel .split-payment {
+    gap: 2px;
+    padding-inline: 3px;
+    font-size: 10px;
+    letter-spacing: -.15px;
+  }
+  .pos .current-bill-panel .bill-foot .payment-panel .split-payment svg { width: 12px; height: 12px; }
+  .pos .current-bill-panel .bill-foot .payment-panel .bill-save { padding-inline: 5px; font-size: 10px; }
+}
