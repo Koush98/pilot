@@ -342,3 +342,43 @@ main .workspace .report-filter-fields select:focus {
   .sell-workspace > #sales .sales-history-table-sheet tbody td { min-height: 42px; padding: 8px; }
   .sell-workspace > #sales .sales-history-date { align-items: flex-start; flex-direction: column; gap: 2px; }
 }
+
+/* Square corners for all filter controls and data sheet surfaces. */
+main :is(.workspace, .admin-workspace) :is(
+  .table-scroll,
+  .items-table-scroll,
+  .party-register-sheet,
+  .sales-history-table-sheet,
+  .history-filters,
+  .admin-filters,
+  .purchase-register-filters,
+  .report-filter-panel,
+  .report-mobile-select,
+  .ui-data-table,
+  .ui-sheet
+) {
+  border-radius: 0 !important;
+}
+main.admin-workspace :is(.table-scroll, .history-filters, .admin-filters, .ui-data-table, .ui-sheet) { border-radius: 0 !important; }
+main :is(.workspace, .admin-workspace) :is(
+  .item-filter-control select,
+  .item-clear-filters,
+  .item-search input,
+  .history-filters input,
+  .history-filters select,
+  .report-filter-panel input,
+  .report-filter-panel select,
+  .report-filter-panel button,
+  .report-presets button,
+  .report-detail-actions button,
+  .purchase-register-filters input,
+  .purchase-register-filters select,
+  .purchase-register-filters button,
+  .attendance-date-field input,
+  .payslip-actions input,
+  .sales-mobile-filter-trigger,
+  .admin-mobile-filter-trigger
+) {
+  border-radius: 0 !important;
+}
+main.admin-workspace :is(.history-filters input, .history-filters select, .admin-filters input, .admin-filters select, .admin-mobile-filter-trigger) { border-radius: 0 !important; }
