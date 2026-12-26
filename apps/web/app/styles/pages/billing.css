@@ -1188,7 +1188,6 @@
   .current-bill-panel .bill-qty input { min-height: 40px !important; font-size: 15px !important; }
   .current-bill-panel .bill-remove { width: 44px; min-width: 44px !important; min-height: 44px !important; }
   .current-bill-panel .cart-count { flex: 0 0 auto; margin: 0 2px; font-size: 13px; }
-  .current-bill-panel .bill-foot { display: none !important; }
   .mobile-pay-bar {
     position: fixed;
     z-index: 40;
@@ -2015,4 +2014,35 @@
   .current-bill-panel .bill-price::-webkit-outer-spin-button,
   .current-bill-panel .bill-qty input::-webkit-inner-spin-button,
   .current-bill-panel .bill-qty input::-webkit-outer-spin-button { margin: 0; appearance: none; }
+}
+
+.bill-edit-mobile { display: none; }
+
+/* Phone bill: keep checkout in view and show editable details on demand. */
+@media screen and (max-width: 720px) {
+  .pos .current-bill-panel { min-height: 0; }
+  .pos .current-bill-panel .bill-cart-wrap { flex: 1 1 0; min-height: 64px; }
+  .pos .current-bill-panel .bill-foot { position: relative; bottom: auto; display: flex !important; flex: 0 0 auto; max-height: min(52dvh, 340px); overflow-x: hidden; overflow-y: auto; margin: 0; padding: 7px 9px calc(8px + env(safe-area-inset-bottom, 0px)); border-radius: 0; box-shadow: none; }
+  .pos .current-bill-panel .bill-foot .payment-panel { display: grid; width: 100%; gap: 5px; }
+  .pos .current-bill-panel .bill-foot .payment-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; }
+  .pos .current-bill-panel .bill-foot .payment-methods { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
+  .pos .current-bill-panel .bill-foot .payment-methods button { width: 100%; min-width: 0; padding-inline: 2px; white-space: nowrap; }
+  .pos .current-bill-panel .bill-foot .paid-now-control { display: grid; grid-template-columns: minmax(0,1fr) minmax(85px,110px); align-items: center; gap: 7px; color: #263550; }
+  .pos .current-bill-panel .bill-foot .payment-actions { display: grid; grid-template-columns: minmax(0,.65fr) minmax(0,1.35fr); gap: 6px; }
+  .pos .current-bill-panel .bill-foot .payment-actions button { width: 100%; height: auto; }
+  .pos .current-bill-panel .bill-row { display: grid; grid-template-columns: minmax(0,1fr) 76px 42px 32px !important; grid-template-rows: auto !important; align-items: center; gap: 5px !important; min-height: 42px !important; padding: 5px 4px; }
+  .pos .current-bill-panel .bill-row-item { display: contents !important; }
+  .pos .current-bill-panel .bill-row-item > strong { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; font-size: 13px !important; text-overflow: ellipsis; white-space: nowrap; }
+  .pos .current-bill-panel .bill-row-item > div, .pos .current-bill-panel .bill-price { display: none; }
+  .pos .current-bill-panel .bill-qty { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: 24px minmax(0,1fr) 24px; width: 76px !important; height: 34px !important; min-height: 34px !important; }
+  .pos .current-bill-panel .bill-qty button { width: 24px !important; min-width: 24px !important; height: 34px !important; min-height: 34px !important; }
+  .pos .current-bill-panel .bill-qty input { width: 100%; height: 34px !important; min-height: 34px !important; font-size: 13px !important; }
+  .pos .current-bill-panel .bill-row > b { display: none; }
+  .pos .current-bill-panel .bill-row .bill-edit-mobile { grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; justify-content: center; width: 42px; min-width: 0; height: 34px; min-height: 34px !important; padding: 0 3px; border: 1px solid #d6e1f1; border-radius: 7px; background: #f5f8fd; color: #2454aa; font-size: 12px !important; }
+  .pos .current-bill-panel .bill-row .bill-remove { grid-column: 4; grid-row: 1; width: 32px !important; min-width: 32px !important; height: 34px !important; min-height: 34px !important; }
+  .pos .current-bill-panel .bill-row.bill-row-editing { grid-template-rows: auto auto !important; }
+  .pos .current-bill-panel .bill-row.bill-row-editing .bill-row-item > div { grid-column: 1 / 3; grid-row: 2; display: flex; align-items: center; gap: 5px; }
+  .pos .current-bill-panel .bill-row.bill-row-editing .bill-row-item > div::before { content: 'Discount / Price ₹'; color: #53627a; font-size: 11px; white-space: nowrap; }
+  .pos .current-bill-panel .bill-row.bill-row-editing .bill-row-item .bill-discount { width: 75px; min-width: 0; height: 34px; min-height: 34px !important; font-size: 16px !important; }
+  .pos .current-bill-panel .bill-row.bill-row-editing .bill-price { grid-column: 3 / 5; grid-row: 2; display: block; width: 100% !important; height: 34px !important; min-height: 34px !important; font-size: 16px !important; }
 }
