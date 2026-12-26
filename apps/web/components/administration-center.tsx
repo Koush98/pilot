@@ -7,7 +7,7 @@ import { Button, ConfirmDialog, PageHeader } from "./ui";
 
 type Client = ReturnType<typeof createClient>;
 type Tab = "Users" | "Roles" | "Audit" | "Categories";
-const emptyPage = { items: [], page: 1, pageSize: 20, totalCount: 0 };
+const emptyPage = { items: [], page: 1, pageSize: 10, totalCount: 0 };
 
 export function AdministrationCenter({ initialTab }: { initialTab?: Tab }) {
   const [client, setClient] = useState<Client | null>(null);

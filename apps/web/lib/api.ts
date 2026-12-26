@@ -235,14 +235,23 @@ export function createClient(token: string) {
     me: () => request<Omit<LoginResponse, "accessToken">>("/api/v1/auth/me", {}, token),
     adminPermissions: () => request<string[]>("/api/v1/administration/permissions", {}, token),
     adminRoles: () => request<AdminRole[]>("/api/v1/administration/roles", {}, token),
-    adminUsers: (q: string, page: number) => request<PagedResponse<AdminUser>>(`/api/v1/administration/users?q=${encodeURIComponent(q)}&page=${page}`, {}, token),
+    adminUsers: (q: string, page: number) => request<PagedResponse<AdminUser>>(`/api/v1/administration/users?q=${encodeURIComponent(q)}&page=${page}&pageSize=10`, {}, token),
     saveRole: (id: string | null, body: unknown) => request<AdminRole>(`/api/v1/administration/roles${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }, token),
     saveUser: (id: string | null, body: unknown) => request<AdminUser>(`/api/v1/administration/users${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }, token),
     resetPassword: (id: string, body: unknown) => request<AdminUser>(`/api/v1/administration/users/${id}/password`, { method: "POST", body: JSON.stringify(body) }, token),
-    audit: (query: string) => request<PagedResponse<AuditEntry>>(`/api/v1/audit?${query}`, {}, token),
+    audit: (query: string) => request<PagedResponse<AuditEntry>>(`/api/v1/audit?${query}${query ? "&" : ""}pageSize=10`, {}, token),
     bootstrap: () => request<BootstrapResponse>("/api/v1/tenancy/bootstrap", {}, token),
     terminals: () => request<TerminalContextResponse[]>("/api/v1/tenancy/terminals", {}, token),
-    productPage: (q = "", page = 1, pageSize = 50, includeInactive = false) => request<PagedResponse<ProductResponse>>(`/api/v1/products?page=${page}&pageSize=${pageSize}&includeInactive=${includeInactive}${q ? `&q=${encodeURIComponent(q)}` : ""}`, {}, token),
+    productPage: (q = "", page = 1, pageSize = 50, includeInactive = false, filters?: { categoryId?: string; brand?: string; unit?: string; taxCategoryId?: string }) => {
+      const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), includeInactive: String(includeInactive) });
+      if (q) params.set("q", q);
+      if (filters?.categoryId) params.set("categoryId", filters.categoryId);
+      if (filters?.brand) params.set("brand", filters.brand);
+      if (filters?.unit) params.set("unit", filters.unit);
+      if (filters?.taxCategoryId) params.set("taxCategoryId", filters.taxCategoryId);
+      const endpoint = filters ? "/api/v1/products/search" : "/api/v1/products";
+      return request<PagedResponse<ProductResponse>>(`${endpoint}?${params}`, {}, token);
+    },
     productSearch: (q = "", filters?: { categoryId?: string; brand?: string; unit?: string }) => {
       const params = new URLSearchParams({ page: "1", pageSize: "100" });
       if (q) params.set("q", q);

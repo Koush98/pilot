@@ -372,6 +372,14 @@ main .workspace .report-filter-fields select:focus {
 }
 
 /* Sales uses the same open sheet and page pagination as the Items catalogue. */
+.item-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: #66758d; font-size: 13px; }
+.item-pagination > div { display: flex; align-items: center; gap: 8px; }
+.item-pagination > div > span { min-width: 95px; text-align: center; }
+.item-pagination .icon-button { width: 38px; min-width: 38px; height: 38px; }
+@media (max-width: 520px) {
+  .item-pagination { align-items: flex-start; flex-direction: column; }
+  .item-pagination > div { justify-content: space-between; width: 100%; }
+}
 .sell-workspace > .sales-history-heading {
   display: flex;
   align-items: center;

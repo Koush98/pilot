@@ -27,7 +27,10 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    client.saleHistory(query + "&page=" + page).then(data => { if (!cancelled) { setResult(data); setError(""); } }).catch(e => { if (!cancelled) setError(e.message); });
+    const params = new URLSearchParams(query);
+    params.set("page", String(page));
+    params.set("pageSize", "10");
+    client.saleHistory(params.toString()).then(data => { if (!cancelled) { setResult(data); setError(""); } }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [client, query, page]);
   useEffect(() => {
@@ -64,7 +67,7 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
       return <tr key={s.id}><td data-label="Invoice">{s.invoiceNumber}</td><td data-label="Date">{completedAt && <time className="sales-history-date" dateTime={completedAt.toISOString()} title={completedAt.toLocaleString()}><span>{completedAt.toLocaleDateString()}</span><span>{completedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></time>}</td><td data-label="Total">{formatMoney(s.grandTotal)}</td><td data-label="Receipt"><button className="icon-button" title="View receipt" aria-label={`View receipt ${s.invoiceNumber}`} onClick={() => setSelected(s)}><ReceiptText size={18}/></button></td></tr>;
     })}</tbody></table></div>
     {result?.totalCount === 0 && <p>No sales found</p>}
-    <div className="toolbar"><button className="icon-button" aria-label="Previous sales page" title="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={18}/></button><span>Page {page} | {result?.totalCount ?? 0} sales</span><button className="icon-button" aria-label="Next sales page" title="Next page" disabled={!result || page * result.pageSize >= result.totalCount} onClick={() => setPage(page + 1)}><ChevronRight size={18}/></button></div>
+    <div className="toolbar"><button className="icon-button" aria-label="Previous sales page" title="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={18}/></button><span>Showing {result?.items.length ? (page - 1) * result.pageSize + 1 : 0}–{result ? Math.min(page * result.pageSize, result.totalCount) : 0} of {result?.totalCount ?? 0} sales</span><button className="icon-button" aria-label="Next sales page" title="Next page" disabled={!result || page * result.pageSize >= result.totalCount} onClick={() => setPage(page + 1)}><ChevronRight size={18}/></button></div>
     {selected && <div className="sales-receipt-shade" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
       <section className="sales-receipt-dialog" role="dialog" aria-modal="true" aria-label={`Receipt ${selected.invoiceNumber}`}>
         <header className="sales-receipt-dialog-header"><div><strong>Sales receipt</strong><span>{selected.invoiceNumber}</span></div><button className="icon-button" type="button" aria-label="Close receipt" onClick={() => setSelected(null)}><X size={20}/></button></header>

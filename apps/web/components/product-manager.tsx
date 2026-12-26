@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { FileUp, Pencil, Plus, Save, Search, SlidersHorizontal, X } from "lucide-react";
 import { CategoryResponse, PagedResponse, ProductFilterOptionsResponse, ProductResponse, TaxCategoryResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
@@ -19,6 +20,7 @@ const unitOptions = [
 export function ProductManager({ client, categories, taxes, onCategoryCreated }: { client: ReturnType<typeof createClient> | null; categories: CategoryResponse[]; taxes: TaxCategoryResponse[]; onCategoryCreated: (category: CategoryResponse) => void }) {
   const [result, setResult] = useState<PagedResponse<ProductResponse> | null>(null);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ category: "", brand: "", unit: "", gst: "" });
   const [availableFilters, setAvailableFilters] = useState<ProductFilterOptionsResponse | null>(null);
   const [revision, setRevision] = useState(0);
@@ -58,7 +60,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
   function toolbarFilter(key: keyof typeof filters, label: string) {
     const allLabel = key === "category" ? "All categories" : key === "brand" ? "All brands" : key === "unit" ? "All units" : "All GST";
     const compactLabel = key === "category" ? "Category" : key === "brand" ? "Brand" : key === "unit" ? "Unit" : "GST";
-    return <label className="item-filter-control"><span>{label}</span><select aria-label={`Filter by ${label}`} value={filters[key]} onChange={event => setFilters(current => ({ ...current, [key]: event.target.value }))}><option value="">{compactLabel}</option>{filterOptions[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
+    return <label className="item-filter-control"><span>{label}</span><select aria-label={`Filter by ${label}`} value={filters[key]} onChange={event => { setPage(1); setFilters(current => ({ ...current, [key]: event.target.value })); }}><option value="">{compactLabel}</option>{filterOptions[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
   }
   useEffect(() => {
     if (!client) return;
@@ -70,9 +72,9 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     if (!client) { setLoadingItems(true); return; }
     let cancelled = false;
     setLoadingItems(true);
-    const timer = setTimeout(() => client.productPage(query, 1, 100, false).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(() => { if (!cancelled) setLoadError("Items could not be loaded. Check your connection and try again."); }).finally(() => { if (!cancelled) setLoadingItems(false); }), 180);
+    const timer = setTimeout(() => client.productPage(query, page, 10, false, { categoryId: filters.category, brand: filters.brand, unit: filters.unit, taxCategoryId: filters.gst }).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(() => { if (!cancelled) setLoadError("Items could not be loaded. Check your connection and try again."); }).finally(() => { if (!cancelled) setLoadingItems(false); }), 180);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [client, query, revision]);
+  }, [client, query, page, filters, revision]);
   useEffect(() => { setSelected([]); }, [query]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,7 +102,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     try {
       if (editing) await client.updateProduct(editing.id, body);
       else await client.createProduct(body);
-      setOpen(false); setSuccess(editing ? "Item saved successfully." : "Item added successfully."); setRevision(r => r + 1);
+      setOpen(false); setPage(1); setSuccess(editing ? "Item saved successfully." : "Item added successfully."); setRevision(r => r + 1);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save item."); }
     finally { setBusy(false); }
   }
@@ -136,7 +138,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
       }
       setSelected([]); setBulkEdit(false); setSuccess(`${completed} items saved successfully.`);
     } catch (e) { setError(`${completed} items saved. ${e instanceof Error ? e.message : "Could not save remaining items."}`); setSelected(items.slice(completed).map(item => item.id)); }
-    finally { setBusy(false); setRevision(r => r + 1); }
+    finally { setBusy(false); setPage(1); setRevision(r => r + 1); }
   }
   async function removeSelected() {
     if (!client) return; const items = [...selected]; let completed = 0; setBusy(true); setError("");
@@ -150,13 +152,13 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     <section id="products" className="history-section item-catalog">
     <ProductImport open={importOpen} onClose={() => setImportOpen(false)} client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
     <div className="items-toolbar">
-      <label className="item-search"><Search size={18} aria-hidden="true"/><input aria-label="Search items" placeholder="Search name, brand, size or SKU…" value={query} onChange={e => setQuery(e.target.value)}/></label>
+      <label className="item-search"><Search size={18} aria-hidden="true"/><input aria-label="Search items" placeholder="Search name, brand, size or SKU…" value={query} onChange={e => { setPage(1); setQuery(e.target.value); }}/></label>
       <button type="button" className="mobile-item-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={17}/><span>Filters</span>{activeFilterCount > 0 && <b>{activeFilterCount}</b>}</button>
       <div className="item-filter-controls">{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST")}{toolbarFilter("unit", "Unit")}
-        {(activeFilterCount > 0 || query) && <button type="button" className="item-clear-filters" onClick={() => { setFilters({ category: "", brand: "", unit: "", gst: "" }); setQuery(""); }}>Clear filters</button>}
+        {(activeFilterCount > 0 || query) && <button type="button" className="item-clear-filters" onClick={() => { setPage(1); setFilters({ category: "", brand: "", unit: "", gst: "" }); setQuery(""); }}>Clear filters</button>}
       </div>
     </div>
-    <Sheet open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filter items" className="mobile-filter-sheet" footer={<><Button onClick={() => { setFilters({ category: "", brand: "", unit: "", gst: "" }); }}>Reset filters</Button><Button variant="primary" onClick={() => setMobileFiltersOpen(false)}>Show {shownItems.length} items</Button></>}>
+    <Sheet open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filter items" className="mobile-filter-sheet" footer={<><Button onClick={() => { setPage(1); setFilters({ category: "", brand: "", unit: "", gst: "" }); }}>Reset filters</Button><Button variant="primary" onClick={() => setMobileFiltersOpen(false)}>Show {result?.totalCount ?? 0} items</Button></>}>
       <div className="mobile-filter-fields">{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST rate")}{toolbarFilter("unit", "Unit")}</div>
     </Sheet>
     {loadError && <ErrorState message={loadError} onRetry={() => setRevision(value => value + 1)} retryLabel="Retry" loading={loadingItems}/>}
@@ -186,8 +188,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
         <div className="item-mobile-prices"><span><small>Buy</small><b>{formatMoney(p.buyingPrice)}</b></span><span><small>Sell</small><b>{formatMoney(p.price)}</b></span><span className={margin < 0 ? "negative" : "positive"}><small>Margin</small><b>{margin >= 0 ? "+" : ""}{formatMoney(margin)}</b></span></div>
       </article>;
     })}{shownItems.length === 0 && (query || activeFilterCount > 0) && <p className="item-empty">No items match your search or filters.</p>}</div>}
-    {activeFilterCount > 0 && result && <p className="item-count">Showing {shownItems.length} of {result.items.length} loaded items.</p>}
-    {result && result.totalCount > result.items.length && <p className="item-count">Showing {result.items.length} of {result.totalCount}. Search by item name, brand, size or type to find more.</p>}
+    {result && result.totalCount > 0 && <div className="item-pagination"><span>Showing {(page - 1) * result.pageSize + 1}–{Math.min(page * result.pageSize, result.totalCount)} of {result.totalCount} items</span><div><button type="button" className="icon-button" aria-label="Previous items page" disabled={page <= 1 || loadingItems} onClick={() => setPage(value => Math.max(1, value - 1))}><ChevronLeft size={17}/></button><span>Page {page} of {Math.max(1, Math.ceil(result.totalCount / result.pageSize))}</span><button type="button" className="icon-button" aria-label="Next items page" disabled={loadingItems || page * result.pageSize >= result.totalCount} onClick={() => setPage(value => value + 1)}><ChevronRight size={17}/></button></div></div>}
     {bulkEdit && <div className="modal-shade"><section role="dialog" aria-modal="true" aria-label="Edit selected items" className="product-editor item-editor"><div className="panel-title"><h2>Edit {selected.length} selected items</h2><button className="icon-button" aria-label="Close" onClick={() => setBulkEdit(false)} disabled={busy}><X size={18}/></button></div><form className="form-panel item-form" onSubmit={updateSelected}><label>Field<select name="field"><option value="brand">Brand</option><option value="size">Size</option><option value="type">Type</option><option value="buyingPrice">Buying price</option><option value="price">Selling price</option></select></label><label>New value<input name="value" required maxLength={160}/></label>{error && <p role="alert" className="sync-error">{error}</p>}<div className="item-form-actions"><button className="primary-link" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button><button type="button" className="secondary-link" onClick={() => setBulkEdit(false)} disabled={busy}>Cancel</button></div></form></section></div>}
     {confirmDelete && <div className="modal-shade"><section role="alertdialog" aria-modal="true" aria-labelledby="delete-items-title" className="product-editor item-editor"><h2 id="delete-items-title">Remove {selected.length} selected items?</h2><p>They will be hidden from the item list and billing. Existing bills and stock records are kept.</p><div className="item-form-actions"><button type="button" className="primary-link" disabled={busy} onClick={() => void removeSelected()}>{busy ? "Removing…" : "Yes, remove items"}</button><button type="button" className="secondary-link" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancel</button></div></section></div>}
     {open && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setOpen(false); }}><section role="dialog" aria-modal="true" aria-label="Item details" className="product-editor item-editor"><div className="panel-title"><h2>{editing ? "Edit item" : "Add item"}</h2><button className="icon-button" aria-label="Close" title="Close" disabled={busy} onClick={() => setOpen(false)}><X size={18}/></button></div>

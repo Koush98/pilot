@@ -28,7 +28,7 @@ public sealed class ProductService
         return new ProductFilterOptionsResponse(categories, brands, units);
     }
 
-    public async Task<PagedResponse<ProductResponse>> ListAsync(string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, int page, int pageSize, bool includeInactive, CancellationToken cancellationToken)
+    public async Task<PagedResponse<ProductResponse>> ListAsync(string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, Guid? taxCategoryId, int page, int pageSize, bool includeInactive, CancellationToken cancellationToken)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -37,6 +37,7 @@ public sealed class ProductService
         if (categoryId.HasValue) query = query.Where(p => p.CategoryId == categoryId.Value);
         if (!string.IsNullOrWhiteSpace(brand)) { var selectedBrand = brand.Trim().ToLowerInvariant(); query = query.Where(p => p.Brand.ToLower() == selectedBrand); }
         if (!string.IsNullOrWhiteSpace(unit)) { var selectedUnit = unit.Trim().ToLowerInvariant(); query = query.Where(p => p.UnitOfMeasure.ToLower() == selectedUnit); }
+        if (taxCategoryId.HasValue) query = query.Where(p => p.TaxCategoryId == taxCategoryId.Value);
 
         if (!string.IsNullOrWhiteSpace(barcode))
         {
