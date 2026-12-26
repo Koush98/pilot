@@ -64,8 +64,6 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   }, [drawerOpen]);
 
   const publicPage = pathname === "/login" || pathname === "/register";
-  const activeLink = [...primaryLinks, ...groups.flatMap(group => group.links)].find(link => link.matches(currentRoute));
-  const currentPage = pathname === "/pos" ? "Sell" : activeLink?.label ?? "Pilot";
   if (publicPage) return <div className="app-frame public-frame"><div className="app-main" id="main-content" tabIndex={-1}>{children}</div></div>;
 
   const renderLink = (link: NavigationLink) => {
@@ -75,8 +73,8 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
 
   return <div className="app-frame">
     <header className="pilot-mobile-header">
+      <Link href="/" className="pilot-mobile-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><strong>Pilot POS</strong></Link>
       <button type="button" ref={menuButton} className="pilot-mobile-menu-button" aria-label={drawerOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={drawerOpen} aria-controls="pilot-sidebar-navigation" onClick={() => setDrawerOpen(value => !value)}>{drawerOpen ? <X size={21}/> : <Menu size={21}/>}</button>
-      <span className="pilot-mobile-page-title">{currentPage}</span>
     </header>
     {drawerOpen && <button type="button" className="pilot-drawer-backdrop" aria-label="Close navigation menu" tabIndex={-1} onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}/>}
     <aside className={`pilot-sidebar${drawerOpen ? " drawer-open" : ""}`}>

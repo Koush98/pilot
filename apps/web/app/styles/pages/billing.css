@@ -977,6 +977,11 @@
   .current-bill-panel .bill-foot .payment-methods button { min-height: 36px; }
   .current-bill-panel .bill-foot .payment-actions button { min-height: 42px; }
 }
+
+@media screen and (max-width: 720px) {
+  .current-bill-panel .bill-foot .payment-methods { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .current-bill-panel .bill-foot .payment-methods button { min-width: 0; min-height: 36px; padding-inline: 3px; font-size: 11px; white-space: nowrap; }
+}
 @media (min-width: 981px) {
   .pos { gap: 10px; padding: 14px 18px; }
   .pos-header { min-height: 44px; }
@@ -1831,12 +1836,12 @@
   .pos-page-heading { flex: 0 0 auto; min-height: 24px; margin: 0; }
   .pos-page-heading h1 { margin: 0; font-size: 18px; line-height: 24px; }
   .pos-page-heading p { display: none; }
-  .pos-workspace { display: block; flex: 1 1 auto; width: 100%; height: auto; min-height: 0; overflow: hidden; }
+  .pos-workspace { display: flex; flex: 1 1 auto; width: 100%; height: auto; min-height: 0; flex-direction: column; overflow: hidden; }
   .pos-left { display: none !important; }
   .mobile-search-launch { display: flex; box-sizing: border-box; flex: 0 0 42px; align-items: center; gap: 9px; width: calc(100% - 16px); min-width: 0; margin: 5px 8px 0; padding: 0 11px; border: 1px solid #cbd7e8; border-radius: 10px; background: #fff; color: #43536c; text-align: left; }
   .mobile-search-launch > span:first-of-type { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
   .mobile-search-count { flex: 0 0 auto; color: #6c7a91; font-size: 12px; }
-  .current-bill-panel { position: relative !important; inset: auto !important; z-index: auto !important; display: flex !important; box-sizing: border-box; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-direction: column; gap: 0; overflow: hidden; padding: 0; border: 1px solid #d9e2ef; border-radius: 12px; background: #fff; box-shadow: 0 3px 12px rgba(21,35,60,.07); transform: none !important; }
+  .current-bill-panel { position: relative !important; inset: auto !important; z-index: auto !important; display: flex !important; box-sizing: border-box; flex: 1 1 auto; width: 100%; height: auto; min-width: 0; min-height: 0; flex-direction: column; gap: 0; overflow: hidden; padding: 0; border: 1px solid #d9e2ef; border-radius: 12px; background: #fff; box-shadow: 0 3px 12px rgba(21,35,60,.07); visibility: visible !important; pointer-events: auto !important; transform: none !important; }
   .current-bill-panel > .panel-title { display: flex !important; flex: 0 0 39px; min-height: 39px; align-items: center; justify-content: space-between; margin: 0 10px; padding: 0; border-bottom: 1px solid #e9edf3; }
   .current-bill-panel > .panel-title h2 { font-size: 15px; }
   .current-bill-panel .mobile-bill-close { display: none !important; }
@@ -1963,4 +1968,15 @@
   .current-bill-panel .bill-foot .payment-actions button { min-height: 40px; border-radius: 8px; font-size: 12px; }
   .current-bill-panel .bill-foot .payment-actions .bill-save { background: #2563eb; }
   .current-bill-panel .bill-foot .payment-actions .split-payment { background: #f5f7fb; }
+}
+
+@media screen and (min-width: 1024px) {
+  .current-bill-panel .bill-foot { overflow: visible; }
+  .current-bill-panel .bill-foot .payment-panel { box-sizing: border-box; display: grid; width: 100%; min-width: 0; gap: 6px; }
+  .current-bill-panel .bill-foot .payment-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0,1fr) minmax(82px,104px) auto; align-items: end; gap: 5px; width: 100%; min-width: 0; }
+  .current-bill-panel .bill-foot .payment-methods { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; min-width: 0; }
+  .current-bill-panel .bill-foot .payment-methods button { min-width: 0; min-height: 36px; padding: 3px 2px; border-radius: 8px; font-size: 11px; white-space: nowrap; }
+  .current-bill-panel .bill-foot .paid-now-control { display: grid; grid-template-columns: minmax(0,1fr); align-content: end; gap: 3px; min-width: 0; font-size: 10px; }
+  .current-bill-panel .bill-foot .paid-now-control input { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; min-height: 36px; padding-inline: 7px; font-size: 13px; }
+  .current-bill-panel .bill-foot .payment-row > .icon-button { width: 28px; min-width: 28px; height: 36px; min-height: 36px; }
 }

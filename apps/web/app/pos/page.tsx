@@ -61,6 +61,7 @@ export default function PosPage() {
   const total = totals.grandTotal;
   const paidNow = useMemo(() => {
     const captured = payments.reduce((sum, payment) => {
+      if (payment.method === "Credit") return sum;
       const amount = payment.amount.trim() === "" ? (payments.length === 1 ? total : 0) : Math.max(0, Number(payment.amount) || 0);
       return sum + amount;
     }, 0);
@@ -148,7 +149,7 @@ export default function PosPage() {
       setCheckoutError("Enter a valid payment amount of zero or more.");
       return;
     }
-    const enteredPaid = Math.round(enteredAmounts.reduce((sum, amount) => sum + amount, 0) * 100) / 100;
+    const enteredPaid = Math.round(enteredAmounts.reduce((sum, amount, index) => sum + (payments[index].method === "Credit" ? 0 : amount), 0) * 100) / 100;
     if (enteredPaid > total + 0.005) {
       setCheckoutError(`Amount paid cannot be more than the bill total of ${formatMoney(total)}.`);
       return;
@@ -165,7 +166,7 @@ export default function PosPage() {
       const body = pending.current?.body ?? { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
         lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
       const tender = pending.current?.tender ?? payments.map((p, index) => ({ amount: enteredAmounts[index], method: p.method, reference: null }))
-        .filter(p => p.amount > 0).map(p => ({ method: p.method, amount: p.amount, amountTendered: p.amount, reference: p.reference }));
+        .filter(p => p.method !== "Credit" && p.amount > 0).map(p => ({ method: p.method, amount: p.amount, amountTendered: p.amount, reference: p.reference }));
       pending.current = { body, tender };
       if (activeHeld && !savedHeld.current) { await client.updateHeldSale(activeHeld.id, body); savedHeld.current = true; }
       const result = activeHeld
