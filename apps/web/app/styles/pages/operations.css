@@ -100,6 +100,9 @@
 .worker-editor .item-form-actions { grid-column: 1 / -1; }
 
 .attendance-workspace { display: grid; align-content: start; gap: 14px; }
+.attendance-mobile-filters { display: none; }
+.attendance-filter-sheet .ui-dialog-body label { display: grid; gap: 6px; color: #344565; font-weight: 650; }
+.attendance-filter-sheet .ui-dialog-body input { width: 100%; min-height: 44px; padding: 6px 9px; border: 1px solid #ccd7e6; border-radius: 8px; color: #263550; background: #fff; }
 .attendance-workspace > .page-header { margin: 0; }
 .attendance-self-card, .attendance-register, .payslip-register { padding: 16px; border: 1px solid #dce5f2; border-radius: 16px; background: #fff; box-shadow: 0 6px 20px rgba(26,46,88,.05); }
 .attendance-self-heading, .attendance-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -154,6 +157,8 @@
   .worker-role-options { grid-template-columns: minmax(0,1fr); }
   .worker-register .party-register-sheet table { min-width: 1050px; }
   .attendance-workspace { gap: 10px; }
+  .attendance-mobile-filters { display: flex; justify-content: flex-end; }
+  .attendance-workspace .attendance-date-field, .attendance-workspace .payslip-actions > label { display: none; }
   .attendance-self-card, .attendance-register, .payslip-register { padding: 12px; border-radius: 13px; }
   .attendance-self-heading, .attendance-toolbar { align-items: flex-start; flex-direction: column; }
   .attendance-clock-row { grid-template-columns: repeat(3,minmax(0,1fr)); }

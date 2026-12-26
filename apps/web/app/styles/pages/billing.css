@@ -2017,6 +2017,8 @@
 }
 
 .bill-edit-mobile { display: none; }
+.mobile-payment-select, .bill-save-mobile { display: none; }
+.mobile-checkout-bar { display: none; }
 
 /* Phone bill: keep checkout in view and show editable details on demand. */
 @media screen and (max-width: 720px) {
@@ -2045,4 +2047,67 @@
   .pos .current-bill-panel .bill-row.bill-row-editing .bill-row-item > div::before { content: 'Discount / Price ₹'; color: #53627a; font-size: 11px; white-space: nowrap; }
   .pos .current-bill-panel .bill-row.bill-row-editing .bill-row-item .bill-discount { width: 75px; min-width: 0; height: 34px; min-height: 34px !important; font-size: 16px !important; }
   .pos .current-bill-panel .bill-row.bill-row-editing .bill-price { grid-column: 3 / 5; grid-row: 2; display: block; width: 100% !important; height: 34px !important; min-height: 34px !important; font-size: 16px !important; }
+}
+
+@media screen and (max-width: 720px) {
+  .pos .current-bill-panel .bill-foot .desktop-payment-panel { display: none !important; }
+  .pos .current-bill-panel .bill-foot .mobile-checkout-bar { display: grid; grid-template-columns: minmax(74px,.95fr) minmax(74px,.9fr) minmax(80px,1fr); align-items: end; gap: 4px 6px; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; }
+  .mobile-checkout-bar > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pos .mobile-checkout-method { display: grid; align-content: center; gap: 1px; min-width: 0; min-height: 40px !important; height: 40px; padding: 3px 7px; border: 1px solid #cbd8ed; border-radius: 8px; background: #fff; color: #1f2f4b; text-align: left; }
+  .pos .mobile-checkout-method span, .pos .mobile-checkout-amount > span { overflow: hidden; font-size: 10px; font-weight: 600; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+  .pos .mobile-checkout-method strong { overflow: hidden; font-size: 12px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .pos .mobile-checkout-amount { display: grid; grid-template-rows: 13px 27px; gap: 0; min-width: 0; color: #e5edff; }
+  .pos .mobile-checkout-amount input { box-sizing: border-box; width: 100%; min-width: 0; height: 27px; min-height: 27px !important; padding: 0 5px; border: 1px solid #cbd8ed; border-radius: 7px; background: #fff; color: #1f2f4b; font-size: 16px !important; }
+  .pos .mobile-checkout-save { width: 100%; min-width: 0; height: 40px; min-height: 40px !important; padding: 0 4px; border-radius: 8px; background: #2563eb; color: #fff; font-size: 12px !important; white-space: nowrap; }
+  .pos .mobile-checkout-meta { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; color: #dbe5fb; font-size: 11px; line-height: 1.2; }
+  .pos .mobile-checkout-meta button { min-height: 25px !important; padding: 0; border: 0; background: transparent; color: #b9d4ff; font-size: 11px !important; white-space: nowrap; }
+  .pos .mobile-checkout-meta span { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .pos .mobile-checkout-bar .payment-error { grid-column: 1 / -1; margin: 0; padding: 4px; border-radius: 6px; background: #fff0ee; color: #9b2822; font-size: 12px !important; }
+  .mobile-payment-sheet .ui-dialog-header h2 { color: #17243b; font-size: 18px; }
+  .mobile-payment-sheet .ui-dialog-body { display: grid; gap: 12px; max-height: calc(92dvh - 145px); }
+  .mobile-payment-sheet .ui-dialog-footer { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  .mobile-payment-sheet .ui-dialog-footer button { flex: 1; justify-content: center; }
+  .mobile-payment-options { display: grid; gap: 7px; }
+  .mobile-payment-options button { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border: 1px solid #dbe4f0; border-radius: 10px; background: #fff; color: #263650; font-weight: 600; text-align: left; }
+  .mobile-payment-options button.selected { border-color: #93b4f5; background: #eef4ff; color: #1d4ed8; }
+  .mobile-split-help { margin: 0; color: #65748a; font-size: 13px !important; }
+  .mobile-split-lines { display: grid; gap: 8px; }
+  .mobile-split-line { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; align-items: end; gap: 6px; }
+  .mobile-split-line label { display: grid; gap: 3px; min-width: 0; color: #53627a; font-size: 12px !important; }
+  .mobile-split-line input, .mobile-split-line select { width: 100%; min-width: 0; min-height: 44px; padding: 0 7px; border: 1px solid #cbd8ed; border-radius: 8px; background: #fff; color: #1f2f4b; }
+}
+
+/* Compact phone checkout: one row for method, amount, and save. */
+@media screen and (max-width: 720px) {
+  .pos .current-bill-panel .bill-foot { display: flex !important; max-height: 150px; gap: 3px; padding: 5px 8px max(5px, env(safe-area-inset-bottom, 0px)); overflow-x: hidden; overflow-y: auto; background: #172554; color: #fff; }
+  .pos .current-bill-panel .bill-sum { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; min-height: 22px; padding: 0; background: transparent; }
+  .pos .current-bill-panel .bill-sum > div { display: block; color: #e4ebff; }
+  .pos .current-bill-panel .bill-sum > div small { font-size: 12px !important; }
+  .pos .current-bill-panel .bill-sum > div span { display: none; }
+  .pos .current-bill-panel .bill-sum strong { color: #fff; font-size: 17px; line-height: 1.2; }
+  .pos .current-bill-panel .bill-foot .payment-panel { display: grid; min-width: 0; gap: 4px; margin: 0; padding: 0; border: 0; background: transparent; }
+  .pos .current-bill-panel .bill-foot .payment-methods { display: none; }
+  .pos .current-bill-panel .bill-foot .mobile-payment-select { display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px !important; height: 40px; padding: 0 20px 0 6px; border: 1px solid #cbd8ed; border-radius: 8px; background-color: #fff; color: #1f2f4b; font-size: 13px !important; }
+  .pos .current-bill-panel .bill-foot .paid-now-control { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 13px 27px; gap: 0; min-width: 0; }
+  .pos .current-bill-panel .bill-foot .paid-now-label { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; color: #e5edff; font-size: 11px; line-height: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  .pos .current-bill-panel .bill-foot .paid-now-control input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 27px !important; height: 27px; padding: 0 6px; border: 1px solid #cbd8ed; border-radius: 7px; background: #fff; color: #1f2f4b; font-size: 16px !important; }
+  .pos .current-bill-panel .bill-foot .payment-quick-presets { display: none; }
+  .pos .current-bill-panel .bill-foot .payment-single { grid-template-columns: minmax(76px,.9fr) minmax(70px,1fr) minmax(78px,1.05fr); align-items: center; }
+  .pos .current-bill-panel .bill-foot .payment-single .payment-row,
+  .pos .current-bill-panel .bill-foot .payment-single .payment-actions { display: contents; }
+  .pos .current-bill-panel .bill-foot .payment-single .mobile-payment-select { grid-column: 1; grid-row: 1; }
+  .pos .current-bill-panel .bill-foot .payment-single .paid-now-control { grid-column: 2; grid-row: 1; }
+  .pos .current-bill-panel .bill-foot .payment-single .bill-save { grid-column: 3; grid-row: 1; }
+  .pos .current-bill-panel .bill-foot .payment-single .split-payment { grid-column: 1; grid-row: 2; }
+  .pos .current-bill-panel .bill-foot .payment-single .payment-settlement { grid-column: 2 / 4; grid-row: 2; }
+  .pos .current-bill-panel .bill-foot .payment-settlement { display: flex; justify-content: flex-end; gap: 10px; margin: 0; color: #dbe5fb; font-size: 11px !important; white-space: nowrap; }
+  .pos .current-bill-panel .bill-foot .payment-actions button { min-height: 40px !important; height: 40px; padding: 3px; border-radius: 8px; font-size: 12px !important; }
+  .pos .current-bill-panel .bill-foot .payment-single .split-payment { min-height: 25px !important; height: 25px; justify-content: flex-start; padding: 0; border: 0; background: transparent; color: #b9d4ff; font-size: 11px !important; white-space: nowrap; }
+  .pos .current-bill-panel .bill-foot .bill-save { background: #2563eb; color: #fff; }
+  .pos .current-bill-panel .bill-foot .bill-save-full { display: none; }
+  .pos .current-bill-panel .bill-foot .bill-save-mobile { display: inline; }
+  .pos .current-bill-panel .bill-foot .payment-error { grid-column: 1 / -1; margin: 0; padding: 4px; border-radius: 6px; background: #fff0ee; color: #9b2822; font-size: 12px !important; }
+  .pos .current-bill-panel .bill-foot .payment-split .payment-row { display: grid; grid-template-columns: minmax(75px,1fr) minmax(70px,1fr) 40px; align-items: center; gap: 4px; }
+  .pos .current-bill-panel .bill-foot .payment-split .payment-actions { display: grid; grid-template-columns: minmax(0,.7fr) minmax(0,1.3fr); }
+  .pos .current-bill-panel .bill-foot .payment-split .payment-actions .bill-save { position: sticky; bottom: 0; }
 }
