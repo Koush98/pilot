@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { CalendarDays, RefreshCw } from "lucide-react";
 import { createClient, login, WorkerReportRow } from "../../../lib/api";
 import { Button, ErrorState, PageHeader } from "../../../components/ui";
+import { localDateValue, localMonthStart } from "../../../lib/local-date";
 
-const monthStart = () => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10); };
-const today = () => new Date().toISOString().slice(0, 10);
+const monthStart = localMonthStart;
+const today = localDateValue;
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
 
 export default function WorkerReportPage() {

@@ -27,6 +27,7 @@ export type BootstrapResponse = {
   locationId: string;
   terminalId: string;
   warehouseId: string;
+  businessType: "Retail" | "Grocery" | "Restaurant" | "Hotel" | "Pharmacy" | "Liquor" | "Mall" | "Wholesale" | "Service";
 };
 
 export type ProductResponse = {
@@ -90,7 +91,7 @@ export type PaymentResponse = { id: string; method: string; amount: number; amou
 export type ReceiptHeader = { businessName: string; legalName: string; locationName: string; address: string | null; gstin: string | null; terminalName: string; cashierName: string; customerName: string };
 export type SaleLineResponse = { id: string; productId: string; productName: string; sku: string; barcode: string | null; quantity: number; unitPrice: number; discountAmount: number; taxableAmount: number; taxRate: number; taxAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; lineTotal: number; hsnSac: string | null };
 export type SaleCorrectionReportEntry = { id: string; saleId: string; invoiceNumber: string; occurredAtUtc: string; kind: string; reason: string; customerName: string; total: number; lines: { productName: string; sku: string; quantity: number; total: number; restock: boolean }[]; refunds: { method: string; amount: number; reference: string | null }[] };
-export type SaleResponse = { id: string; locationId: string; terminalId: string; customerId: string | null; invoiceNumber: string; status: string; currency: string; subtotal: number; discountTotal: number; taxTotal: number; grandTotal: number; clientGeneratedId: string; completedAtUtc: string | null; syncStatus: string; lines: SaleLineResponse[]; payments: PaymentResponse[]; idempotentReplay: boolean; receipt: ReceiptHeader | null };
+export type SaleResponse = { id: string; locationId: string; terminalId: string; customerId: string | null; invoiceNumber: string; status: string; currency: string; subtotal: number; discountTotal: number; taxTotal: number; grandTotal: number; clientGeneratedId: string; completedAtUtc: string | null; syncStatus: string; lines: SaleLineResponse[]; payments: PaymentResponse[]; idempotentReplay: boolean; receipt: ReceiptHeader | null; createdAtUtc?: string | null };
 export type TodayReportResponse = { revenue: number; grossRevenue: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";

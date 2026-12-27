@@ -7,13 +7,20 @@ import { Dialog } from "./ui";
 
 type Row = ReturnType<typeof parseProductCsv>[number];
 const newSku = () => `P-${crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`;
-const template = "name,category,brand,size,type,description,buying_price,selling_price,gst,unit,unit_multiple,sku,barcode\nLED Bulb,Electrical,Philips,9W,Lighting,Warm white,45.00,75.00,18,pc,1,,8901234567890\n";
+const csvTemplate = (businessType: string) => {
+  const sample = businessType === "Liquor" ? ["House Blend Whisky", "Spirits", "House Blend", "750 ml", "Whisky", "Amber bottle", "820", "1040", "18", "bottle"]
+    : businessType === "Grocery" ? ["Basmati rice", "Grains", "", "1 kg", "Rice", "Premium long grain", "90", "120", "5", "kg"]
+      : businessType === "Pharmacy" ? ["Vitamin tablets", "Health", "", "10 tablets", "Supplement", "Pack of ten", "80", "110", "12", "pack"]
+        : ["Product name", "General", "Brand", "Size", "Type", "Description", "0", "0", "0", "pc"];
+  return `name,category,brand,size,type,description,buying_price,selling_price,gst,unit,unit_multiple,sku,barcode\n${sample.join(",")},1,,\n`;
+};
 
-export function ProductImport({ open, onClose, client, taxes, onCategoryCreated, onImported }: { open: boolean; onClose: () => void; client: ReturnType<typeof createClient> | null; taxes: TaxCategoryResponse[]; onCategoryCreated: (category: CategoryResponse) => void; onImported: () => void }) {
+export function ProductImport({ open, onClose, client, taxes, businessType, onCategoryCreated, onImported }: { open: boolean; onClose: () => void; client: ReturnType<typeof createClient> | null; taxes: TaxCategoryResponse[]; businessType: string; onCategoryCreated: (category: CategoryResponse) => void; onImported: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const template = csvTemplate(businessType);
   async function choose(file: File | undefined) {
     setRows([]); setMessage(""); setUncertain(false);
     if (!file) return;

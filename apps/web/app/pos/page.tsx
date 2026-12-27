@@ -36,6 +36,8 @@ export default function PosPage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [held, setHeld] = useState<SaleResponse[]>([]);
+  const [topSellerIds, setTopSellerIds] = useState<string[]>([]);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const [activeHeld, setActiveHeld] = useState<SaleResponse | null>(null);
   const [receipt, setReceipt] = useState<SaleResponse | null>(null);
   const [query, setQuery] = useState("");
@@ -75,17 +77,24 @@ export default function PosPage() {
     if (!inStockOnly || !product.isStockTracked) return true;
     return stockBalances.some(balance => balance.productId === product.id && balance.warehouseId === context?.warehouseId && balance.quantityOnHand > 0);
   }).slice(0, 5), [products, inStockOnly, stockBalances, context?.warehouseId]);
+  const quickStartProducts = useMemo(() => {
+    const byId = new Map(products.map(product => [product.id, product]));
+    const rankedIds = [...topSellerIds, ...recentIds, ...products.map(product => product.id)];
+    return [...new Set(rankedIds)].map(id => byId.get(id)).filter((item): item is ProductResponse => Boolean(item)).filter(item => !item.isStockTracked || stockBalances.some(balance => balance.productId === item.id && balance.warehouseId === context?.warehouseId && balance.quantityOnHand > 0)).slice(0, 6);
+  }, [products, topSellerIds, recentIds, stockBalances, context?.warehouseId]);
 
   useEffect(() => {
     let cancelled = false;
     login().then(async auth => {
       const api = createClient(auth.accessToken);
-      const [boot, facets, taxList, people, holds, available, balances] = await Promise.all([api.bootstrap(), api.productFilters(), api.taxCategories(), api.customers(), api.sales("Held"), api.terminals(), api.balances()]);
+      const [boot, facets, taxList, people, holds, available, balances, todayReport] = await Promise.all([api.bootstrap(), api.productFilters(), api.taxCategories(), api.customers(), api.sales("Held"), api.terminals(), api.balances(), api.report()]);
       if (cancelled) return;
       const savedId = localStorage.getItem("pilot-terminal:" + auth.tenantId);
       const selected = available.find(t => t.terminalId === savedId) ?? available[0];
       setClient(api); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setProductFilters(facets); setTaxes(taxList); setHeld(holds); setStockBalances(balances);
       setCustomerId(people.find(c => c.isWalkIn)?.id ?? "");
+      setTopSellerIds(todayReport.topSellingProducts.map(item => item.productId));
+      try { setRecentIds((JSON.parse(localStorage.getItem(`pilot-recent-items:${auth.tenantId}`) ?? "[]") as unknown[]).filter((id): id is string => typeof id === "string").slice(0, 5)); } catch { setRecentIds([]); }
     }).catch(e => setError(e.message));
     return () => { cancelled = true; };
   }, []);
@@ -102,16 +111,28 @@ export default function PosPage() {
     requestAnimationFrame(() => receiptPreview.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }, [receipt]);
 
-  function add(product: ProductResponse) {
-    if (busy || recovering) return;
+  function add(product: ProductResponse): boolean {
+    if (busy || recovering) return false;
+    const available = stockFor(product);
+    if (product.isStockTracked && available <= 0) {
+      setError(`${product.name} is out of stock at this store and cannot be added.`);
+      return false;
+    }
     const tax = taxes.find(t => t.id === product.taxCategoryId);
     setCart(lines => {
       const found = lines.find(l => l.id === product.id);
-      return found ? lines.map(l => l.id === product.id ? { ...l, quantity: l.quantity + 1 } : l)
+      if (found && product.isStockTracked && found.quantity >= available) {
+        setError(`Only ${available} ${product.unitOfMeasure || "units"} of ${product.name} are available.`);
+        return lines;
+      }
+      setError("");
+      return found ? lines.map(l => l.id === product.id ? { ...l, quantity: product.isStockTracked ? Math.min(available, l.quantity + 1) : l.quantity + 1 } : l)
         : [...lines, { ...product, quantity: 1, discount: 0, listPrice: product.price, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
+    if (product.isStockTracked && (cart.find(line => line.id === product.id)?.quantity ?? 0) >= available) return false;
     setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
-    setSearchOpen(false); setMobilePickerOpen(false); setReceipt(null); setError("");
+    setSearchOpen(false); setReceipt(null);
+    return true;
   }
 
   async function scan(event: FormEvent) {
@@ -211,7 +232,8 @@ export default function PosPage() {
 
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const stockFor = (product: ProductResponse) => stockBalances.find(balance => balance.productId === product.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
-  const selectProduct = (product: ProductResponse) => { add(product); setQuery(""); setMatchedSearchKey(""); setMobilePickerOpen(false); };
+  const selectProduct = (product: ProductResponse) => { if (!add(product)) return; setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); const next = [product.id, ...recentIds.filter(id => id !== product.id)].slice(0, 5); setRecentIds(next); if (context) localStorage.setItem(`pilot-recent-items:${context.tenantId}`, JSON.stringify(next)); };
+  const donePicking = () => { setMobilePickerOpen(false); setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); };
   const productTile = (product: ProductResponse, index: number) => {
     const stock = stockFor(product);
     const stockText = !product.isStockTracked ? "Non-stock" : stock <= 0 ? "Out of stock" : stock <= 3 ? `Low · ${stock} left` : `${stock} in stock`;
@@ -236,7 +258,8 @@ export default function PosPage() {
               <label><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setSearchOpen(true); setItemFilters(current => ({ ...current, brand: e.target.value })); }}><option value="">Brand</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
               <button type="button" className={inStockOnly ? "active" : ""} aria-pressed={inStockOnly} onClick={() => setInStockOnly(value => !value)}>In stock</button>
             </div>
-            {(visibleProducts.length > 0 || matchedSearchKey === searchKey) && <div className={`quick-grid product-results ${searchOpen ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map(productTile)}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>}
+            {!searchIsActive && cart.length === 0 && quickStartProducts.length > 0 && <div className="quick-start-items"><h2>Top sellers · Recent items</h2><div>{quickStartProducts.map(productTile)}</div></div>}
+            {(visibleProducts.length > 0 || matchedSearchKey === searchKey) && (searchIsActive || searchOpen) && <div className={`quick-grid product-results ${searchOpen ? "search-open" : ""}`} aria-label="Matching items">{visibleProducts.map(productTile)}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>}
             {searchIsActive && visibleProducts.length > 0 && <div className="product-results-count">Showing {Math.min(5, inStockOnly ? visibleProducts.length : resultCount)} of {inStockOnly ? visibleProducts.length : resultCount} items</div>}
           </div>
         </section>
@@ -245,11 +268,11 @@ export default function PosPage() {
       <section id="mobile-bill-sheet" className="current-bill-panel" aria-label="Live bill preview" aria-modal={billOpen ? true : undefined} role={billOpen ? "dialog" : undefined}>
         <div className="panel-title"><h2>{activeHeld ? "Resumed bill" : "Current Bill"}</h2><button type="button" className="mobile-bill-close" aria-label="Close bill" onClick={() => setBillOpen(false)}><X size={20}/></button></div>
         <button type="button" className="mobile-search-launch" onClick={() => setMobilePickerOpen(true)} aria-haspopup="dialog">
-          <Search size={18}/><span>{query || "Search items to add to bill"}</span><span className="mobile-search-count">{itemCount} items</span>
+          <Search size={18}/><span>{query || "Search items to add to bill"}</span><span className="mobile-search-count">{itemCount} {itemCount === 1 ? "item" : "items"}</span>
         </button>
         <div className="bill-customer-controls mobile-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
         <div className="bill-customer-controls desktop-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
-        <div className="bill-cart-wrap" role="region" aria-label="Bill items" tabIndex={0}>{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
+        <div className="bill-cart-wrap" role="region" aria-label="Bill items" tabIndex={0}>{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => { if (!lines.length) { clear(); return; } const capped = lines.flatMap(line => { if (!line.isStockTracked) return [line]; const available = stockFor(line); if (available <= 0) { setError(`${line.name} is now out of stock and was removed from this bill.`); return []; } if (line.quantity > available) { setError(`Only ${available} ${line.unitOfMeasure || "units"} of ${line.name} are available.`); return [{ ...line, quantity: available }]; } return [line]; }); setCart(capped); }} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
         {!receipt && <div className="bill-foot" id="bill-payment-area">
           <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div><strong>{formatMoney(total)}</strong></div>
@@ -264,7 +287,8 @@ export default function PosPage() {
         <header><div><strong>Add items</strong><span>Search and select items for this bill</span></div><button type="button" aria-label="Close item search" onClick={() => setMobilePickerOpen(false)}><X size={20}/></button></header>
         <form className="scan-box mobile-picker-search" onSubmit={scan}><Search size={19}/><input ref={mobileScanner} value={query} onChange={e => { setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} aria-label="Search bill items" placeholder="Search name, brand, SKU or barcode" disabled={busy}/><button type="button" aria-label="Clear item search" onClick={() => { setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); mobileScanner.current?.focus(); }}><X size={18}/></button></form>
         <div className="mobile-picker-filters"><label><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => setItemFilters(current => ({ ...current, categoryId: e.target.value }))}><option value="">All categories</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{displayCategoryName(category.name)}</option>)}</select></label><label><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => setItemFilters(current => ({ ...current, brand: e.target.value }))}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label><button type="button" className={inStockOnly ? "active" : ""} aria-pressed={inStockOnly} onClick={() => setInStockOnly(value => !value)}>In stock</button></div>
-        <div className="mobile-picker-results">{visibleProducts.map(productTile)}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>
+        <div className="mobile-picker-results">{visibleProducts.map(product => { const quantity = cart.find(line => line.id === product.id)?.quantity ?? 0; return <div className="mobile-picker-result" key={product.id}>{productTile(product, visibleProducts.indexOf(product))}{quantity > 0 && <span className="mobile-picker-added" aria-label={`${quantity} added`}>Added · {quantity}</span>}</div>; })}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>
+        <button type="button" className="mobile-picker-done" onClick={donePicking}>Done · {itemCount} {itemCount === 1 ? "item" : "items"} · {formatMoney(total)}</button>
       </section>
     </div>}
     {!receipt && <div className="mobile-pay-bar">

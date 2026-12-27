@@ -5,13 +5,12 @@ import { ArrowLeftRight, Boxes, ChevronLeft, ChevronRight, Download, FileBarChar
 import { CustomerBalance, GstPreparation, InventoryMovementReportEntry, ProductFilterOptionsResponse, PurchaseSummary, SaleCorrectionReportEntry, SaleResponse, StockBalanceResponse, SupplierPaymentSummary, createClient, login } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { Button, DataTable, Dialog, EmptyState, ErrorState, Field, PageHeader } from "./ui";
+import { localDateBoundary, localDateValue, localMonthStart } from "../lib/local-date";
 
 type Client = ReturnType<typeof createClient>;
 type ReportTab = "Sales" | "Sales returns" | "Purchases" | "Stock" | "Stock movements" | "Balances" | "GST";
-const now = new Date();
-const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-const monthStart = `${today.slice(0, 7)}-01`;
-const localDateBoundary = (date: string, end = false) => new Date(`${date}T${end ? "23:59:59.999" : "00:00:00.000"}`).toISOString();
+const today = localDateValue();
+const monthStart = localMonthStart();
 const reportCards = [
   { tab: "Sales" as ReportTab, description: "Invoices, payments and tax totals", icon: ReceiptText },
   { tab: "Sales returns" as ReportTab, description: "Returns, refunds and corrections", icon: Undo2 },

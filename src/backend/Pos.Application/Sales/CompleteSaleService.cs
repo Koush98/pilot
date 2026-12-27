@@ -527,7 +527,7 @@ public sealed class CompleteSaleService
         var linesBySale = lineRows.ToLookup(row => row.SaleId, row => row.Value);
         var paymentsBySale = paymentRows.ToLookup(row => row.SaleId, row => row.Value);
         var items = sales.Select(sale => new SaleResponse(sale.Id, sale.LocationId, sale.TerminalId, sale.CustomerId, sale.InvoiceNumber, sale.Status, sale.Currency, sale.Subtotal, sale.DiscountTotal, sale.TaxTotal, sale.GrandTotal, sale.ClientGeneratedId, sale.CompletedAtUtc, sale.SyncStatus, linesBySale[sale.Id].ToArray(), paymentsBySale[sale.Id].ToArray(), false,
-            sale.ReceiptJson is null ? null : JsonSerializer.Deserialize<ReceiptHeader>(sale.ReceiptJson))).ToArray();
+            sale.ReceiptJson is null ? null : JsonSerializer.Deserialize<ReceiptHeader>(sale.ReceiptJson), sale.CreatedAtUtc)).ToArray();
         return new PagedResponse<SaleResponse>(items, page, pageSize, count);
     }
 
@@ -583,7 +583,7 @@ public sealed class CompleteSaleService
             .ToArrayAsync(cancellationToken);
 
         return new SaleResponse(sale.Id, sale.LocationId, sale.TerminalId, sale.CustomerId, sale.InvoiceNumber, sale.Status, sale.Currency, sale.Subtotal, sale.DiscountTotal, sale.TaxTotal, sale.GrandTotal, sale.ClientGeneratedId, sale.CompletedAtUtc, sale.SyncStatus, lines, payments, idempotentReplay,
-            sale.ReceiptJson is null ? null : JsonSerializer.Deserialize<ReceiptHeader>(sale.ReceiptJson));
+            sale.ReceiptJson is null ? null : JsonSerializer.Deserialize<ReceiptHeader>(sale.ReceiptJson), sale.CreatedAtUtc);
     }
 
     private async Task ValidateStockAsync(Guid warehouseId, IReadOnlyList<CompleteSaleLineRequest> lines, IReadOnlyDictionary<Guid, Pos.Infrastructure.Persistence.Product> products, CancellationToken cancellationToken)
@@ -607,7 +607,10 @@ public sealed class CompleteSaleService
 
             if (available < item.Quantity)
             {
-                throw new ConflictException($"Insufficient stock for product {item.ProductId}.");
+                var productName = products[item.ProductId].Name;
+                throw new ConflictException(available <= 0
+                    ? $"{productName} is out of stock. No items were added to the bill."
+                    : $"Only {available:0.###} units of {productName} are available; the bill requests {item.Quantity:0.###}.");
             }
         }
     }

@@ -1,0 +1,17 @@
+{
+  "name": "Pilot POS",
+  "short_name": "Pilot",
+  "description": "Pilot shop sales and inventory",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#14213a",
+  "icons": [
+    {
+      "src": "/pilot-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

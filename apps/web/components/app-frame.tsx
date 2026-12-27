@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Activity, BarChart3, Boxes, BriefcaseBusiness, ChevronDown, FileBarChart, LogOut, Menu, Package, PackagePlus, ReceiptText, Settings2, ShoppingBag, Users, UserRound, X } from "lucide-react";
-import { login, logout } from "../lib/api";
+import { Activity, BarChart3, Boxes, BriefcaseBusiness, ChevronDown, FileBarChart, Home, LogOut, Menu, MoreHorizontal, Package, PackagePlus, ReceiptText, Settings2, ShoppingBag, Users, UserRound, X } from "lucide-react";
+import { TerminalContextResponse, createClient, login, logout } from "../lib/api";
 
 type NavigationLink = { label: string; href: string; matches: (path: string) => boolean };
 type NavigationGroup = { label: string; icon: typeof Boxes; links: NavigationLink[] };
@@ -52,6 +52,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<string[] | null>(null);
+  const [shopContext, setShopContext] = useState<TerminalContextResponse | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebarNav = useRef<HTMLElement>(null);
   const publicPage = pathname === "/login" || pathname === "/register";
@@ -59,7 +60,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   useEffect(() => {
     if (publicPage) return;
     let active = true;
-    login().then(auth => { if (active) setPermissions(auth.permissions); }).catch(() => { if (active) setPermissions([]); });
+    login().then(async auth => { if (!active) return; setPermissions(auth.permissions); const api = createClient(auth.accessToken); const [boot, terminals] = await Promise.all([api.bootstrap(), api.terminals()]); const id = localStorage.getItem(`pilot-terminal:${auth.tenantId}`) || boot.terminalId; if (active) setShopContext(terminals.find(item => item.terminalId === id) ?? terminals[0] ?? null); }).catch(() => { if (active) setPermissions([]); });
     return () => { active = false; };
   }, [publicPage]);
   useEffect(() => { setRouteSearch(window.location.search); }, [pathname]);
@@ -105,6 +106,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   return <div className="app-frame">
     <header className="pilot-mobile-header">
       <Link href="/" className="pilot-mobile-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><strong>Pilot POS</strong></Link>
+      {shopContext && <span className="pilot-mobile-context" title={`${shopContext.locationName} · ${shopContext.terminalName}`}>{shopContext.locationName} · {shopContext.terminalName}</span>}
       <button type="button" ref={menuButton} className="pilot-mobile-menu-button" aria-label={drawerOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={drawerOpen} aria-controls="pilot-sidebar-navigation" onClick={() => setDrawerOpen(value => !value)}>{drawerOpen ? <X size={21}/> : <Menu size={21}/>}</button>
     </header>
     {drawerOpen && <button type="button" className="pilot-drawer-backdrop" aria-label="Close navigation menu" tabIndex={-1} onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}/>}
@@ -123,6 +125,14 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       </nav>
       <div className="pilot-sidebar-footer"><div className="pilot-sidebar-note"><span className="pilot-workspace-dot"/><span className="pilot-sidebar-note-copy"><strong>Cloud workspace</strong><small>Daily sales and inventory</small></span></div><button type="button" className="pilot-signout" onClick={logout}><LogOut size={17}/><span>Sign out</span></button></div>
     </aside>
+    <nav className="pilot-mobile-nav" aria-label="Quick navigation">
+      <Link href="/" className={pathname === "/" ? "active" : ""} aria-current={pathname === "/" ? "page" : undefined}><Home size={19}/><span>Home</span></Link>
+      <Link href="/pos" className={pathname === "/pos" ? "active" : ""} aria-current={pathname === "/pos" ? "page" : undefined}><ReceiptText size={19}/><span>Sell</span></Link>
+      <Link href="/items" className={pathname === "/items" ? "active" : ""} aria-current={pathname === "/items" ? "page" : undefined}><Package size={19}/><span>Items</span></Link>
+      <Link href="/stock" className={pathname === "/stock" || pathname === "/opening-stock" ? "active" : ""} aria-current={pathname === "/stock" || pathname === "/opening-stock" ? "page" : undefined}><Boxes size={19}/><span>Stock</span></Link>
+      <button type="button" className={drawerOpen ? "active" : ""} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(value => !value)}><MoreHorizontal size={19}/><span>More</span></button>
+    </nav>
+    {shopContext && <div className="pilot-context-badge" aria-label={`Store ${shopContext.locationName}, counter ${shopContext.terminalName}`}><span className="pilot-context-dot"/><span>{shopContext.locationName}</span><i>·</i><strong>{shopContext.terminalName}</strong></div>}
     <div className="app-main" id="main-content" tabIndex={-1}>{children}</div>
   </div>;
 }

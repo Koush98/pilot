@@ -8,6 +8,7 @@ type OverviewData = {
   sales: number;
   purchases: number;
   purchaseInvoices: PurchaseSummary[];
+  yesterdaySales: number | null;
 };
 
 const quickActions = [
@@ -17,7 +18,7 @@ const quickActions = [
   { label: "Manage parties", description: "Customers and suppliers", href: "/parties", icon: UsersRound }
 ];
 
-export function RetailOverview({ report, sales, purchases, purchaseInvoices }: OverviewData) {
+export function RetailOverview({ report, sales, purchases, purchaseInvoices, yesterdaySales }: OverviewData) {
   const loading = report === null;
   const colors = ["#2563eb", "#0d9b79", "#f59e0b", "#8b5cf6", "#e25c72", "#0ea5b7"];
   const payments = (report?.paymentMix ?? []).filter(item => item.amount > 0);
@@ -31,10 +32,10 @@ export function RetailOverview({ report, sales, purchases, purchaseInvoices }: O
   const duePurchases = purchaseInvoices.reduce((sum, invoice) => sum + Math.max(0, invoice.grandTotal - invoice.paidAmount), 0);
   const purchaseMax = Math.max(paidPurchases, duePurchases);
   const cards = [
-    { label: "Sales today", value: formatMoney(report?.grossRevenue ?? sales), note: `${report?.transactionCount ?? 0} bills · ${report?.itemsSold ?? 0} items`, icon: ShoppingBag, tone: "positive dashboard-sales", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
+    { label: "Sales today", value: formatMoney(report?.grossRevenue ?? sales), note: `${report?.transactionCount ?? 0} bills · ${report?.itemsSold ?? 0} items${yesterdaySales === null ? "" : ` · vs yesterday ${formatMoney(yesterdaySales)}`}`, icon: ShoppingBag, tone: "positive dashboard-sales", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
     { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: `${report?.transactionCount ?? 0} bills · after returns`, icon: Banknote, tone: "positive dashboard-revenue", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
     { label: "Purchases today", value: formatMoney(purchases), note: `${purchaseInvoices.length} invoices · received today`, icon: ArrowDownLeft, tone: "neutral dashboard-purchases", href: "/reports?report=Purchases&from=today&to=today", mobileOnly: false },
-    { label: "Bills today", value: String(report?.transactionCount ?? 0), note: `${report?.itemsSold ?? 0} items sold`, icon: ReceiptText, tone: "dashboard-bills", href: "/reports?report=Sales&from=today&to=today", mobileOnly: true }
+    { label: "Bills today", value: String(report?.transactionCount ?? 0), note: `${report?.itemsSold ?? 0} items sold`, icon: ReceiptText, tone: "dashboard-bills", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false }
   ];
 
   return <section id="dashboard" className="dashboard-overview" aria-label="Shop overview">
@@ -86,10 +87,10 @@ export function RetailOverview({ report, sales, purchases, purchaseInvoices }: O
         <header><div><h2 id="dashboard-purchase-status-title">Purchase payments</h2><p>Paid and due on today’s invoices</p></div><span>Today</span></header>
         {loading ? <p className="dashboard-insight-empty" role="status">Loading purchases…</p> : !purchaseInvoices.length ? <p className="dashboard-insight-empty">No purchases recorded today yet.</p> : <div className="dashboard-product-bars">{[{ label: "Paid", value: paidPurchases, color: "#0d9b79" }, { label: "Due", value: duePurchases, color: "#f59e0b" }].map(item => <div className="dashboard-product-row" key={item.label}><div><span>{item.label}</span><strong>{formatMoney(item.value)}</strong></div><div className="dashboard-product-track" role="img" aria-label={`${item.label}: ${formatMoney(item.value)}`}><span style={{ width: `${purchaseMax ? item.value / purchaseMax * 100 : 0}%`, backgroundColor: item.color }}/></div></div>)}</div>}
       </section>
-      <section className="dashboard-insight-card" aria-labelledby="dashboard-low-stock-title">
-        <header><div><h2 id="dashboard-low-stock-title">Low stock</h2><p>Items that may need replenishing</p></div><Link href="/reports?report=Stock">Stock report</Link></header>
+      <Link className="dashboard-insight-card dashboard-low-stock-link" href="/reports?report=Stock" aria-labelledby="dashboard-low-stock-title">
+        <header><div><h2 id="dashboard-low-stock-title">Low stock</h2><p>Items that may need replenishing</p></div><span>View stock →</span></header>
         {loading ? <p className="dashboard-insight-empty" role="status">Loading stock…</p> : !lowStock.length ? <p className="dashboard-insight-empty">No low-stock items reported.</p> : <div className="dashboard-product-bars">{lowStock.map((item, index) => <div className="dashboard-product-row" key={item.productId}><div><span title={item.productName}>{item.productName}</span><strong>{item.quantityOnHand.toLocaleString("en-IN")}</strong></div><div className="dashboard-product-track" role="img" aria-label={`${item.productName}: ${item.quantityOnHand} on hand`}><span style={{ width: `${maxStock ? Math.max(0, item.quantityOnHand) / maxStock * 100 : 0}%`, backgroundColor: colors[(index + 2) % colors.length] }}/></div></div>)}</div>}
-      </section>
+      </Link>
     </div>
   </section>;
 }

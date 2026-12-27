@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, Check, Clock3, Download, LogIn, LogOut, RefreshCw, SlidersHorizontal, Wallet } from "lucide-react";
 import { AttendanceRow, PaySlip, WorkerSelf, createClient, login } from "../lib/api";
+import { localDateValue } from "../lib/local-date";
 import { Button, ErrorState, PageHeader, Sheet, Tabs } from "./ui";
 
 type Client = ReturnType<typeof createClient>;
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = localDateValue;
 const timeLabel = (value: string | null) => value ? value.slice(0, 5) : "—";
 const statuses = ["Present", "Absent", "HalfDay", "Leave", "Holiday"] as const;
 const displayStatus = (status: string | null) => status === "HalfDay" ? "Half day" : status ?? "Unmarked";

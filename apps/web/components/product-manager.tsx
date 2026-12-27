@@ -16,8 +16,9 @@ const unitOptions = [
   ["cm", "Centimetre (cm)"], ["mm", "Millimetre (mm)"], ["ft", "Foot (ft)"], ["roll", "Roll"],
   ["bundle", "Bundle"], ["bottle", "Bottle"], ["can", "Can"], ["bag", "Bag"], ["sack", "Sack"], ["sheet", "Sheet"]
 ];
+unitOptions.push(["portion", "Portion"]);
 
-export function ProductManager({ client, categories, taxes, stores, onCategoryCreated }: { client: ReturnType<typeof createClient> | null; categories: CategoryResponse[]; taxes: TaxCategoryResponse[]; stores: { id: string; name: string }[]; onCategoryCreated: (category: CategoryResponse) => void }) {
+export function ProductManager({ client, categories, taxes, stores, businessType, onCategoryCreated }: { client: ReturnType<typeof createClient> | null; categories: CategoryResponse[]; taxes: TaxCategoryResponse[]; stores: { id: string; name: string }[]; businessType: string; onCategoryCreated: (category: CategoryResponse) => void }) {
   const [result, setResult] = useState<PagedResponse<ProductResponse> | null>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -42,6 +43,7 @@ export function ProductManager({ client, categories, taxes, stores, onCategoryCr
   const [categoryName, setCategoryName] = useState("");
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [unitChoice, setUnitChoice] = useState("pc");
+  const defaultUnit = businessType === "Liquor" ? "bottle" : businessType === "Grocery" ? "kg" : businessType === "Restaurant" || businessType === "Hotel" ? "portion" : businessType === "Pharmacy" ? "pack" : "pc";
   const [customUnit, setCustomUnit] = useState("");
   const gstOptions = useMemo(() => [...taxes].sort((a, b) => a.rate - b.rate), [taxes]);
   const loadedItems = result?.items ?? [];
@@ -118,7 +120,7 @@ export function ProductManager({ client, categories, taxes, stores, onCategoryCr
     finally { setCategoryBusy(false); }
   }
   function openNewItem() {
-    setEditing(null); setCategoryId(categories[0]?.id ?? ""); setUnitChoice("pc"); setCustomUnit(""); setShowCategoryForm(false); setOpen(true);
+    setEditing(null); setCategoryId(categories[0]?.id ?? ""); setUnitChoice(unitOptions.some(([value]) => value === defaultUnit) ? defaultUnit : "custom"); setCustomUnit(unitOptions.some(([value]) => value === defaultUnit) ? "" : defaultUnit); setShowCategoryForm(false); setOpen(true);
   }
   function openEditItem(product: ProductResponse) {
     setEditing(product); setCategoryId(product.categoryId);
@@ -148,10 +150,10 @@ export function ProductManager({ client, categories, taxes, stores, onCategoryCr
     finally { setBusy(false); setRevision(r => r + 1); }
   }
   return <>
-    <PageHeader title="Items" titleBadge={result ? `${result.totalCount} items` : undefined} description="Keep product names, prices, units and tax details ready for the counter."
+    <PageHeader title="Items" titleBadge={result ? `${result.totalCount} ${result.totalCount === 1 ? "item" : "items"}` : undefined} description="Keep product names, prices, units and tax details ready for the counter."
       actions={<><Button onClick={() => setImportOpen(true)} disabled={!client}><FileUp size={17}/>Import CSV</Button><Button variant="primary" onClick={openNewItem} disabled={!client}><Plus size={18}/>Add item</Button></>} />
     <section id="products" className="history-section item-catalog">
-    <ProductImport open={importOpen} onClose={() => setImportOpen(false)} client={client} taxes={gstOptions} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
+    <ProductImport open={importOpen} onClose={() => setImportOpen(false)} client={client} taxes={gstOptions} businessType={businessType} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
     <div className="items-toolbar">
       <label className="item-search"><Search size={18} aria-hidden="true"/><input aria-label="Search items" placeholder="Search name, brand, size or SKU…" value={query} onChange={e => { setPage(1); setQuery(e.target.value); }}/></label>
       <button type="button" className="mobile-item-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={17}/><span>Filters</span>{activeFilterCount > 0 && <b>{activeFilterCount}</b>}</button>
@@ -200,8 +202,8 @@ export function ProductManager({ client, categories, taxes, stores, onCategoryCr
           {showCategoryForm && <div className="item-category-form"><input aria-label="New category name" placeholder="Category name" maxLength={160} value={categoryName} onChange={e => setCategoryName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void addCategory(); } }}/><button type="button" className="primary-link" disabled={!categoryName.trim() || categoryBusy} onClick={() => void addCategory()}>{categoryBusy ? "Saving…" : "Save category"}</button></div>}
         </div>
         <label>Brand<input name="brand" maxLength={160} defaultValue={editing?.brand ?? ""}/></label>
-        <label>Size<input name="size" maxLength={100} placeholder="e.g. 9W, 20 mm" defaultValue={editing?.size ?? ""}/></label>
-        <label>Type<input name="type" maxLength={100} placeholder="e.g. LED bulb, cable" defaultValue={editing?.type ?? ""}/></label>
+        <label>Size<input name="size" maxLength={100} placeholder={businessType === "Liquor" ? "e.g. 750 ml, 375 ml" : businessType === "Grocery" ? "e.g. 1 kg, 500 g" : businessType === "Pharmacy" ? "e.g. 10 tablets, 100 ml" : "e.g. 20 mm, 1 litre"} defaultValue={editing?.size ?? ""}/></label>
+        <label>Type<input name="type" maxLength={100} placeholder={businessType === "Liquor" ? "e.g. Whisky, rum, beer" : businessType === "Grocery" ? "e.g. Rice, pulses, snacks" : businessType === "Pharmacy" ? "e.g. Tablet, syrup, first aid" : "e.g. lighting, hardware"} defaultValue={editing?.type ?? ""}/></label>
         <label className="item-description">Description<input name="description" maxLength={500} defaultValue={editing?.description ?? ""}/></label>
         <label>Buying price<input name="buyingPrice" type="number" min="0" step="0.01" defaultValue={editing?.buyingPrice ?? ""}/></label>
         <label>Selling price<input name="sellingPrice" type="number" min="0" step="0.01" defaultValue={editing?.price ?? ""}/></label>

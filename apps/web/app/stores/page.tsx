@@ -64,7 +64,7 @@ export default function StoresPage() {
   }
 
   return <main className="shell"><section className="workspace stores-workspace">
-    <PageHeader eyebrow="MANAGEMENT" title="Stores" titleBadge={`${stores.length} stores`} description="Manage store locations, contact details and assigned workers."
+    <PageHeader eyebrow="MANAGEMENT" title="Stores" titleBadge={`${stores.length} ${stores.length === 1 ? "store" : "stores"}`} description="Manage store locations, contact details and assigned workers."
       actions={<><Button disabled={!client || loading} onClick={() => client && void refresh(client, canAssignWorkers)}><RefreshCw size={16}/>Refresh</Button><Button variant="primary" disabled={!client} onClick={() => openEditor(null)}><Plus size={17}/>Add store</Button></>}/>
     {error && !open && <ErrorState message={error} onRetry={() => { if (client) { setLoading(true); void refresh(client, canAssignWorkers).then(() => setError("")).catch(reason => setError(reason instanceof Error ? reason.message : "Stores could not be loaded.")).finally(() => setLoading(false)); } }} loading={loading}/>}
     {notice && <p role="status" className="party-success">{notice}</p>}

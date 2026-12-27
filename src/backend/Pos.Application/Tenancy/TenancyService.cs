@@ -22,7 +22,7 @@ public sealed class TenancyService
         var business = await _db.Businesses.AsNoTracking().FirstAsync(b => b.TenantId == _tenant.TenantId && b.OrganizationId == organization.Id, cancellationToken);
         var location = await _db.Locations.AsNoTracking().FirstAsync(l => l.TenantId == _tenant.TenantId && l.BusinessId == business.Id, cancellationToken);
         var terminal = await _db.Terminals.AsNoTracking().FirstAsync(t => t.TenantId == _tenant.TenantId && t.LocationId == location.Id, cancellationToken);
-        return new BootstrapResponse(tenant.Id, tenant.Name, organization.Id, business.Id, location.Id, terminal.Id, location.DefaultSalesWarehouseId);
+        return new BootstrapResponse(tenant.Id, tenant.Name, organization.Id, business.Id, location.Id, terminal.Id, location.DefaultSalesWarehouseId, business.BusinessType);
     }
 
     public async Task<IReadOnlyList<TerminalContextResponse>> TerminalsAsync(CancellationToken cancellationToken)

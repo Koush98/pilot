@@ -4,14 +4,16 @@ import { AppFrame } from "../components/app-frame";
 
 export const metadata: Metadata = {
   title: { default: "Pilot POS", template: "%s · Pilot POS" },
-  description: "Retail POS core for Pilot POS"
+  description: "Retail POS core for Pilot POS",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/pilot-icon.svg", apple: "/pilot-icon.svg" }
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#18383a"
+  themeColor: "#14213a"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
