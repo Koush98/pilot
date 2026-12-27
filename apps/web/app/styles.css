@@ -805,3 +805,53 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .customer-add-dialog .customer-add-form > button { width: 100%; }
   .purchase-supplier-dialog.ui-sheet { z-index: 500; }
 }
+
+/* Keep the purchase bill flush with the available workspace and compact its controls. */
+@media (min-width: 1024px) {
+  .purchase-pos-shell > .purchase-pos-workspace {
+    min-height: 100dvh;
+    padding-bottom: 0;
+  }
+  .purchase-pos-layout {
+    align-items: stretch;
+    grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr);
+  }
+  .purchase-pos-bill {
+    height: calc(100dvh - 92px);
+    min-height: 0;
+    max-height: none;
+  }
+  .purchase-pos-bill-heading { padding-block: 8px; font-size: 13px; }
+  .purchase-pos-meta { padding-block: 6px 5px; }
+  .purchase-pos-meta :is(input, select),
+  .purchase-pos-supplier button { min-height: 33px; height: 33px; font-size: 12px; }
+  .purchase-pos-line { gap: 4px; padding-block: 7px; }
+  .purchase-pos-line-edit input { min-height: 31px; font-size: 12px; }
+  .purchase-pos-line-edit label:first-child button,
+  .purchase-pos-remove { height: 31px; }
+  .purchase-pos-checkout { padding: 6px 10px 7px; }
+  .purchase-pos-total { min-height: 29px; font-size: 12px; }
+  .purchase-pos-total strong { font-size: 19px; }
+  .purchase-pos-methods button { min-height: 29px; font-size: 11px; }
+  .purchase-pos-payment { margin-top: 4px; }
+  .purchase-pos-payment input,
+  .purchase-pos-payment > button { min-height: 32px; height: 32px; }
+  .purchase-pos-due { margin-top: 4px; font-size: 10px; }
+}
+
+@media (max-width: 1023px) {
+  .purchase-pos-meta { padding-block: 5px 4px; }
+  .purchase-pos-meta :is(input, select) { min-height: 33px; height: 33px; }
+  .purchase-pos-supplier button { min-height: 33px; }
+  .purchase-pos-line { gap: 3px; padding-block: 5px; }
+  .purchase-pos-line-edit label { font-size: 10px; }
+  .purchase-pos-line-edit input { min-height: 30px; }
+  .purchase-pos-line-edit label:first-child button,
+  .purchase-pos-remove { height: 30px; }
+  .purchase-pos-checkout { padding-top: 4px; }
+  .purchase-pos-total { min-height: 28px; }
+  .purchase-pos-payment { margin-top: 4px; }
+  .purchase-pos-payment input,
+  .purchase-pos-payment > button { min-height: 32px; height: 32px; }
+  .purchase-pos-due { margin-top: 3px; }
+}
