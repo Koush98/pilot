@@ -6,10 +6,10 @@ using Pos.Infrastructure.Persistence;
 
 namespace Pos.Application.People;
 
-public sealed record AttendanceRow(Guid EmployeeId, string Code, string EmployeeName, string LocationName, DateOnly BusinessDate,
-    string? Status, TimeOnly? CheckIn, TimeOnly? CheckOut, string Note, long? Version);
+public sealed record AttendanceRow(Guid EmployeeId, Guid LocationId, string Code, string EmployeeName, string LocationName, DateOnly BusinessDate,
+    string? Status, TimeOnly? CheckIn, TimeOnly? CheckOut, TimeOnly? BreakIn, TimeOnly? BreakOut, string Note, long? Version);
 public sealed record SaveAttendanceRequest(Guid EmployeeId, DateOnly BusinessDate, AttendanceStatus Status,
-    TimeOnly? CheckIn, TimeOnly? CheckOut, string? Note);
+    TimeOnly? CheckIn, TimeOnly? CheckOut, TimeOnly? BreakIn, TimeOnly? BreakOut, string? Note);
 public sealed record WorkerSelfResponse(EmployeeResponse Employee, AttendanceRow Attendance);
 
 public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenant)
@@ -41,13 +41,13 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
             record = new EmployeeAttendance { Id = Guid.NewGuid(), TenantId = tenant.TenantId, EmployeeId = employee.Id, BusinessDate = date };
             db.EmployeeAttendances.Add(record);
         }
-        record.Status = AttendanceStatus.Present; record.CheckIn = now; record.CheckOut = null; record.MarkedByUserId = tenant.UserId;
+        record.Status = AttendanceStatus.Present; record.CheckIn = now; record.CheckOut = null; record.BreakIn = null; record.BreakOut = null; record.MarkedByUserId = tenant.UserId;
         record.Note = string.IsNullOrWhiteSpace(record.Note) ? "Worker check-in" : record.Note;
         db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenant.TenantId, ActorUserId = tenant.UserId,
             Action = "WorkerCheckedIn", EntityName = "EmployeeAttendance", EntityId = record.Id, OccurredAtUtc = DateTimeOffset.UtcNow,
             AfterJson = System.Text.Json.JsonSerializer.Serialize(new { employee.Id, date, CheckIn = now }) });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        return new(employee.Id, employee.Code, employee.DisplayName, employee.LocationName, date, record.Status.ToString(), record.CheckIn, record.CheckOut, record.Note, record.Version);
+        return ToRow(employee, date, record);
     }
 
     public async Task<AttendanceRow> CheckOutAsync(CancellationToken ct)
@@ -67,7 +67,34 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
             Action = "WorkerCheckedOut", EntityName = "EmployeeAttendance", EntityId = record.Id, OccurredAtUtc = DateTimeOffset.UtcNow,
             AfterJson = System.Text.Json.JsonSerializer.Serialize(new { employee.Id, date, CheckOut = now }) });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        return new(employee.Id, employee.Code, employee.DisplayName, employee.LocationName, date, record.Status.ToString(), record.CheckIn, record.CheckOut, record.Note, record.Version);
+        return ToRow(employee, date, record);
+    }
+
+    public async Task<AttendanceRow> BreakInAsync(CancellationToken ct) => await SetBreakAsync(true, ct);
+    public async Task<AttendanceRow> BreakOutAsync(CancellationToken ct) => await SetBreakAsync(false, ct);
+
+    private async Task<AttendanceRow> SetBreakAsync(bool start, CancellationToken ct)
+    {
+        var localNow = BusinessLocalNow(); var date = DateOnly.FromDateTime(localNow); var now = TimeOnly.FromDateTime(localNow);
+        var employee = await LinkedEmployeeAsync(ct);
+        var record = await db.EmployeeAttendances.SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.EmployeeId == employee.Id && x.BusinessDate == date, ct)
+            ?? throw new ConflictException("Check in before recording a break.");
+        if (record.CheckIn is null || record.CheckOut is not null) throw new ConflictException("Breaks can be recorded during an active shift.");
+        if (start)
+        {
+            if (record.BreakIn is not null && record.BreakOut is null) throw new ConflictException("Your break is already in progress.");
+            if (now <= record.CheckIn || record.BreakOut is not null && now <= record.BreakOut) throw new ConflictException("Break start must be later than check-in and the last break.");
+            record.BreakIn = now; record.BreakOut = null;
+        }
+        else
+        {
+            if (record.BreakIn is null || record.BreakOut is not null) throw new ConflictException("Start a break before ending it.");
+            if (now <= record.BreakIn) throw new ConflictException("Break end must be later than break start.");
+            record.BreakOut = now;
+        }
+        record.MarkedByUserId = tenant.UserId;
+        await db.SaveChangesAsync(ct);
+        return ToRow(employee, date, record);
     }
 
     public async Task<AttendanceRow[]> DayAsync(DateOnly date, CancellationToken ct)
@@ -77,14 +104,14 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
                                join location in db.Locations.AsNoTracking() on new { employee.TenantId, employee.LocationId } equals new { location.TenantId, LocationId = location.Id }
                                where employee.TenantId == tenant.TenantId && employee.IsActive
                                orderby location.Name, employee.DisplayName, employee.Code
-                               select new { employee.Id, employee.Code, employee.DisplayName, Location = location.Name }).ToArrayAsync(ct);
+                               select new { employee.Id, employee.LocationId, employee.Code, employee.DisplayName, Location = location.Name }).ToArrayAsync(ct);
         var records = await db.EmployeeAttendances.AsNoTracking()
             .Where(x => x.TenantId == tenant.TenantId && x.BusinessDate == date)
             .ToDictionaryAsync(x => x.EmployeeId, ct);
         return employees.Select(employee => records.TryGetValue(employee.Id, out var attendance)
-            ? new AttendanceRow(employee.Id, employee.Code, employee.DisplayName, employee.Location, date,
-                attendance.Status.ToString(), attendance.CheckIn, attendance.CheckOut, attendance.Note, attendance.Version)
-            : new AttendanceRow(employee.Id, employee.Code, employee.DisplayName, employee.Location, date, null, null, null, "", null))
+            ? new AttendanceRow(employee.Id, employee.LocationId, employee.Code, employee.DisplayName, employee.Location, date,
+                attendance.Status.ToString(), attendance.CheckIn, attendance.CheckOut, attendance.BreakIn, attendance.BreakOut, attendance.Note, attendance.Version)
+            : new AttendanceRow(employee.Id, employee.LocationId, employee.Code, employee.DisplayName, employee.Location, date, null, null, null, null, null, "", null))
             .ToArray();
     }
 
@@ -96,6 +123,9 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
         if (note.Length > 300) throw RetailTransactions.Invalid("note", "Notes must be 300 characters or fewer.");
         if (request.CheckIn is not null && request.CheckOut is not null && request.CheckOut <= request.CheckIn)
             throw RetailTransactions.Invalid("checkOut", "Check-out must be later than check-in.");
+        if ((request.BreakIn is null) != (request.BreakOut is null)) throw RetailTransactions.Invalid("breakIn", "Enter both break start and break end times.");
+        if (request.BreakIn is not null && (request.CheckIn is null || request.CheckOut is null || request.BreakIn < request.CheckIn || request.BreakOut > request.CheckOut || request.BreakOut <= request.BreakIn))
+            throw RetailTransactions.Invalid("breakIn", "Break times must be within the check-in and check-out times.");
         var checkIn = request.Status is AttendanceStatus.Present or AttendanceStatus.HalfDay ? request.CheckIn : null;
         var checkOut = request.Status is AttendanceStatus.Present or AttendanceStatus.HalfDay ? request.CheckOut : null;
 
@@ -115,6 +145,8 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
         record.Status = request.Status;
         record.CheckIn = checkIn;
         record.CheckOut = checkOut;
+        record.BreakIn = checkIn is null ? null : request.BreakIn;
+        record.BreakOut = checkIn is null ? null : request.BreakOut;
         record.Note = note;
         record.MarkedByUserId = tenant.UserId;
         db.AuditLogs.Add(new AuditLog
@@ -127,9 +159,9 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new AttendanceRow(employee.Id, employee.Code, employee.DisplayName,
+        return new AttendanceRow(employee.Id, employee.LocationId, employee.Code, employee.DisplayName,
             await db.Locations.Where(x => x.TenantId == tenant.TenantId && x.Id == employee.LocationId).Select(x => x.Name).SingleAsync(ct),
-            record.BusinessDate, record.Status.ToString(), record.CheckIn, record.CheckOut, record.Note, record.Version);
+            record.BusinessDate, record.Status.ToString(), record.CheckIn, record.CheckOut, record.BreakIn, record.BreakOut, record.Note, record.Version);
     }
 
     private static void ValidateDate(DateOnly date)
@@ -149,8 +181,8 @@ public sealed class AttendanceService(CommerceDbContext db, ITenantContext tenan
         return result ?? throw new NotFoundException("This sign-in is not linked to an active worker profile.");
     }
 
-    private static AttendanceRow ToRow(EmployeeResponse employee, DateOnly date, EmployeeAttendance? record) => new(employee.Id, employee.Code,
-        employee.DisplayName, employee.LocationName, date, record?.Status.ToString(), record?.CheckIn, record?.CheckOut, record?.Note ?? "", record?.Version);
+    private static AttendanceRow ToRow(EmployeeResponse employee, DateOnly date, EmployeeAttendance? record) => new(employee.Id, employee.LocationId, employee.Code,
+        employee.DisplayName, employee.LocationName, date, record?.Status.ToString(), record?.CheckIn, record?.CheckOut, record?.BreakIn, record?.BreakOut, record?.Note ?? "", record?.Version);
     private static DateTime BusinessLocalNow()
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "India Standard Time" : "Asia/Kolkata");

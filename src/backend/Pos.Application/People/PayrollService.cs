@@ -6,7 +6,7 @@ using Pos.Infrastructure.Persistence;
 
 namespace Pos.Application.People;
 
-public sealed record PaySlipResponse(Guid Id, Guid EmployeeId, string Code, string EmployeeName, string JobTitle, string LocationName,
+public sealed record PaySlipResponse(Guid Id, Guid EmployeeId, string Code, string EmployeeName, string JobTitle, Guid LocationId, string LocationName,
     DateOnly PeriodStart, DateOnly PeriodEnd, decimal MonthlySalary, decimal GrossPay, int PresentDays, int HalfDays, int AbsentDays,
     int LeaveDays, int HolidayDays, int UnmarkedDays, decimal Deduction, decimal NetPay, DateTimeOffset GeneratedAtUtc);
 
@@ -80,7 +80,7 @@ public sealed class PayrollService(CommerceDbContext db, ITenantContext tenant)
         from slip in slips
         join employee in db.Employees.AsNoTracking().Where(x => x.TenantId == tenant.TenantId) on new { slip.TenantId, slip.EmployeeId } equals new { employee.TenantId, EmployeeId = employee.Id }
         join location in db.Locations.AsNoTracking().Where(x => x.TenantId == tenant.TenantId) on new { employee.TenantId, employee.LocationId } equals new { location.TenantId, LocationId = location.Id }
-        select new PaySlipResponse(slip.Id, employee.Id, employee.Code, employee.DisplayName, employee.JobTitle, location.Name,
+        select new PaySlipResponse(slip.Id, employee.Id, employee.Code, employee.DisplayName, employee.JobTitle, location.Id, location.Name,
             slip.PeriodStart, slip.PeriodEnd, slip.MonthlySalary, slip.GrossPay, slip.PresentDays, slip.HalfDays, slip.AbsentDays,
             slip.LeaveDays, slip.HolidayDays, slip.UnmarkedDays, slip.Deduction, slip.NetPay, slip.GeneratedAtUtc);
 

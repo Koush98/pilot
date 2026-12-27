@@ -17,11 +17,12 @@ const unitOptions = [
   ["bundle", "Bundle"], ["bottle", "Bottle"], ["can", "Can"], ["bag", "Bag"], ["sack", "Sack"], ["sheet", "Sheet"]
 ];
 
-export function ProductManager({ client, categories, taxes, onCategoryCreated }: { client: ReturnType<typeof createClient> | null; categories: CategoryResponse[]; taxes: TaxCategoryResponse[]; onCategoryCreated: (category: CategoryResponse) => void }) {
+export function ProductManager({ client, categories, taxes, stores, onCategoryCreated }: { client: ReturnType<typeof createClient> | null; categories: CategoryResponse[]; taxes: TaxCategoryResponse[]; stores: { id: string; name: string }[]; onCategoryCreated: (category: CategoryResponse) => void }) {
   const [result, setResult] = useState<PagedResponse<ProductResponse> | null>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ category: "", brand: "", unit: "", gst: "" });
+  const [storeLocationId, setStoreLocationId] = useState("");
   const [availableFilters, setAvailableFilters] = useState<ProductFilterOptionsResponse | null>(null);
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<ProductResponse | null>(null);
@@ -56,7 +57,7 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     (!filters.brand || product.brand === filters.brand) && (!filters.unit || product.unitOfMeasure === filters.unit) &&
     (!filters.gst || product.taxCategoryId === filters.gst)
   );
-  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  const activeFilterCount = Object.values(filters).filter(Boolean).length + Number(Boolean(storeLocationId));
   function toolbarFilter(key: keyof typeof filters, label: string) {
     const allLabel = key === "category" ? "All categories" : key === "brand" ? "All brands" : key === "unit" ? "All units" : "All GST";
     const compactLabel = key === "category" ? "Category" : key === "brand" ? "Brand" : key === "unit" ? "Unit" : "GST";
@@ -72,9 +73,9 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     if (!client) { setLoadingItems(true); return; }
     let cancelled = false;
     setLoadingItems(true);
-    const timer = setTimeout(() => client.productPage(query, page, 10, false, { categoryId: filters.category, brand: filters.brand, unit: filters.unit, taxCategoryId: filters.gst }).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(() => { if (!cancelled) setLoadError("Items could not be loaded. Check your connection and try again."); }).finally(() => { if (!cancelled) setLoadingItems(false); }), 180);
+    const timer = setTimeout(() => client.productPage(query, page, 10, false, { categoryId: filters.category, brand: filters.brand, unit: filters.unit, taxCategoryId: filters.gst, locationId: storeLocationId || undefined }).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(() => { if (!cancelled) setLoadError("Items could not be loaded. Check your connection and try again."); }).finally(() => { if (!cancelled) setLoadingItems(false); }), 180);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [client, query, page, filters, revision]);
+  }, [client, query, page, filters, revision, storeLocationId]);
   useEffect(() => { setSelected([]); }, [query]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -154,12 +155,12 @@ export function ProductManager({ client, categories, taxes, onCategoryCreated }:
     <div className="items-toolbar">
       <label className="item-search"><Search size={18} aria-hidden="true"/><input aria-label="Search items" placeholder="Search name, brand, size or SKU…" value={query} onChange={e => { setPage(1); setQuery(e.target.value); }}/></label>
       <button type="button" className="mobile-item-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={17}/><span>Filters</span>{activeFilterCount > 0 && <b>{activeFilterCount}</b>}</button>
-      <div className="item-filter-controls">{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST")}{toolbarFilter("unit", "Unit")}
-        {(activeFilterCount > 0 || query) && <button type="button" className="item-clear-filters" onClick={() => { setPage(1); setFilters({ category: "", brand: "", unit: "", gst: "" }); setQuery(""); }}>Clear filters</button>}
+      <div className="item-filter-controls"><label className="store-scope-control">Store<select aria-label="Filter items by store" value={storeLocationId} onChange={event => { setPage(1); setStoreLocationId(event.target.value); }}><option value="">All stores</option>{stores.map(store => <option value={store.id} key={store.id}>{store.name}</option>)}</select></label>{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST")}{toolbarFilter("unit", "Unit")}
+        {(activeFilterCount > 0 || query) && <button type="button" className="item-clear-filters" onClick={() => { setPage(1); setStoreLocationId(""); setFilters({ category: "", brand: "", unit: "", gst: "" }); setQuery(""); }}>Clear filters</button>}
       </div>
     </div>
-    <Sheet open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filter items" className="mobile-filter-sheet" footer={<><Button onClick={() => { setPage(1); setFilters({ category: "", brand: "", unit: "", gst: "" }); }}>Reset filters</Button><Button variant="primary" onClick={() => setMobileFiltersOpen(false)}>Show {result?.totalCount ?? 0} items</Button></>}>
-      <div className="mobile-filter-fields">{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST rate")}{toolbarFilter("unit", "Unit")}</div>
+    <Sheet open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filter items" className="mobile-filter-sheet" footer={<><Button onClick={() => { setPage(1); setStoreLocationId(""); setFilters({ category: "", brand: "", unit: "", gst: "" }); }}>Reset filters</Button><Button variant="primary" onClick={() => setMobileFiltersOpen(false)}>Show {result?.totalCount ?? 0} items</Button></>}>
+      <div className="mobile-filter-fields"><label className="store-scope-control">Store<select aria-label="Filter items by store" value={storeLocationId} onChange={event => { setPage(1); setStoreLocationId(event.target.value); }}><option value="">All stores</option>{stores.map(store => <option value={store.id} key={store.id}>{store.name}</option>)}</select></label>{toolbarFilter("category", "Category")}{toolbarFilter("brand", "Brand")}{toolbarFilter("gst", "GST rate")}{toolbarFilter("unit", "Unit")}</div>
     </Sheet>
     {loadError && <ErrorState message={loadError} onRetry={() => setRevision(value => value + 1)} retryLabel="Retry" loading={loadingItems}/>}
     {error && <ErrorState message={error} />}

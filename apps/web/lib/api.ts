@@ -11,9 +11,10 @@ export type EmployeeFields = { code: string; displayName: string; locationId: st
 export type Employee = EmployeeFields & { id: string; locationName: string; username: string | null; roleIds: string[]; version: number };
 export type Store = { id: string; name: string; address: string | null; contact: string | null; version: number; workerCount: number };
 export type StoreWorker = { id: string; name: string; locationId: string; locationName: string };
-export type AttendanceRow = { employeeId: string; code: string; employeeName: string; locationName: string; businessDate: string; status: string | null; checkIn: string | null; checkOut: string | null; note: string; version: number | null };
+export type AttendanceRow = { employeeId: string; locationId: string; code: string; employeeName: string; locationName: string; businessDate: string; status: string | null; checkIn: string | null; checkOut: string | null; breakIn: string | null; breakOut: string | null; note: string; version: number | null };
 export type WorkerSelf = { employee: Employee; attendance: AttendanceRow };
-export type PaySlip = { id: string; employeeId: string; code: string; employeeName: string; jobTitle: string; locationName: string; periodStart: string; periodEnd: string; monthlySalary: number; grossPay: number; presentDays: number; halfDays: number; absentDays: number; leaveDays: number; holidayDays: number; unmarkedDays: number; deduction: number; netPay: number; generatedAtUtc: string };
+export type WorkerReportRow = { employeeId: string; code: string; worker: string; jobTitle: string; locationId: string; location: string; presentDays: number; halfDays: number; absentDays: number; leaveDays: number; holidayDays: number; unmarkedDays: number; completedShifts: number; workedMinutes: number; monthlySalary: number };
+export type PaySlip = { id: string; employeeId: string; code: string; employeeName: string; jobTitle: string; locationId: string; locationName: string; periodStart: string; periodEnd: string; monthlySalary: number; grossPay: number; presentDays: number; halfDays: number; absentDays: number; leaveDays: number; holidayDays: number; unmarkedDays: number; deduction: number; netPay: number; generatedAtUtc: string };
 export type LiquorWarehouse = { id: string; locationId: string; organizationId: string; name: string };
 export type LiquorDocument = { id: string; number: string; kind: string; warehouseId: string; destinationWarehouseId: string | null; businessDate: string; financialYearStart: string; financialYearEnd: string; supplier: string; invoice: string; transportPass: string; reason: string; lines: { productId: string; productName: string; packSize: number; cases: number; loose: number; free: number; bottles: number }[]; idempotentReplay: boolean };
 export type StockBookRow = { productId: string; productName: string; brand: string; liquorClass: string; bottleMl: number; packSize: number; opening: number; receipts: number; sales: number; returns: number; transferIn: number; transferOut: number; breakage: number; other: number; closing: number };
@@ -72,7 +73,7 @@ export type StockTransferRequest = { clientGeneratedId: string; productId: strin
 export type StockTransferResponse = { id: string; productId: string; fromWarehouseId: string; toWarehouseId: string; quantity: number; createdAtUtc: string; idempotentReplay: boolean };
 export type StockCountRequest = { clientGeneratedId: string; productId: string; warehouseId: string; countedQuantity: number; reason: string };
 export type StockCountResponse = { id: string; productId: string; warehouseId: string; previousQuantity: number; countedQuantity: number; adjustment: number; createdAtUtc: string; idempotentReplay: boolean };
-export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean; invoiceAttachmentName: string | null; returnedAmount: number };
+export type PurchaseSummary = { id: string; locationId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean; invoiceAttachmentName: string | null; returnedAmount: number };
 export type PurchaseDetail = { id: string; locationId: string; warehouseId: string; supplierName: string; invoiceNumber: string; invoiceDate: string; createdAtUtc: string; lines: { productId: string; quantity: number; unitCost: number }[]; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; grandTotal: number; paidAmount: number; supplierGstin: string | null; inputTaxCreditEligible: boolean; returnedAmount: number; returnedLines: { productId: string; quantity: number }[]; returns: { id: string; purchaseReceiptId: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number; reason: string; createdAtUtc: string; idempotentReplay: boolean; lines: { productId: string; quantity: number }[] }[] };
 export type PurchaseReturnCommand = { clientGeneratedId: string; purchaseReceiptId: string; reason: string; lines: { productId: string; quantity: number }[]; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number };
 export type PurchaseReturnResponse = { id: string; purchaseReceiptId: string; taxableAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; total: number; reason: string; createdAtUtc: string; idempotentReplay: boolean; lines: { productId: string; productName: string; sku: string; quantity: number }[] };
@@ -218,10 +219,13 @@ export function createClient(token: string) {
     createEmployee: (body: unknown) => request<Employee>("/api/v1/people/employees", { method: "POST", body: JSON.stringify(body) }, token),
     updateEmployee: (id: string, body: unknown) => request<Employee>(`/api/v1/people/employees/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
     attendanceDay: (date: string) => request<AttendanceRow[]>(`/api/v1/people/attendance/day?date=${encodeURIComponent(date)}`, {}, token),
+    workerReport: (from: string, to: string, locationId?: string) => request<WorkerReportRow[]>(`/api/v1/reports/workers?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${locationId ? `&locationId=${encodeURIComponent(locationId)}` : ""}`, {}, token),
     saveAttendance: (body: unknown) => request<AttendanceRow>("/api/v1/people/attendance", { method: "PUT", body: JSON.stringify(body) }, token),
     workerMe: () => request<WorkerSelf>("/api/v1/people/me", {}, token),
     checkIn: () => request<AttendanceRow>("/api/v1/people/me/attendance/check-in", { method: "POST" }, token),
     checkOut: () => request<AttendanceRow>("/api/v1/people/me/attendance/check-out", { method: "POST" }, token),
+    breakIn: () => request<AttendanceRow>("/api/v1/people/me/attendance/break-in", { method: "POST" }, token),
+    breakOut: () => request<AttendanceRow>("/api/v1/people/me/attendance/break-out", { method: "POST" }, token),
     myPaySlips: () => request<PaySlip[]>("/api/v1/people/me/pay-slips", {}, token),
     paySlips: (year: number, month: number) => request<PaySlip[]>(`/api/v1/people/pay-slips?${new URLSearchParams({ year: String(year), month: String(month) })}`, {}, token),
     generatePaySlips: (year: number, month: number) => request<PaySlip[]>(`/api/v1/people/pay-slips/generate?${new URLSearchParams({ year: String(year), month: String(month) })}`, { method: "POST" }, token),
@@ -248,13 +252,14 @@ export function createClient(token: string) {
     audit: (query: string) => request<PagedResponse<AuditEntry>>(`/api/v1/audit?${query}${query ? "&" : ""}pageSize=10`, {}, token),
     bootstrap: () => request<BootstrapResponse>("/api/v1/tenancy/bootstrap", {}, token),
     terminals: () => request<TerminalContextResponse[]>("/api/v1/tenancy/terminals", {}, token),
-    productPage: (q = "", page = 1, pageSize = 50, includeInactive = false, filters?: { categoryId?: string; brand?: string; unit?: string; taxCategoryId?: string }) => {
+    productPage: (q = "", page = 1, pageSize = 50, includeInactive = false, filters?: { categoryId?: string; brand?: string; unit?: string; taxCategoryId?: string; locationId?: string }) => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), includeInactive: String(includeInactive) });
       if (q) params.set("q", q);
       if (filters?.categoryId) params.set("categoryId", filters.categoryId);
       if (filters?.brand) params.set("brand", filters.brand);
       if (filters?.unit) params.set("unit", filters.unit);
       if (filters?.taxCategoryId) params.set("taxCategoryId", filters.taxCategoryId);
+      if (filters?.locationId) params.set("locationId", filters.locationId);
       const endpoint = filters ? "/api/v1/products/search" : "/api/v1/products";
       return request<PagedResponse<ProductResponse>>(`${endpoint}?${params}`, {}, token);
     },
@@ -297,7 +302,7 @@ export function createClient(token: string) {
     balances: () => request<StockBalanceResponse[]>("/api/v1/inventory/balances", {}, token),
     purchase: (id: string) => request<PurchaseDetail>(`/api/v1/purchases/${id}`, {}, token),
     returnPurchase: (body: PurchaseReturnCommand) => request<PurchaseReturnResponse>("/api/v1/purchases/returns", { method: "POST", body: JSON.stringify(body) }, token),
-    purchases: (from?: string, to?: string, supplier?: string, filters?: { categoryId?: string; brand?: string; unit?: string }) => { const params = new URLSearchParams(); if (from) params.set("from", from); if (to) params.set("to", to); if (supplier) params.set("supplier", supplier); if (filters?.categoryId) params.set("categoryId", filters.categoryId); if (filters?.brand) params.set("brand", filters.brand); if (filters?.unit) params.set("unit", filters.unit); return request<PurchaseSummary[]>(`/api/v1/purchases${params.size ? `?${params}` : ""}`, {}, token); },
+    purchases: (from?: string, to?: string, supplier?: string, filters?: { categoryId?: string; brand?: string; unit?: string; locationId?: string }) => { const params = new URLSearchParams(); if (from) params.set("from", from); if (to) params.set("to", to); if (supplier) params.set("supplier", supplier); if (filters?.categoryId) params.set("categoryId", filters.categoryId); if (filters?.brand) params.set("brand", filters.brand); if (filters?.unit) params.set("unit", filters.unit); if (filters?.locationId) params.set("locationId", filters.locationId); return request<PurchaseSummary[]>(`/api/v1/purchases${params.size ? `?${params}` : ""}`, {}, token); },
     customerBalances: () => request<CustomerBalance[]>("/api/v1/accounts/customers", {}, token),
     customerStatement: (customerId: string, from: string, to: string) => request<CustomerStatement>(`/api/v1/accounts/customers/${customerId}/statement?${new URLSearchParams({ from, to })}`, {}, token),
     customerRepayment: (customerId: string, body: unknown) => request<unknown>(`/api/v1/accounts/customers/${customerId}/repayments`, { method: "POST", body: JSON.stringify(body) }, token),

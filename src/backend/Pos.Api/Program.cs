@@ -91,6 +91,7 @@ builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<PayrollService>();
+builder.Services.AddScoped<WorkerReportService>();
 builder.Services.AddScoped<CompleteSaleService>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<CashDrawerService>();
@@ -275,10 +276,10 @@ protectedApi.MapPost("/categories", [Authorize(Policy = nameof(Permission.Manage
 protectedApi.MapGet("/tax-categories", async (CommerceDbContext db, ITenantContext tenant, CancellationToken cancellationToken) =>
     Results.Ok(await db.TaxCategories.AsNoTracking().Where(t => t.TenantId == tenant.TenantId).OrderBy(t => t.Name).Select(t => new { t.Id, t.Name, t.CountryCode, t.Rate, t.TaxBehavior }).ToArrayAsync(cancellationToken)));
 
-protectedApi.MapGet("/products", async (ProductService service, string? q, string? barcode, string? sku, int? page, int? pageSize, bool? includeInactive, CancellationToken cancellationToken) =>
-    Results.Ok(await service.ListAsync(q, barcode, sku, null, null, null, null, page ?? 1, pageSize ?? 50, includeInactive ?? false, cancellationToken)));
-protectedApi.MapGet("/products/search", async (ProductService service, string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, Guid? taxCategoryId, int? page, int? pageSize, CancellationToken cancellationToken) =>
-    Results.Ok(await service.ListAsync(q, barcode, sku, categoryId, brand, unit, taxCategoryId, page ?? 1, pageSize ?? 50, false, cancellationToken)));
+protectedApi.MapGet("/products", async (ProductService service, string? q, string? barcode, string? sku, int? page, int? pageSize, bool? includeInactive, Guid? locationId, CancellationToken cancellationToken) =>
+    Results.Ok(await service.ListAsync(q, barcode, sku, null, null, null, null, page ?? 1, pageSize ?? 50, includeInactive ?? false, cancellationToken, locationId)));
+protectedApi.MapGet("/products/search", async (ProductService service, string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, Guid? taxCategoryId, int? page, int? pageSize, Guid? locationId, CancellationToken cancellationToken) =>
+    Results.Ok(await service.ListAsync(q, barcode, sku, categoryId, brand, unit, taxCategoryId, page ?? 1, pageSize ?? 50, false, cancellationToken, locationId)));
 protectedApi.MapGet("/products/filters", async (ProductService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.FilterOptionsAsync(cancellationToken)));
 protectedApi.MapPost("/products", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, CreateProductRequest request, CancellationToken cancellationToken) =>
@@ -317,7 +318,7 @@ protectedApi.MapPost("/inventory/transfers", [Authorize(Policy = nameof(Permissi
 protectedApi.MapPost("/inventory/counts", [Authorize(Policy = nameof(Permission.ManageInventory))] async (InventoryService service, StockCountRequest request, CancellationToken ct) => Results.Ok(await service.CountAsync(request, ct)));
 protectedApi.MapPost("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, PurchaseReceiptRequest request, CancellationToken ct) => Results.Ok(await service.RecordAsync(request, ct)));
 protectedApi.MapPost("/purchases/bulk", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptRequest[] requests, IServiceScopeFactory scopes, CancellationToken ct) => Results.Ok(await PurchaseBatch.ExecuteAsync(requests, scopes, ct)));
-protectedApi.MapGet("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, DateOnly? from, DateOnly? to, string? supplier, Guid? categoryId, string? brand, string? unit, CancellationToken ct) => Results.Ok(await service.ListAsync(ct, from, to, supplier, categoryId, brand, unit)));
+protectedApi.MapGet("/purchases", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, DateOnly? from, DateOnly? to, string? supplier, Guid? categoryId, string? brand, string? unit, Guid? locationId, CancellationToken ct) => Results.Ok(await service.ListAsync(ct, from, to, supplier, categoryId, brand, unit, locationId)));
 protectedApi.MapGet("/purchases/{id:guid}", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, Guid id, CancellationToken ct) => Results.Ok(await service.GetAsync(id, false, ct)));
 protectedApi.MapPost("/purchases/returns", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, PurchaseReturnRequest request, CancellationToken ct) => Results.Ok(await service.ReturnAsync(request, ct)));
 protectedApi.MapGet("/purchases/{id:guid}/invoice", [Authorize(Policy = nameof(Permission.ManageInventory))] async (PurchaseReceiptService service, Guid id, CancellationToken ct) => { var invoice = await service.GetInvoiceAttachmentAsync(id, ct); return Results.File(invoice.Content, "application/pdf", invoice.Name); });
@@ -340,10 +341,10 @@ protectedApi.MapPost("/sales/{id:guid}/complete-held", [Authorize(Policy = nameo
     Results.Created($"/api/v1/sales/{id}", await service.CompleteHeldAsync(id, request, cancellationToken)));
 protectedApi.MapGet("/sales", async (CompleteSaleService service, SaleStatus? status, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken) =>
     Results.Ok(await service.ListAsync(status, fromUtc, toUtc, cancellationToken)));
-protectedApi.MapGet("/sales/history", async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int? page, int? pageSize, Guid? categoryId, string? brand, string? unit, CancellationToken cancellationToken) =>
-    Results.Ok(await service.HistoryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, page ?? 1, pageSize ?? 20, cancellationToken, categoryId, brand, unit)));
-protectedApi.MapGet("/sales/history/summary", [Authorize(Policy = nameof(Permission.ViewReports))] async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? categoryId, string? brand, string? unit, CancellationToken cancellationToken) =>
-    Results.Ok(await service.HistorySummaryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, cancellationToken, categoryId, brand, unit)));
+protectedApi.MapGet("/sales/history", async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int? page, int? pageSize, Guid? categoryId, string? brand, string? unit, Guid? locationId, CancellationToken cancellationToken) =>
+    Results.Ok(await service.HistoryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, page ?? 1, pageSize ?? 20, cancellationToken, categoryId, brand, unit, locationId)));
+protectedApi.MapGet("/sales/history/summary", [Authorize(Policy = nameof(Permission.ViewReports))] async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? categoryId, string? brand, string? unit, Guid? locationId, CancellationToken cancellationToken) =>
+    Results.Ok(await service.HistorySummaryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, cancellationToken, categoryId, brand, unit, locationId)));
 
 protectedApi.MapGet("/reports/today", [Authorize(Policy = nameof(Permission.ViewReports))] async (ReportingService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.TodayAsync(cancellationToken)));
@@ -377,8 +378,11 @@ stores.MapPut("/{id:guid}", async (StoreService service, Guid id, StoreUpdateReq
 people.MapGet("/me", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.MeAsync(ct)));
 people.MapPost("/me/attendance/check-in", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckInAsync(ct)));
 people.MapPost("/me/attendance/check-out", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckOutAsync(ct)));
+people.MapPost("/me/attendance/break-in", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.BreakInAsync(ct)));
+people.MapPost("/me/attendance/break-out", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.BreakOutAsync(ct)));
 people.MapGet("/me/pay-slips", async (PayrollService service, CancellationToken ct) => Results.Ok(await service.MyListAsync(ct)));
 var employeeManagement = people.MapGroup("").RequireAuthorization(nameof(Permission.ManageEmployees));
+protectedApi.MapGet("/reports/workers", [Authorize(Policy = nameof(Permission.ViewReports))] async (WorkerReportService service, DateOnly from, DateOnly to, Guid? locationId, CancellationToken ct) => Results.Ok(await service.GetAsync(from, to, locationId, ct)));
 employeeManagement.MapGet("/locations", async (EmployeeService service, CancellationToken ct) => Results.Ok(await service.LocationsAsync(ct)));
 employeeManagement.MapGet("/employees", async (EmployeeService service, string? q, bool? isActive, int? page, CancellationToken ct) => Results.Ok(await service.ListAsync(q, isActive, page ?? 1, ct)));
 employeeManagement.MapPost("/employees", async (EmployeeService service, CreateEmployeeRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(request, ct)));

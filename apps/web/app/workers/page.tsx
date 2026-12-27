@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { KeyRound, Pencil, Plus, Users } from "lucide-react";
 import { AdminRole, Employee, EmployeeFields, createClient, login } from "../../lib/api";
+import Link from "next/link";
 import { Button, ErrorState, PageHeader } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
@@ -40,10 +41,13 @@ export default function WorkersPage() {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!client) return;
     const data = new FormData(event.currentTarget);
-    const fields: EmployeeFields = { code: String(data.get("code") || "").trim(), displayName: String(data.get("displayName") || "").trim(), locationId: String(data.get("locationId") || ""), jobTitle: String(data.get("jobTitle") || "").trim(), address: String(data.get("address") || "").trim(), monthlySalary: Number(data.get("monthlySalary") || 0), joinedOn: String(data.get("joinedOn") || ""), isActive: data.get("isActive") === "on" };
+    const fields: EmployeeFields = { code: editing ? editing.code : `W-${crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`, displayName: String(data.get("displayName") || "").trim(), locationId: String(data.get("locationId") || ""), jobTitle: String(data.get("jobTitle") || "").trim(), address: String(data.get("address") || "").trim(), monthlySalary: Number(data.get("monthlySalary") || 0), joinedOn: String(data.get("joinedOn") || ""), isActive: data.get("isActive") === "on" };
     const username = String(data.get("username") || "").trim();
     const password = String(data.get("password") || "");
     const roleIds = data.getAll("roleIds").map(String);
+    const hasExistingLogin = Boolean(editing && editing.username);
+    if (username && !hasExistingLogin && password.length < 12) { setError("Set a password with at least 12 characters for worker sign-in."); return; }
+    if (!username && password) { setError("Enter a username to enable worker sign-in."); return; }
     if (username && roleIds.length === 0) { setError("Choose at least one role for the worker account."); return; }
     setBusy(true); setError(""); setMessage("");
     try {
@@ -83,14 +87,13 @@ export default function WorkersPage() {
 
   return <main className="shell"><section className="workspace workers-workspace">
     <PageHeader eyebrow="MANAGEMENT" title="Workers" titleBadge={`${total} workers`} description="Manage worker profiles, sign-in access, salary and work locations."
-      actions={<><Button disabled={!client || busy} onClick={() => csvInput.current?.click()}><Users size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import workers CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event)}/><Button variant="primary" disabled={!client || busy} onClick={() => { setError(""); setMessage(""); setEditing(null); }}><Plus size={17}/>Add worker</Button></>}/>
-    {error && !editing && <ErrorState message={error}/>}{message && <p role="status" className="party-success">{message}</p>}
-    <section className="history-section worker-register"><div className="panel-title"><div><h2>Worker register</h2><p>CSV columns: code, display_name, location_name, job_title, address, monthly_salary, joined_on, is_active.</p></div></div>
+      actions={editing !== false ? <Button onClick={() => { setEditing(false); setError(""); }}><span aria-hidden="true">←</span> Worker register</Button> : <><Button disabled={!client || busy} onClick={() => csvInput.current?.click()}><Users size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import workers CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event)}/><Button variant="primary" disabled={!client || busy} onClick={() => { setError(""); setMessage(""); setEditing(null); }}><Plus size={17}/>Add worker</Button></>}/>
+    {error && editing === false && <ErrorState message={error}/>}{message && editing === false && <p role="status" className="party-success">{message}</p>}
+    {editing === false && <section className="history-section worker-register"><div className="panel-title"><div><h2>Worker register</h2><p>CSV columns: code, display_name, location_name, job_title, address, monthly_salary, joined_on, is_active.</p></div></div>
       <div className="table-scroll party-register-sheet"><table><thead><tr><th>Code</th><th>Worker</th><th>Job title</th><th>Location</th><th>Monthly salary</th><th>Login access</th><th>Status</th><th>Actions</th></tr></thead><tbody>{workers.map(worker => <tr key={worker.id}><td>{worker.code}</td><td><strong>{worker.displayName}</strong><small>{worker.address || "Address not added"}</small></td><td>{worker.jobTitle || "—"}</td><td>{worker.locationName}</td><td>{money(worker.monthlySalary)}</td><td>{worker.username ? <span className="worker-login"><KeyRound size={13}/>{worker.username}</span> : "Not set"}</td><td>{worker.isActive ? "Active" : "Inactive"}</td><td><button type="button" className="icon-button" aria-label={`Edit ${worker.displayName}`} onClick={() => { setError(""); setMessage(""); setEditing(worker); }}><Pencil size={16}/></button></td></tr>)}</tbody></table>{workers.length === 0 && <p className="report-empty">No workers yet. Add a worker to begin.</p>}</div>
       {total > workers.length && <p className="muted">Showing the first {workers.length} workers.</p>}
-    </section>
-    {editing !== false && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditing(false); }}><section role="dialog" aria-modal="true" aria-label={editing ? "Edit worker" : "Add worker"} className="product-editor party-editor worker-editor"><div className="panel-title"><div><h2>{editing ? "Edit worker" : "Add worker"}</h2><p>Profile details, salary and optional sign-in access.</p></div><button type="button" className="icon-button" aria-label="Close" onClick={() => setEditing(false)}>×</button></div><form key={editing ? editing.id : "new"} className="form-panel party-form" onSubmit={save}>
-      <label>Worker code<input name="code" required maxLength={32} pattern="[A-Za-z0-9_-]+" defaultValue={editing ? editing.code : ""}/></label>
+    </section>}
+    {editing !== false && <section aria-label={editing ? "Edit worker" : "Add worker"} className="history-section worker-editor worker-full-page"><div className="panel-title"><div><h2>{editing ? "Edit worker" : "Add worker"}</h2><p>Profile details, salary, work location and optional sign-in access.</p></div></div><form key={editing ? editing.id : "new"} className="form-panel party-form" onSubmit={save}>
       <label>Worker name<input name="displayName" required maxLength={160} defaultValue={editing ? editing.displayName : ""}/></label>
       <label>Job title<input name="jobTitle" maxLength={100} defaultValue={editing ? editing.jobTitle : ""}/></label>
       <label>Work location<select name="locationId" required defaultValue={editing ? editing.locationId : locations[0]?.id}>{locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
@@ -98,9 +101,9 @@ export default function WorkersPage() {
       <label>Monthly salary<input name="monthlySalary" type="number" min="0" max="9999999999999999.99" step="0.01" defaultValue={editing ? editing.monthlySalary : 0} inputMode="decimal"/></label>
       <label>Joining date<input name="joinedOn" type="date" required defaultValue={editing ? editing.joinedOn : new Date().toISOString().slice(0, 10)}/></label>
       <label className="worker-active-field"><input type="checkbox" name="isActive" defaultChecked={editing ? editing.isActive : true}/> Active worker</label>
-      {canManageUsers && <section className="worker-access-panel"><div><h3>Worker sign-in</h3><p>Workers sign in with this username and a password.</p></div><label>Username<input name="username" required={Boolean(editing?.username)} autoComplete="username" minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]+" defaultValue={editing ? editing.username ?? "" : ""} placeholder="e.g. ramesh.counter"/></label><label>{editing?.username ? "New password (optional)" : "Initial password"}<input name="password" type="password" autoComplete="new-password" minLength={editing?.username ? undefined : 12} maxLength={128} placeholder={editing?.username ? "Leave blank to keep current" : "At least 12 characters"}/></label><fieldset className="worker-role-options"><legend>Roles and permissions</legend>{roles.length ? roles.map(role => <label key={role.id}><input name="roleIds" type="checkbox" value={role.id} defaultChecked={editing?.roleIds.includes(role.id)}/><span><strong>{role.name}</strong><small>{role.permissions.length ? role.permissions.join(" · ") : "No permissions"}</small></span></label>) : <p>No roles are available. Create roles in Worker settings first.</p>}</fieldset></section>}
+      {canManageUsers && <section className="worker-access-panel"><div><h3>Optional sign-in access</h3><p>Leave username and password blank if this worker does not need to sign in.</p></div><label>Username<input name="username" required={Boolean(editing?.username)} autoComplete="username" minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]+" defaultValue={editing ? editing.username ?? "" : ""} placeholder="e.g. ramesh.counter"/></label><label>{editing?.username ? "New password (optional)" : "Initial password (optional)"}<input name="password" type="password" autoComplete="new-password" minLength={editing?.username ? undefined : 12} maxLength={128} placeholder={editing?.username ? "Leave blank to keep current" : "At least 12 characters"}/></label><label>Roles<select name="roleIds" multiple size={Math.min(4, Math.max(2, roles.length))} defaultValue={editing?.roleIds ?? []} aria-label="Worker roles">{roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}</select><small>Use Ctrl or Command to select more than one role.</small></label><Link className="secondary-link" href="/settings/workers">＋ Create or manage roles</Link></section>}
       {!canManageUsers && <p className="worker-access-note">Sign-in accounts and role assignments are managed by a user with Worker settings access.</p>}
       {error && <p role="alert" className="sync-error">{error}</p>}<div className="item-form-actions"><button className="primary-link" disabled={busy || !locations.length}>{busy ? "Saving…" : editing ? "Save changes" : "Add worker"}</button><button type="button" className="secondary-link" disabled={busy} onClick={() => setEditing(false)}>Cancel</button></div>
-    </form></section></div>}
+    </form></section>}
   </section></main>;
 }

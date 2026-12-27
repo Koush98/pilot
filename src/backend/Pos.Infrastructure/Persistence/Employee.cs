@@ -24,6 +24,8 @@ public sealed class EmployeeAttendance : TenantEntity
     public AttendanceStatus Status { get; set; }
     public TimeOnly? CheckIn { get; set; }
     public TimeOnly? CheckOut { get; set; }
+    public TimeOnly? BreakIn { get; set; }
+    public TimeOnly? BreakOut { get; set; }
     public string Note { get; set; } = "";
     public Guid MarkedByUserId { get; set; }
 }

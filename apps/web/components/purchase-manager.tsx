@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, PurchaseCommand, PurchaseDetail, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, createClient } from "../lib/api";
+import { BootstrapResponse, InventoryWarehouseResponse, ProductFilterOptionsResponse, ProductResponse, PurchaseCommand, PurchaseDetail, PurchaseSummary, SupplierPaymentSummary, SupplierResponse, createClient } from "../lib/api";
 import { FileUp, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Button, Dialog, Field, PageHeader } from "./ui";
 import { ProductPicker } from "./product-picker";
@@ -24,6 +24,8 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const invoiceTotal = [taxableAmount, cgstAmount, sgstAmount, igstAmount].reduce((sum, value) => sum + (Number(value) || 0), 0);
   const amountDue = Math.max(0, invoiceTotal - (Number(paidAmount) || 0));
   const [pending, setPending] = useState<PurchaseCommand | null>(null); const [history, setHistory] = useState<PurchaseSummary[]>([]);
+  const [warehouses, setWarehouses] = useState<InventoryWarehouseResponse[]>([]);
+  const [selectedLocationId, setSelectedLocationId] = useState(context?.locationId ?? "");
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
   const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
   const [pickerOptions, setPickerOptions] = useState<ProductFilterOptionsResponse>({ categories: [], brands: [], units: [] });
@@ -47,9 +49,10 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const [supplierSaving, setSupplierSaving] = useState(false);
   const csvInput = useRef<HTMLInputElement>(null);
   const key = context ? `pilot-purchase-pending-${context.tenantId}` : null;
-  const filteredHistory = useMemo(() => history.filter(item => (!historyFrom || item.invoiceDate >= historyFrom) && (!historyTo || item.invoiceDate <= historyTo) && (!historySupplier.trim() || item.supplierName.toLowerCase().includes(historySupplier.trim().toLowerCase()) || item.invoiceNumber.toLowerCase().includes(historySupplier.trim().toLowerCase()))), [history, historyFrom, historyTo, historySupplier]);
+  const storeOptions = [...new Map(warehouses.map(warehouse => [warehouse.locationId, { id: warehouse.locationId, name: warehouse.locationName }])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  const filteredHistory = useMemo(() => history.filter(item => (!selectedLocationId || item.locationId === selectedLocationId) && (!historyFrom || item.invoiceDate >= historyFrom) && (!historyTo || item.invoiceDate <= historyTo) && (!historySupplier.trim() || item.supplierName.toLowerCase().includes(historySupplier.trim().toLowerCase()) || item.invoiceNumber.toLowerCase().includes(historySupplier.trim().toLowerCase()))), [history, historyFrom, historyTo, historySupplier, selectedLocationId]);
   const historyTotals = useMemo(() => filteredHistory.reduce((total, item) => ({ invoices: total.invoices + 1, value: total.value + item.grandTotal, due: total.due + Math.max(0, item.grandTotal - item.paidAmount - item.returnedAmount) }), { invoices: 0, value: 0, due: 0 }), [filteredHistory]);
-  async function refresh() { if (client) { try { setHistory(await client.purchases()); } catch { setHistory([]); } } }
+  async function refresh() { if (client) { try { setHistory(await client.purchases(undefined, undefined, undefined, selectedLocationId ? { locationId: selectedLocationId } : undefined)); } catch { setHistory([]); } } }
   useEffect(() => { setCatalogProducts(current => [...products, ...current.filter(product => !products.some(item => item.id === product.id))]); }, [products]);
   const searchPurchaseItems = useCallback(async (query: string, categoryId: string, brand: string) => {
     if (!client) return [];
@@ -59,8 +62,9 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   useEffect(() => {
     if (!client || !key) return;
     try { const saved = sessionStorage.getItem(key); setPending(saved ? JSON.parse(saved) as PurchaseCommand : null); } catch { setPending(null); }
-    void Promise.all([client.purchases(), client.suppliers().catch(() => []), client.productFilters().catch(() => ({ categories: [], brands: [], units: [] }))]).then(([purchases, supplierRows, facets]) => { setHistory(purchases); setSuppliers(supplierRows); setPickerOptions(facets); setCategoryNames(Object.fromEntries(facets.categories.map(category => [category.id, category.name]))); }).catch(() => setHistory([]));
-  }, [client, key]);
+    void Promise.all([client.purchases(undefined, undefined, undefined, selectedLocationId ? { locationId: selectedLocationId } : undefined), client.suppliers().catch(() => []), client.productFilters().catch(() => ({ categories: [], brands: [], units: [] })), client.inventoryWarehouses()]).then(([purchases, supplierRows, facets, locations]) => { setHistory(purchases); setSuppliers(supplierRows); setPickerOptions(facets); setWarehouses(locations); setCategoryNames(Object.fromEntries(facets.categories.map(category => [category.id, category.name]))); }).catch(() => setHistory([]));
+  }, [client, key, selectedLocationId]);
+  useEffect(() => { if (!selectedLocationId && context?.locationId) setSelectedLocationId(context.locationId); }, [context, selectedLocationId]);
   function addLine(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const data = new FormData(e.currentTarget);
     const product = selectedProduct?.id === selectedProductId ? selectedProduct : catalogProducts.find(p => p.id === selectedProductId); const quantity = Number(data.get("quantity")); const unitCost = Number(data.get("unitCost"));
@@ -100,9 +104,11 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     if (amounts.some(value => !Number.isFinite(value) || value < 0)) { setMessage("Enter valid non-negative invoice and payment amounts."); return; }
     if (Number(paidAmount) > invoiceTotal + 0.005) { setMessage("Paid now cannot be greater than the invoice total."); return; }
     if (!supplier.trim() || !invoice.trim() || !date) { setMessage("Enter the supplier, invoice number and invoice date."); return; }
-    const duplicate = history.find(item => item.supplierName.trim().toLocaleLowerCase() === supplier.trim().toLocaleLowerCase() && item.invoiceNumber.trim().toLocaleLowerCase() === invoice.trim().toLocaleLowerCase());
+    const destination = warehouses.find(warehouse => warehouse.locationId === selectedLocationId) ?? warehouses.find(warehouse => warehouse.id === context.warehouseId);
+    const locationId = destination?.locationId ?? context.locationId; const warehouseId = destination?.id ?? context.warehouseId;
+    const duplicate = history.find(item => item.locationId === locationId && item.supplierName.trim().toLocaleLowerCase() === supplier.trim().toLocaleLowerCase() && item.invoiceNumber.trim().toLocaleLowerCase() === invoice.trim().toLocaleLowerCase());
     if (duplicate) { setMessage(`This supplier invoice number already exists in purchase history (${duplicate.invoiceDate}). Open the existing record instead of receiving it again.`); return; }
-    void send({ clientGeneratedId: crypto.randomUUID(), locationId: context.locationId, warehouseId: context.warehouseId, supplierName: supplier, invoiceNumber: invoice, invoiceDate: date, supplierGstin: String(data.get("supplierGstin") || ""), taxableAmount: Number(taxableAmount), cgstAmount: Number(cgstAmount), sgstAmount: Number(sgstAmount), igstAmount: Number(igstAmount), paidAmount: Number(paidAmount), inputTaxCreditEligible: data.get("inputTaxCreditEligible") === "on", paidMethod: String(data.get("paidMethod")), lines: lines.map(({ productId, quantity, unitCost }) => ({ productId, quantity, unitCost })), invoiceAttachmentName: pdf?.name ?? null, invoiceAttachmentBase64: pdf?.base64 ?? null });
+    void send({ clientGeneratedId: crypto.randomUUID(), locationId, warehouseId, supplierName: supplier, invoiceNumber: invoice, invoiceDate: date, supplierGstin: String(data.get("supplierGstin") || ""), taxableAmount: Number(taxableAmount), cgstAmount: Number(cgstAmount), sgstAmount: Number(sgstAmount), igstAmount: Number(igstAmount), paidAmount: Number(paidAmount), inputTaxCreditEligible: data.get("inputTaxCreditEligible") === "on", paidMethod: String(data.get("paidMethod")), lines: lines.map(({ productId, quantity, unitCost }) => ({ productId, quantity, unitCost })), invoiceAttachmentName: pdf?.name ?? null, invoiceAttachmentBase64: pdf?.base64 ?? null });
   }
   async function importCsv(file?: File) {
     if (!file) return;
@@ -172,8 +178,8 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
     finally { setSupplierSaving(false); }
   }
   return <>{open && <div className={presentation === "page" ? "purchase-page-shell" : "modal-shade"} onMouseDown={event => { if (presentation === "modal" && event.target === event.currentTarget && !busy) onClose(); }}><section role={presentation === "page" ? undefined : "dialog"} aria-modal={presentation === "page" ? undefined : true} aria-label="Purchases" className={`product-editor purchase-modal${presentation === "page" ? " purchase-page-feature" : ""}`}>
-    {presentation === "page" ? <><PageHeader eyebrow="INVENTORY" title="Purchases" titleBadge={`${history.length} invoices`} description="Receive supplier invoices, add stock and track amounts due."
-      actions={<><Button onClick={() => csvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import purchase CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/><Link href="/purchases/new" className="primary-link"><Plus size={17}/>Add purchase</Link></>}/></> : <div className="panel-title"><div><h2>Record purchase</h2><p>Receive stock and enter the supplier invoice details.</p></div><button className="icon-button" aria-label="Close" onClick={onClose}><X size={18}/></button></div>}
+    {presentation === "page" ? <><PageHeader eyebrow="INVENTORY" title="Purchases" titleBadge={`${filteredHistory.length} invoices`} description="Receive supplier invoices, add stock and track amounts due."
+      actions={<><label className="store-scope-control">Store<select aria-label="Filter purchases by store" value={selectedLocationId} onChange={event => setSelectedLocationId(event.target.value)}><option value="">All stores</option>{storeOptions.map(store => <option value={store.id} key={store.id}>{store.name}</option>)}</select></label><Button onClick={() => csvInput.current?.click()} disabled={!client}><FileUp size={16}/>Import CSV</Button><input ref={csvInput} className="stock-hidden-file" aria-label="Import purchase CSV" type="file" accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])}/><Link href="/purchases/new" className="primary-link"><Plus size={17}/>Add purchase</Link></>}/></> : <div className="panel-title"><div><h2>Record purchase</h2><p>Receive stock and enter the supplier invoice details.</p></div><button className="icon-button" aria-label="Close" onClick={onClose}><X size={18}/></button></div>}
     {presentation !== "page" || pageFormOpen || pending ? <div className={presentation === "page" && pageFormOpen ? "purchase-form-overlay" : ""} onMouseDown={event => { if (presentation === "page" && pageFormOpen && event.target === event.currentTarget && !busy) setPageFormOpen(false); }}>
     <div className={presentation === "page" ? "purchase-entry-content" : ""} role={presentation === "page" && pageFormOpen ? "dialog" : undefined} aria-modal={presentation === "page" && pageFormOpen ? true : undefined} aria-label={presentation === "page" && pageFormOpen ? "Add purchase" : undefined}>
     {presentation === "page" && !pending && <div className="purchase-entry-heading"><div><h2>New supplier invoice</h2><p>Add invoice items, supplier details and payments.</p></div><button type="button" className="secondary-link" onClick={() => { setPageFormOpen(false); setMessage(""); }}>Close form</button></div>}

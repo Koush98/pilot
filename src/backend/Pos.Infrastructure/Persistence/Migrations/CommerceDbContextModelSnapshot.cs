@@ -539,6 +539,12 @@ namespace Pos.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly?>("CheckOut")
                         .HasColumnType("time without time zone");
 
+                    b.Property<TimeOnly?>("BreakIn")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly?>("BreakOut")
+                        .HasColumnType("time without time zone");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2278,10 +2284,10 @@ namespace Pos.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "Email")
+                    b.HasIndex("Username")
                         .IsUnique();
 
-                    b.HasIndex("Username")
+                    b.HasIndex("TenantId", "Email")
                         .IsUnique();
 
                     b.ToTable("users", (string)null);

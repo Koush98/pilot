@@ -506,11 +506,11 @@ public sealed class CompleteSaleService
         return sales;
     }
 
-    public async Task<PagedResponse<SaleResponse>> HistoryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int page, int pageSize, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null)
+    public async Task<PagedResponse<SaleResponse>> HistoryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int page, int pageSize, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null, Guid? locationId = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc, categoryId, brand, unit);
+        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc, categoryId, brand, unit, locationId);
         var count = await query.CountAsync(cancellationToken);
         var sales = await query.OrderByDescending(s => s.CompletedAtUtc).ThenBy(s => s.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(cancellationToken);
@@ -531,19 +531,20 @@ public sealed class CompleteSaleService
         return new PagedResponse<SaleResponse>(items, page, pageSize, count);
     }
 
-    public async Task<object> HistorySummaryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null)
+    public async Task<object> HistorySummaryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null, Guid? locationId = null)
     {
-        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc, categoryId, brand, unit);
+        var query = HistoryQuery(invoice, customerId, terminalId, method, fromUtc, toUtc, categoryId, brand, unit, locationId);
         var summary = await query.GroupBy(_ => 1).Select(g => new { Count = g.Count(), SalesTotal = g.Sum(s => s.GrandTotal), TaxTotal = g.Sum(s => s.TaxTotal) }).SingleOrDefaultAsync(cancellationToken);
         return summary is null ? new { Count = 0, SalesTotal = 0m, TaxTotal = 0m } : summary;
     }
 
-    private IQueryable<Pos.Infrastructure.Persistence.Sale> HistoryQuery(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? categoryId, string? brand, string? unit)
+    private IQueryable<Pos.Infrastructure.Persistence.Sale> HistoryQuery(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? categoryId, string? brand, string? unit, Guid? locationId)
     {
         var query = _db.Sales.AsNoTracking().Where(s => s.TenantId == _tenant.TenantId && s.Status == SaleStatus.Completed);
         if (!string.IsNullOrWhiteSpace(invoice)) query = query.Where(s => s.InvoiceNumber.Contains(invoice));
         if (customerId is { } customer) query = query.Where(s => s.CustomerId == customer);
         if (terminalId is { } terminal) query = query.Where(s => s.TerminalId == terminal);
+        if (locationId is { } location) query = query.Where(s => s.LocationId == location);
         if (fromUtc is { } from) query = query.Where(s => s.CompletedAtUtc >= from);
         if (toUtc is { } to) query = query.Where(s => s.CompletedAtUtc <= to);
         if (method is { } paymentMethod)

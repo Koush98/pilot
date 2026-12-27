@@ -28,7 +28,8 @@ const groups: NavigationGroup[] = [
     { label: "Sales", href: "/reports/sales", matches: path => path === "/reports/sales" },
     { label: "Purchases", href: "/reports/purchases", matches: path => path === "/reports/purchases" },
     { label: "Stock", href: "/reports/stock", matches: path => path === "/reports/stock" },
-    { label: "Profit & loss", href: "/reports/profit-loss", matches: path => path === "/reports/profit-loss" }
+    { label: "Profit & loss", href: "/reports/profit-loss", matches: path => path === "/reports/profit-loss" },
+    { label: "Workers", href: "/reports/workers", matches: path => path === "/reports/workers" }
   ] },
   { label: "Settings", icon: Settings2, links: [
     { label: "Stores", href: "/stores", matches: path => path === "/stores" },

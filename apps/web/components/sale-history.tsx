@@ -16,6 +16,7 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
   const [error, setError] = useState("");
   const [customers, setCustomers] = useState<CustomerResponse[]>([]);
   const [terminals, setTerminals] = useState<TerminalContextResponse[]>([]);
+  const stores = [...new Map(terminals.map(terminal => [terminal.locationId, { id: terminal.locationId, name: terminal.locationName }])).values()].sort((a, b) => a.name.localeCompare(b.name));
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
@@ -59,6 +60,7 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
       <label className="sales-date-filter"><span>From date</span><input name="fromUtc" aria-label="From date" type="datetime-local"/></label><label className="sales-date-filter"><span>To date</span><input name="toUtc" aria-label="To date" type="datetime-local"/></label>
       <select name="method" aria-label="Payment method filter"><option value="">All payments</option>{["Cash", "Upi", "Card", "Wallet", "Credit"].map(m => <option key={m}>{m}</option>)}</select>
       <select name="customerId" aria-label="Customer filter"><option value="">All customers</option>{customers.map(c => <option value={c.id} key={c.id}>{c.displayName}</option>)}</select>
+      <select name="locationId" aria-label="Store filter"><option value="">All stores</option>{stores.map(store => <option value={store.id} key={store.id}>{store.name}</option>)}</select>
       <select name="terminalId" aria-label="Terminal filter"><option value="">All terminals</option>{terminals.map(t => <option value={t.terminalId} key={t.terminalId}>{t.terminalName}</option>)}</select>
       <button className="secondary-link">Search</button></form>
     {error && <p role="alert">{error}</p>}

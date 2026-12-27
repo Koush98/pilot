@@ -28,7 +28,7 @@ public sealed class ProductService
         return new ProductFilterOptionsResponse(categories, brands, units);
     }
 
-    public async Task<PagedResponse<ProductResponse>> ListAsync(string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, Guid? taxCategoryId, int page, int pageSize, bool includeInactive, CancellationToken cancellationToken)
+    public async Task<PagedResponse<ProductResponse>> ListAsync(string? q, string? barcode, string? sku, Guid? categoryId, string? brand, string? unit, Guid? taxCategoryId, int page, int pageSize, bool includeInactive, CancellationToken cancellationToken, Guid? locationId = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -38,6 +38,13 @@ public sealed class ProductService
         if (!string.IsNullOrWhiteSpace(brand)) { var selectedBrand = brand.Trim().ToLowerInvariant(); query = query.Where(p => p.Brand.ToLower() == selectedBrand); }
         if (!string.IsNullOrWhiteSpace(unit)) { var selectedUnit = unit.Trim().ToLowerInvariant(); query = query.Where(p => p.UnitOfMeasure.ToLower() == selectedUnit); }
         if (taxCategoryId.HasValue) query = query.Where(p => p.TaxCategoryId == taxCategoryId.Value);
+        if (locationId is { } selectedLocationId)
+        {
+            var selectedWarehouses = _db.Warehouses.AsNoTracking().Where(w => w.TenantId == _tenant.TenantId && w.LocationId == selectedLocationId).Select(w => w.Id);
+            var stockedProducts = _db.InventoryTransactions.AsNoTracking().Where(t => t.TenantId == _tenant.TenantId && selectedWarehouses.Contains(t.WarehouseId))
+                .GroupBy(t => t.ProductId).Where(group => group.Sum(t => t.QuantityDelta) > 0).Select(group => group.Key);
+            query = query.Where(product => stockedProducts.Contains(product.Id));
+        }
 
         if (!string.IsNullOrWhiteSpace(barcode))
         {
