@@ -909,3 +909,86 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .purchase-pos-payment > button { min-height: 32px; height: 32px; }
   .purchase-pos-due { margin-top: 3px; }
 }
+
+/* Sell checkout follows the Purchase bill layout on every screen. */
+.pos .current-bill-panel .bill-foot {
+  display: flex !important;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 0;
+  max-height: min(55dvh, 350px) !important;
+  margin: 0;
+  padding: 6px 10px 7px;
+  overflow-y: auto !important;
+  border-top: 1px solid #d8e1ef;
+  border-radius: 0;
+  background: #172554;
+  color: #fff;
+}
+.pos .current-bill-panel .bill-foot .bill-sum {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 29px;
+  padding: 0;
+  background: transparent;
+  color: #fff;
+}
+.pos .current-bill-panel .bill-foot .bill-sum > div { display: block; color: #e4ebff; }
+.pos .current-bill-panel .bill-foot .bill-sum small { color: #fff; font-size: 12px !important; }
+.pos .current-bill-panel .bill-foot .bill-sum span { margin-left: 8px; color: #d9e5fb; font-size: 11px; }
+.pos .current-bill-panel .bill-foot .bill-sum strong { color: #ffbf22; font-size: 19px; line-height: 1.2; }
+.pos .current-bill-panel .sale-checkout { display: grid; gap: 4px; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pos .current-bill-panel .sale-checkout-methods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.pos .current-bill-panel .sale-checkout-methods button {
+  min-width: 0;
+  height: 30px;
+  min-height: 30px !important;
+  padding: 3px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  background: #34436b;
+  color: #f3f6fc;
+  font-size: 12px !important;
+  font-weight: 650;
+}
+.pos .current-bill-panel .sale-checkout-methods button.selected { border-color: #f59e0b; background: #f59e0b; color: #172554; }
+.pos .current-bill-panel .sale-checkout-payment { display: grid; grid-template-columns: minmax(0,1fr) minmax(118px,1.3fr); align-items: end; gap: 7px; }
+.pos .current-bill-panel .sale-checkout-payment label { display: grid; min-width: 0; gap: 2px; color: #d9e5fb; font-size: 12px !important; line-height: 1.2; }
+.pos .current-bill-panel .sale-checkout-payment input { width: 100%; min-width: 0; height: 34px; min-height: 34px !important; padding: 5px 8px; border: 1px solid #ccd9e9; border-radius: 8px; background: #fff; color: #1a2d49; font-size: 12px !important; }
+.pos .current-bill-panel .sale-checkout-save { min-width: 0; height: 34px; min-height: 34px !important; padding: 5px 8px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 12px !important; font-weight: 700; }
+.pos .current-bill-panel .sale-checkout-save:disabled { opacity: .55; }
+.pos .current-bill-panel .sale-checkout-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #dce7fb; font-size: 12px; }
+.pos .current-bill-panel .sale-checkout-meta button { min-height: 22px !important; padding: 0; border: 0; background: transparent; color: #b9d4ff; font-size: 12px !important; white-space: nowrap; }
+.pos .current-bill-panel .sale-checkout-meta span { text-align: right; }
+.pos .current-bill-panel .sale-checkout-error { margin: 0; padding: 5px 7px; border-radius: 6px; background: #fff0ee; color: #9b2822; font-size: 12px !important; }
+.mobile-payment-sheet .mobile-split-help { margin: 0 0 10px; color: #65748a; font-size: 13px !important; }
+.mobile-payment-sheet .mobile-split-lines { display: grid; gap: 8px; margin-bottom: 10px; }
+.mobile-payment-sheet .mobile-split-line { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; align-items: end; gap: 6px; }
+.mobile-payment-sheet .mobile-split-line label { display: grid; gap: 3px; min-width: 0; color: #53627a; font-size: 12px !important; }
+.mobile-payment-sheet .mobile-split-line :is(input, select) { width: 100%; min-width: 0; padding-inline: 7px; }
+@media (max-width: 1023px) {
+  .pos .current-bill-panel .bill-foot { padding: 5px 9px max(7px, env(safe-area-inset-bottom)); }
+  .pos .current-bill-panel .sale-checkout-payment input { font-size: 16px !important; }
+  .pos .current-bill-panel .sale-checkout-payment { grid-template-columns: minmax(0,1fr) minmax(108px,1.15fr); }
+}
+@media (min-width: 721px) and (max-width: 1023px) {
+  .app-frame:has(.pos) > .app-main { height: calc(100dvh - 52px); min-height: 0; padding: 0; overflow: hidden; }
+  .app-frame .pos { height: 100%; min-height: 0; padding: 0; overflow: hidden; }
+  .pos .pos-left, .pos .pos-page-heading, .pos .mobile-pay-bar, .pos .mobile-bill-close { display: none !important; }
+  .pos .current-bill-panel { position: fixed !important; inset: 52px 0 0 !important; z-index: auto; width: 100%; height: auto; max-height: none; gap: 0; padding: 0; visibility: visible; pointer-events: auto; transform: none; border-radius: 12px 12px 0 0; }
+  .pos .current-bill-panel > .panel-title { display: none; }
+  .pos .mobile-search-launch { display: flex; align-items: center; gap: 9px; margin: 8px 9px 0; padding: 0 10px; border: 1px solid #d3e0ef; border-radius: 7px; background: #fff; color: #29436b; text-align: left; }
+  .pos .mobile-search-launch span:first-of-type { flex: 1; }
+  .pos .desktop-bill-customer-controls { margin: 6px 9px !important; }
+  .pos .mobile-item-picker { position: fixed; z-index: 300; inset: 0; display: flex; align-items: flex-end; }
+  .pos .mobile-picker-backdrop { position: absolute; inset: 0; width: 100%; border: 0; background: rgba(10,18,35,.5); }
+  .pos .mobile-picker-sheet { position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; max-height: 85dvh; padding: 12px; border-radius: 14px 14px 0 0; background: #f5f8fc; }
+  .pos .mobile-picker-sheet header, .pos .mobile-picker-search { display: flex; align-items: center; gap: 8px; }
+  .pos .mobile-picker-sheet header { justify-content: space-between; }
+  .pos .mobile-picker-sheet header div { display: grid; }
+  .pos .mobile-picker-search input { flex: 1; min-width: 0; }
+  .pos .mobile-picker-filters { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+  .pos .mobile-picker-filters select { width: 100%; }
+  .pos .mobile-picker-results { display: grid; gap: 7px; overflow-y: auto; }
+}
