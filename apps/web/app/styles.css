@@ -852,6 +852,41 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .purchase-pos-payment input,
   .purchase-pos-payment > button { min-height: 32px; height: 32px; }
   .purchase-pos-due { margin-top: 4px; font-size: 10px; }
+
+  /* The global touch-size rules otherwise override the compact desktop bill. */
+  .purchase-pos-bill .purchase-pos-meta {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .purchase-pos-bill .purchase-pos-supplier { grid-column: 1 / -1; }
+  .purchase-pos-bill .purchase-pos-meta :is(input, select),
+  .purchase-pos-bill .purchase-pos-supplier button {
+    height: 34px;
+    min-height: 34px !important;
+    font-size: 12px !important;
+  }
+  .purchase-pos-bill .purchase-pos-line-edit label {
+    font-size: 12px !important;
+    line-height: 1.2;
+  }
+  .purchase-pos-bill .purchase-pos-line-edit input,
+  .purchase-pos-bill .purchase-pos-line-edit button {
+    height: 31px;
+    min-height: 31px !important;
+    font-size: 12px !important;
+  }
+  .purchase-pos-bill .purchase-pos-methods button {
+    height: 30px;
+    min-height: 30px !important;
+    font-size: 12px !important;
+  }
+  .purchase-pos-bill .purchase-pos-payment label { font-size: 12px !important; }
+  .purchase-pos-bill .purchase-pos-payment input,
+  .purchase-pos-bill .purchase-pos-payment > button {
+    height: 34px;
+    min-height: 34px !important;
+    font-size: 12px !important;
+  }
+  .purchase-pos-bill .purchase-pos-due { font-size: 12px; }
 }
 
 @media (max-width: 1023px) {
