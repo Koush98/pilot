@@ -1057,3 +1057,47 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .pos .current-bill-panel .bill-row .bill-remove { grid-column: 4; grid-row: 2; }
   .pos .current-bill-panel .bill-row .bill-edit-mobile { display: none; }
 }
+
+/* The bill lines, not the complete panel, scroll as the bill grows. */
+@media screen {
+  .pos .current-bill-panel .bill-cart-wrap,
+  .purchase-pos-bill .purchase-pos-lines {
+    display: block;
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .pos .current-bill-panel .bill-rows { height: auto; min-height: 0; }
+  .purchase-pos-bill > :is(.purchase-pos-bill-heading, .purchase-pos-mobile-search, .purchase-pos-meta, .purchase-pos-checkout) { flex-shrink: 0; }
+}
+
+/* Match Purchase's bottom item picker on phones and tablets. */
+@media screen and (max-width: 1023px) {
+  .pos .mobile-item-picker { position: fixed; z-index: 600; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+  .pos .mobile-picker-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: rgba(10,18,35,.5); }
+  .pos .mobile-picker-sheet { position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; height: auto; max-height: 85dvh; min-height: 0; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; background: #f5f8fc; }
+  .pos .mobile-picker-sheet > header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; }
+  .pos .mobile-picker-sheet > header div { display: grid; }
+  .pos .mobile-picker-sheet > header span { display: none; }
+  .pos .mobile-picker-search { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; min-width: 0; }
+  .pos .mobile-picker-search input { flex: 1; min-width: 0; font-size: 16px !important; }
+  .pos .mobile-picker-filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 6px; }
+  .pos .mobile-picker-filters select { width: 100%; min-width: 0; }
+  .pos .mobile-picker-results { display: grid; flex: 0 1 auto; align-content: start; gap: 7px; min-height: 0; max-height: 55dvh; overflow-y: auto; overscroll-behavior: contain; }
+}
+
+@media screen and (max-width: 720px) {
+  .purchase-pos-bill .purchase-pos-line { gap: 3px; padding: 5px 0; }
+  .purchase-pos-bill .purchase-pos-line-top { font-size: 12px; line-height: 1.25; }
+  .purchase-pos-bill .purchase-pos-line-edit { gap: 5px; }
+  .purchase-pos-bill .purchase-pos-line-edit label { gap: 2px; font-size: 12px !important; line-height: 1.15; }
+  .purchase-pos-bill .purchase-pos-line-edit input { height: 32px; min-height: 32px !important; padding: 3px 4px; font-size: 16px !important; }
+  .purchase-pos-bill .purchase-pos-line-edit label:first-child input { width: 44px; }
+  .purchase-pos-bill .purchase-pos-line-edit label:first-child button,
+  .purchase-pos-bill .purchase-pos-remove { width: 30px; min-width: 30px; height: 32px; min-height: 32px !important; }
+}

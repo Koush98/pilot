@@ -209,10 +209,6 @@ export default function PosPage() {
     if (window.matchMedia("(min-width: 721px)").matches) scanner.current?.focus();
   }, []);
 
-  useEffect(() => {
-    if (mobilePickerOpen) requestAnimationFrame(() => mobileScanner.current?.focus());
-  }, [mobilePickerOpen]);
-
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const stockFor = (product: ProductResponse) => stockBalances.find(balance => balance.productId === product.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
   const selectProduct = (product: ProductResponse) => { add(product); setQuery(""); setMatchedSearchKey(""); setMobilePickerOpen(false); };
@@ -253,7 +249,7 @@ export default function PosPage() {
         </button>
         <div className="bill-customer-controls mobile-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
         <div className="bill-customer-controls desktop-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
-        <div className="bill-cart-wrap">{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
+        <div className="bill-cart-wrap" role="region" aria-label="Bill items" tabIndex={0}>{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => lines.length ? setCart(lines) : clear()} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
         {!receipt && <div className="bill-foot" id="bill-payment-area">
           <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div><strong>{formatMoney(total)}</strong></div>
