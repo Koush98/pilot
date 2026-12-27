@@ -806,20 +806,35 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .purchase-supplier-dialog.ui-sheet { z-index: 500; }
 }
 
-/* Keep the purchase bill flush with the available workspace and compact its controls. */
+/* Size the purchase workspace from the viewport, then give the bill the space
+   left after the heading. This also works when the heading changes height. */
+.purchase-pos-shell {
+  height: 100dvh;
+  min-height: 0;
+}
+.purchase-pos-shell > .purchase-pos-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+}
+.purchase-pos-heading { flex: 0 0 auto; }
+.purchase-pos-layout { flex: 1 1 auto; min-height: 0; }
+.purchase-pos-bill {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  border-radius: 12px 12px 0 0;
+}
+.purchase-pos-lines { min-height: 0; }
+.purchase-pos-pending { overflow-y: auto; }
+
+/* Compact controls leave more room for the purchase items. */
 @media (min-width: 1024px) {
-  .purchase-pos-shell > .purchase-pos-workspace {
-    min-height: 100dvh;
-    padding-bottom: 0;
-  }
   .purchase-pos-layout {
     align-items: stretch;
     grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr);
-  }
-  .purchase-pos-bill {
-    height: calc(100dvh - 92px);
-    min-height: 0;
-    max-height: none;
   }
   .purchase-pos-bill-heading { padding-block: 8px; font-size: 13px; }
   .purchase-pos-meta { padding-block: 6px 5px; }
@@ -840,6 +855,10 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
 }
 
 @media (max-width: 1023px) {
+  .purchase-pos-shell { height: calc(100dvh - 52px); }
+  .purchase-pos-shell > .purchase-pos-workspace { padding-bottom: 0; }
+  .purchase-pos-layout { display: flex; flex-direction: column; }
+  .purchase-pos-bill { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
   .purchase-pos-meta { padding-block: 5px 4px; }
   .purchase-pos-meta :is(input, select) { min-height: 33px; height: 33px; }
   .purchase-pos-supplier button { min-height: 33px; }
