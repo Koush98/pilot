@@ -88,6 +88,7 @@ builder.Services.AddScoped<PurchaseReceiptService>();
 builder.Services.AddScoped<AccountAndTaxService>();
 builder.Services.AddScoped<LiquorService>();
 builder.Services.AddScoped<EmployeeService>();
+builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<PayrollService>();
 builder.Services.AddScoped<CompleteSaleService>();
@@ -368,6 +369,11 @@ liquor.MapPost("/documents", [Authorize(Policy = nameof(Permission.ManageInvento
 liquor.MapGet("/stock-book", [Authorize(Policy = nameof(Permission.ViewReports))] async (LiquorService service, Guid warehouseId, DateOnly from, DateOnly to, CancellationToken ct) => Results.Ok(await service.StockBookAsync(warehouseId, from, to, ct)));
 
 var people = protectedApi.MapGroup("/people");
+var stores = protectedApi.MapGroup("/stores").RequireAuthorization(nameof(Permission.ManageSettings));
+stores.MapGet("", async (StoreService service, CancellationToken ct) => Results.Ok(await service.ListAsync(ct)));
+stores.MapGet("/workers", [Authorize(Policy = nameof(Permission.ManageEmployees))] async (StoreService service, CancellationToken ct) => Results.Ok(await service.WorkersAsync(ct)));
+stores.MapPost("", async (StoreService service, StoreCreateRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(request, ct)));
+stores.MapPut("/{id:guid}", async (StoreService service, Guid id, StoreUpdateRequest request, CancellationToken ct) => Results.Ok(await service.UpdateAsync(id, request, ct)));
 people.MapGet("/me", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.MeAsync(ct)));
 people.MapPost("/me/attendance/check-in", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckInAsync(ct)));
 people.MapPost("/me/attendance/check-out", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckOutAsync(ct)));

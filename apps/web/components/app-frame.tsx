@@ -21,7 +21,8 @@ const groups: NavigationGroup[] = [
   { label: "Management", icon: BriefcaseBusiness, links: [
     { label: "Customers", href: "/customers", matches: path => path === "/customers" || path === "/parties" },
     { label: "Suppliers", href: "/suppliers", matches: path => path === "/suppliers" },
-    { label: "Workers", href: "/workers", matches: path => path === "/workers" }
+    { label: "Workers", href: "/workers", matches: path => path === "/workers" },
+    { label: "Stores", href: "/stores", matches: path => path === "/stores" }
   ] },
   { label: "Reports", icon: FileBarChart, links: [
     { label: "Sales", href: "/reports/sales", matches: path => path === "/reports/sales" },
@@ -30,6 +31,7 @@ const groups: NavigationGroup[] = [
     { label: "Profit & loss", href: "/reports/profit-loss", matches: path => path === "/reports/profit-loss" }
   ] },
   { label: "Settings", icon: Settings2, links: [
+    { label: "Stores", href: "/stores", matches: path => path === "/stores" },
     { label: "Worker settings", href: "/settings/workers", matches: path => path === "/settings/workers" },
     { label: "Bill", href: "/settings/bill", matches: path => path === "/settings/bill" },
     { label: "Business", href: "/settings/business", matches: path => path === "/settings/business" },
@@ -84,6 +86,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
     if (link.href === "/items") return "ManageCatalog";
     if (["/purchases", "/opening-stock", "/breakage"].includes(link.href)) return "ManageInventory";
     if (link.href === "/workers") return "ManageEmployees";
+    if (link.href === "/stores") return "ManageSettings";
     if (["/customers", "/suppliers"].includes(link.href)) return "CompleteSale";
     if (link.href.startsWith("/reports/")) return "ViewReports";
     if (link.href === "/settings/workers") return "ManageUsers";
@@ -94,7 +97,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const visibleGroups = permissions === null ? groups : groups.map(group => ({ ...group, links: group.links.filter(link => { const required = permissionFor(link); return required === null || permissions.includes(required); }) })).filter(group => group.links.length > 0);
 
   const renderLink = (link: NavigationLink) => {
-    const Icon = link.label === "Dashboard" ? BarChart3 : link.label === "Sell" ? ReceiptText : link.label === "Items" ? Package : link.label === "Purchases" ? ShoppingBag : link.label === "Opening stock" ? PackagePlus : link.label === "Workers" || link.label === "Worker settings" ? UserRound : link.label === "Customers" || link.label === "Suppliers" ? Users : link.label === "Stock" ? Boxes : link.label === "Audits" ? FileBarChart : Settings2;
+    const Icon = link.label === "Dashboard" ? BarChart3 : link.label === "Sell" ? ReceiptText : link.label === "Items" ? Package : link.label === "Purchases" ? ShoppingBag : link.label === "Opening stock" ? PackagePlus : link.label === "Workers" || link.label === "Worker settings" ? UserRound : link.label === "Customers" || link.label === "Suppliers" ? Users : link.label === "Stores" ? ShoppingBag : link.label === "Stock" ? Boxes : link.label === "Audits" ? FileBarChart : Settings2;
     return <Link key={link.label} href={link.href} onClick={() => { setDrawerOpen(false); setRouteSearch(link.href.includes("?") ? link.href.slice(link.href.indexOf("?")) : ""); }} className={`pilot-nav-link${link.matches(currentRoute) ? " active" : ""}`} aria-current={link.matches(currentRoute) ? "page" : undefined}><Icon size={17}/><span>{link.label}</span></Link>;
   };
 

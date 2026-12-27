@@ -257,6 +257,7 @@ public sealed class CommerceDbContext : DbContext
             entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
             entity.Property(x => x.StateCode).HasMaxLength(8).IsRequired();
             entity.Property(x => x.Address).HasMaxLength(500);
+            entity.Property(x => x.Contact).HasMaxLength(160);
             entity.Property(x => x.CashierMaxDiscountPercent).HasPrecision(9, 6);
             entity.Property(x => x.ManagerMaxDiscountPercent).HasPrecision(9, 6);
             entity.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();

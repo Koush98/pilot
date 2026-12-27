@@ -45,6 +45,7 @@ public sealed class Location : TenantEntity
     public string Code { get; set; } = "";
     public string StateCode { get; set; } = "";
     public string? Address { get; set; }
+    public string? Contact { get; set; }
     public Guid DefaultSalesWarehouseId { get; set; }
     public decimal CashierMaxDiscountPercent { get; set; } = 0.10m;
     public decimal ManagerMaxDiscountPercent { get; set; } = 1.00m;

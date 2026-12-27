@@ -9,6 +9,8 @@ export type LoginResponse = {
 export type LiquorItem = { productId: string; productName: string; sku: string; brand: string; manufacturer: string; liquorClass: string; bottleMl: number; packSize: number; exciseCode: string; version: number };
 export type EmployeeFields = { code: string; displayName: string; locationId: string; jobTitle: string; address: string; monthlySalary: number; joinedOn: string; isActive: boolean };
 export type Employee = EmployeeFields & { id: string; locationName: string; username: string | null; roleIds: string[]; version: number };
+export type Store = { id: string; name: string; address: string | null; contact: string | null; version: number; workerCount: number };
+export type StoreWorker = { id: string; name: string; locationId: string; locationName: string };
 export type AttendanceRow = { employeeId: string; code: string; employeeName: string; locationName: string; businessDate: string; status: string | null; checkIn: string | null; checkOut: string | null; note: string; version: number | null };
 export type WorkerSelf = { employee: Employee; attendance: AttendanceRow };
 export type PaySlip = { id: string; employeeId: string; code: string; employeeName: string; jobTitle: string; locationName: string; periodStart: string; periodEnd: string; monthlySalary: number; grossPay: number; presentDays: number; halfDays: number; absentDays: number; leaveDays: number; holidayDays: number; unmarkedDays: number; deduction: number; netPay: number; generatedAtUtc: string };
@@ -209,6 +211,10 @@ export function createClient(token: string) {
   return {
     employees: (query: string) => request<PagedResponse<Employee>>(`/api/v1/people/employees?${query}`, {}, token),
     workLocations: () => request<{ id: string; name: string }[]>("/api/v1/people/locations", {}, token),
+    stores: () => request<Store[]>("/api/v1/stores", {}, token),
+    storeWorkers: () => request<StoreWorker[]>("/api/v1/stores/workers", {}, token),
+    createStore: (body: unknown) => request<Store>("/api/v1/stores", { method: "POST", body: JSON.stringify(body) }, token),
+    updateStore: (id: string, body: unknown) => request<Store>(`/api/v1/stores/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
     createEmployee: (body: unknown) => request<Employee>("/api/v1/people/employees", { method: "POST", body: JSON.stringify(body) }, token),
     updateEmployee: (id: string, body: unknown) => request<Employee>(`/api/v1/people/employees/${id}`, { method: "PUT", body: JSON.stringify(body) }, token),
     attendanceDay: (date: string) => request<AttendanceRow[]>(`/api/v1/people/attendance/day?date=${encodeURIComponent(date)}`, {}, token),
