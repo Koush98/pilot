@@ -9,6 +9,7 @@
 @import "./styles/typography.css";
 @import "./styles/navigation.css";
 @import "./styles/forms.css";
+@import "./styles/pages/platform-admin.css";
 
 /* Keep page headers consistent with the compact Items page pattern. */
 main :is(.workspace, .admin-workspace) > .page-header {
@@ -1212,4 +1213,135 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .pos .mobile-item-picker { align-items: stretch; }
   .pos .mobile-picker-sheet { width: min(680px,100%); height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .pos .mobile-picker-results { flex: 1 1 auto; max-height: none; }
+}
+
+/* Keep checkout actions clear of the fixed quick-navigation bar. */
+@media screen and (max-width: 1023px) and (orientation: portrait) {
+  .pos .current-bill-panel .bill-foot,
+  .purchase-pos-bill .purchase-pos-checkout {
+    padding-bottom: calc(63px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Short landscape devices use the entire height for a two-pane counter. */
+@media (min-width: 721px) and (max-width: 1023px) and (max-height: 520px) and (orientation: landscape) {
+  .pilot-mobile-nav { display: none !important; }
+  .app-frame:not(.public-frame) > .app-main {
+    box-sizing: border-box;
+    height: calc(100dvh - 52px) !important;
+    min-height: 0;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+  .pos { height: 100% !important; min-height: 0; }
+  .pos .current-bill-panel .bill-foot {
+    max-height: 48dvh !important;
+    padding-bottom: 6px !important;
+    overflow-y: auto !important;
+  }
+  .purchase-pos-shell { height: calc(100dvh - 52px) !important; }
+  .purchase-pos-bill .purchase-pos-checkout {
+    padding-bottom: max(7px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Tablet item cards need the same price-strip structure as the phone cards. */
+@media (min-width: 721px) and (max-width: 1023px) {
+  .items-workspace { min-width: 0; overflow-x: clip; }
+  .items-mobile-list { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
+  .item-mobile-card { display: grid; gap: 8px; min-width: 0; padding: 11px; border: 1px solid #dce5f0; border-radius: 12px; background: #fff; }
+  .item-mobile-top { display: grid; grid-template-columns: 20px minmax(0,1fr) 34px; align-items: center; gap: 7px; min-width: 0; }
+  .item-mobile-top input { width: 17px; height: 17px; margin: 0; accent-color: #2458ca; }
+  .item-mobile-top > strong { min-width: 0; overflow: hidden; color: #17233c; font-size: 13px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+  .item-mobile-top .icon-button { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+  .item-mobile-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: #718096; font-size: 12px; line-height: 1.25; }
+  .item-mobile-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-mobile-meta .item-category-tag { flex: 0 0 auto; max-width: 42%; padding: 3px 7px; font-size: 12px; }
+  .item-mobile-prices { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; padding-top: 7px; border-top: 1px solid #edf1f6; }
+  .item-mobile-prices > span { display: grid; gap: 2px; min-width: 0; }
+  .item-mobile-prices small { color: #76849a; font-size: 12px; }
+  .item-mobile-prices b { min-width: 0; overflow: hidden; color: #263650; font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+  .item-mobile-prices .positive b { color: #168052; }
+  .item-mobile-prices .negative b { color: #bd3f42; }
+}
+
+/* Compact card rows keep the receipt action from stealing the total column. */
+@media (max-width: 720px) {
+  .history-section#sales .sales-history-table-sheet { overflow: visible; }
+  .history-section#sales .sales-history-table-sheet table { display: block !important; width: 100%; min-width: 0 !important; table-layout: auto; }
+  .history-section#sales .sales-history-table-sheet thead { display: none !important; }
+  .history-section#sales .sales-history-table-sheet tbody { display: grid !important; gap: 6px; }
+  .history-section#sales .sales-history-table-sheet tbody tr {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 8px 9px;
+    border: 1px solid #e1e8f2;
+    border-radius: 9px;
+    background: #fff;
+  }
+  .history-section#sales .sales-history-table-sheet tbody td {
+    display: block !important;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .history-section#sales .sales-history-table-sheet tbody td:nth-child(1) { grid-column: 1; grid-row: 1; font-size: 12px; }
+  .history-section#sales .sales-history-table-sheet tbody td:nth-child(2) { grid-column: 1; grid-row: 2; padding: 0; }
+  .history-section#sales .sales-history-table-sheet tbody td:nth-child(3) { grid-column: 2; grid-row: 1; justify-self: end; color: #17366d; font-size: 13px; font-weight: 750; white-space: nowrap; }
+  .history-section#sales .sales-history-table-sheet tbody td:nth-child(4) { grid-column: 2; grid-row: 2; justify-self: end; width: auto; padding: 0; }
+  .history-section#sales .sales-history-table-sheet tbody td:nth-child(4) .icon-button { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+}
+
+/* Keep the report title clear of its three mobile actions. */
+@media (max-width: 720px) {
+  .reports-workspace .report-detail-dialog .report-detail-actions {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr);
+    align-items: start;
+    gap: 7px;
+    min-width: 0;
+  }
+  .reports-workspace .report-detail-dialog .report-detail-actions > span { min-width: 0; line-height: 1.25; }
+  .reports-workspace .report-detail-dialog .report-detail-actions > .toolbar {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    width: 100%;
+    gap: 5px;
+  }
+  .reports-workspace .report-detail-dialog .report-detail-actions > .toolbar > button {
+    min-width: 0;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 5px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+
+/* Short shop names and long item names should never force header/card overflow. */
+@media (max-width: 1023px) {
+  .pilot-mobile-brand { flex: 0 0 auto; min-width: max-content; white-space: nowrap; }
+  .pilot-mobile-brand strong { overflow: visible; text-overflow: clip; white-space: nowrap; }
+  .pilot-mobile-context { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.held-history .mini-sale > span { display: grid; gap: 3px; }
+.held-history .mini-sale > span > small { display: block; }
+.dashboard-products-chart { min-width: 0; overflow: hidden; }
+.dashboard-products-chart .dashboard-product-row { min-width: 0; }
+.dashboard-products-chart .dashboard-product-row > div:first-child { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; min-width: 0; }
+.dashboard-products-chart .dashboard-product-row > div:first-child > span { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-products-chart .dashboard-product-row > div:first-child > strong { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-products-chart > header,
+.dashboard-products-chart > header > div { min-width: 0; }
+
+@media (max-width: 390px) {
+  .worker-report-filters { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 7px; }
+  .worker-report-filters label { min-width: 0; }
+  .worker-report-filters input,
+  .worker-report-filters select { box-sizing: border-box; width: 100%; min-width: 0; padding-inline: 4px; font-size: 12px; }
+  .worker-report-filters button { grid-column: 1 / -1; }
 }

@@ -29,6 +29,10 @@ services:
           property: connectionString
       - key: AUTH_SIGNING_KEY
         generateValue: true
+      - key: PLATFORM_ADMIN_KEY
+        generateValue: true
+      - key: PLATFORM_SECRET_ENCRYPTION_KEY
+        generateValue: true
       - key: PILOT_DEMO_MODE
         value: "true"
       - key: DEMO_ADMIN_PASSWORD

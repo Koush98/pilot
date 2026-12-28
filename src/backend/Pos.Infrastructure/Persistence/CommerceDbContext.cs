@@ -8,6 +8,8 @@ public sealed class CommerceDbContext : DbContext
     public CommerceDbContext(DbContextOptions<CommerceDbContext> options) : base(options) { }
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<PortalSubscription> PortalSubscriptions => Set<PortalSubscription>();
+    public DbSet<PortalMailSettings> PortalMailSettings => Set<PortalMailSettings>();
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Business> Businesses => Set<Business>();
     public DbSet<Location> Locations => Set<Location>();
@@ -50,6 +52,34 @@ public sealed class CommerceDbContext : DbContext
     {
         modelBuilder.HasPostgresExtension("uuid-ossp");
 
+        modelBuilder.Entity<PortalSubscription>(entity =>
+        {
+            entity.ToTable("portal_subscriptions");
+            entity.HasKey(x => x.TenantId);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(x => x.PlanName).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(x => x.BillingEmail).HasMaxLength(220);
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.Status, x.RenewsOn });
+        });
+        modelBuilder.Entity<PortalMailSettings>(entity =>
+        {
+            entity.ToTable("portal_mail_settings");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(16);
+            entity.Property(x => x.Host).HasMaxLength(255);
+            entity.Property(x => x.SenderName).HasMaxLength(160);
+            entity.Property(x => x.SenderEmail).HasMaxLength(220);
+            entity.Property(x => x.Username).HasMaxLength(220);
+            entity.Property(x => x.PasswordCiphertext).HasMaxLength(2048);
+            entity.Property(x => x.ReminderSubject).HasMaxLength(200);
+            entity.Property(x => x.ReminderBody).HasMaxLength(5000);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+        });
         ConfigureTenantEntity<PurchaseReceipt>(modelBuilder, "purchase_receipts");
         modelBuilder.Entity<PurchaseReceipt>(e =>
         {

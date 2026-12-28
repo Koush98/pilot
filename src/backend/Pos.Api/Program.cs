@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Pos.Api.Security;
 using Pos.Api;
@@ -48,6 +50,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("registration", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    options.AddPolicy("platform-admin", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 builder.Services.AddOpenApi("v1");
 var webOrigin = builder.Configuration["PILOT_WEB_ORIGIN"];
@@ -78,6 +83,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IPasswordHasher, Pbkdf2PasswordHasher>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AdministrationService>();
+builder.Services.AddScoped<PlatformAdministrationService>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CategoryService>();
@@ -101,6 +107,7 @@ builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<OutboxPublisher>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<Pos.Api.OutboxWorker>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<Pos.Api.PayrollGenerationWorker>();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<Pos.Api.PortalReminderWorker>();
 builder.Services.AddScoped<DevelopmentSeeder>();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddScoped<ITenantContext, TenantContext>();
@@ -231,6 +238,35 @@ app.MapGet("/health/ready", async (CommerceDbContext db, CancellationToken cance
 });
 
 var api = app.MapGroup("/api/v1");
+
+var platformAdmin = api.MapGroup("/platform-admin").RequireRateLimiting("platform-admin");
+platformAdmin.AddEndpointFilter(async (context, next) =>
+{
+    var config = context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+    var expected = config["PLATFORM_ADMIN_KEY"];
+    if (string.IsNullOrWhiteSpace(expected))
+        return Results.Problem("Platform owner administration is not configured on this API.", statusCode: StatusCodes.Status503ServiceUnavailable);
+    var supplied = context.HttpContext.Request.Headers["X-Platform-Admin-Key"].ToString();
+    var valid = CryptographicOperations.FixedTimeEquals(
+        SHA256.HashData(Encoding.UTF8.GetBytes(expected)),
+        SHA256.HashData(Encoding.UTF8.GetBytes(supplied)));
+    return valid ? await next(context) : Results.Unauthorized();
+});
+platformAdmin.MapGet("/overview", async (PlatformAdministrationService service, CancellationToken ct) => Results.Ok(await service.OverviewAsync(ct)));
+platformAdmin.MapGet("/tenants", async (PlatformAdministrationService service, string? q, int? page, int? pageSize, CancellationToken ct) =>
+    Results.Ok(await service.TenantsAsync(q, page ?? 1, pageSize ?? 30, ct)));
+platformAdmin.MapPut("/tenants/{tenantId:guid}/subscription", async (PlatformAdministrationService service, Guid tenantId, SavePortalSubscriptionRequest request, CancellationToken ct) =>
+    Results.Ok(await service.SaveSubscriptionAsync(tenantId, request, ct)));
+platformAdmin.MapGet("/email", async (PlatformAdministrationService service, CancellationToken ct) => Results.Ok(await service.MailSettingsAsync(ct)));
+platformAdmin.MapPut("/email", async (PlatformAdministrationService service, SavePortalMailSettingsRequest request, CancellationToken ct) =>
+    Results.Ok(await service.SaveMailSettingsAsync(request, ct)));
+platformAdmin.MapPost("/email/test", async (PlatformAdministrationService service, SendTestPortalEmailRequest request, CancellationToken ct) =>
+{
+    await service.TestEmailAsync(request.To, ct);
+    return Results.Ok(new { message = "Test email sent." });
+});
+platformAdmin.MapPost("/reminders/send", async (PlatformAdministrationService service, CancellationToken ct) =>
+    Results.Ok(await service.SendDueRemindersAsync(true, ct)));
 
 api.MapPost("/auth/login", async (AuthService auth, LoginRequest request, CancellationToken cancellationToken) =>
     Results.Ok(await auth.LoginAsync(request, cancellationToken))).AllowAnonymous().RequireRateLimiting("login");

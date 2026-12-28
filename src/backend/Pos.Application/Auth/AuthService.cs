@@ -84,6 +84,17 @@ public sealed class AuthService
         var cashierRoleId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         _db.Tenants.Add(new Tenant { Id = tenantId, Name = shopName, Status = TenantStatus.Active });
+        _db.PortalSubscriptions.Add(new PortalSubscription
+        {
+            TenantId = tenantId,
+            PlanName = "Starter",
+            Status = PortalSubscriptionStatus.Trial,
+            Amount = 0,
+            Currency = "INR",
+            BillingIntervalMonths = 1,
+            StartedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            BillingEmail = email
+        });
         _db.Organizations.Add(new Organization { Id = organizationId, TenantId = tenantId, Name = shopName, LegalName = shopName });
         _db.Businesses.Add(new Business { Id = businessId, TenantId = tenantId, OrganizationId = organizationId, Name = shopName, BusinessType = BusinessType.Retail });
         _db.Locations.Add(new Location { Id = locationId, TenantId = tenantId, OrganizationId = organizationId, BusinessId = businessId, Name = "Main Store", Code = "MAIN", StateCode = stateCode, DefaultSalesWarehouseId = warehouseId });

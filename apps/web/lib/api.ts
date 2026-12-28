@@ -95,6 +95,21 @@ export type SaleResponse = { id: string; locationId: string; terminalId: string;
 export type TodayReportResponse = { revenue: number; grossRevenue: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+export async function platformRequest<T>(path: string, platformKey: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json");
+  headers.set("X-Platform-Admin-Key", platformKey);
+  let response: Response;
+  try { response = await fetch(`${baseUrl}/api/v1/platform-admin${path}`, { ...init, headers, cache: "no-store" }); }
+  catch { throw new Error("Could not reach the Pilot API. Check that the API service is running and try again."); }
+  if (!response.ok) {
+    const text = await response.text();
+    let message = text || `Request failed (${response.status}).`;
+    try { const body = JSON.parse(text); message = body.detail || body.title || message; } catch { /* Keep non-JSON response text. */ }
+    throw Object.assign(new Error(message), { status: response.status });
+  }
+  return response.json() as Promise<T>;
+}
 let apiWarmup: Promise<void> | null = null;
 export function warmApi(): Promise<void> {
   if (apiWarmup) return apiWarmup;

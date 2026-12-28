@@ -23,6 +23,44 @@ public sealed class Tenant
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
 
+public enum PortalSubscriptionStatus { Trial, Active, PastDue, Suspended, Cancelled }
+
+public sealed class PortalSubscription
+{
+    public Guid TenantId { get; set; }
+    public string PlanName { get; set; } = "Starter";
+    public PortalSubscriptionStatus Status { get; set; } = PortalSubscriptionStatus.Trial;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "INR";
+    public int BillingIntervalMonths { get; set; } = 1;
+    public DateOnly StartedOn { get; set; }
+    public DateOnly? RenewsOn { get; set; }
+    public int GraceDays { get; set; } = 7;
+    public string? BillingEmail { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset? LastReminderSentAtUtc { get; set; }
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public long Version { get; set; } = 1;
+}
+
+public sealed class PortalMailSettings
+{
+    public string Id { get; set; } = "global";
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = 587;
+    public bool UseTls { get; set; } = true;
+    public string SenderName { get; set; } = "Pilot POS";
+    public string SenderEmail { get; set; } = "";
+    public string Username { get; set; } = "";
+    public string PasswordCiphertext { get; set; } = "";
+    public bool RenewalRemindersEnabled { get; set; } = true;
+    public int ReminderDaysBefore { get; set; } = 7;
+    public string ReminderSubject { get; set; } = "Your Pilot POS subscription is due soon";
+    public string ReminderBody { get; set; } = "Hello {{tenant}}, your {{plan}} subscription renews on {{renewal_date}} for {{amount}}. Please contact Pilot POS support if you need help.";
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public long Version { get; set; } = 1;
+}
+
 public sealed class Organization : TenantEntity
 {
     public string Name { get; set; } = "";
