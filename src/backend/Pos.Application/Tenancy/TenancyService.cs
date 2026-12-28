@@ -34,4 +34,43 @@ public sealed class TenancyService
             .Select(x => new TerminalContextResponse(_tenant.TenantId, x.Location.OrganizationId, x.Location.BusinessId, x.Location.Id, x.Location.Name, x.Terminal.Id, x.Terminal.Name, x.Location.DefaultSalesWarehouseId))
             .ToArrayAsync(cancellationToken);
     }
+
+    public async Task<BusinessProfileResponse> BusinessProfileAsync(CancellationToken cancellationToken)
+    {
+        var organization = await _db.Organizations.AsNoTracking().Where(o => o.TenantId == _tenant.TenantId)
+            .OrderBy(o => o.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Business profile not found.");
+        var business = await _db.Businesses.AsNoTracking().Where(b => b.TenantId == _tenant.TenantId && b.OrganizationId == organization.Id)
+            .OrderBy(b => b.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Business profile not found.");
+        return new(organization.Id, business.Id, business.Name, organization.LegalName, organization.Gstin, business.BusinessType, organization.Version, business.Version);
+    }
+
+    public async Task<BusinessProfileResponse> UpdateBusinessProfileAsync(UpdateBusinessProfileRequest request, CancellationToken cancellationToken)
+    {
+        var businessName = CleanProfileValue(request.BusinessName, 160, "businessName");
+        var legalName = CleanProfileValue(request.LegalName, 160, "legalName");
+        var gstin = string.IsNullOrWhiteSpace(request.Gstin) ? null : request.Gstin.Trim().ToUpperInvariant();
+        if (gstin is not null && !System.Text.RegularExpressions.Regex.IsMatch(gstin, @"^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$", System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            throw new AppValidationException(new Dictionary<string, string[]> { ["gstin"] = ["Enter a valid 15-character GSTIN, or leave this field blank if the business is not GST registered."] });
+
+        var organization = await _db.Organizations.Where(o => o.TenantId == _tenant.TenantId).OrderBy(o => o.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Business profile not found.");
+        var business = await _db.Businesses.Where(b => b.TenantId == _tenant.TenantId && b.OrganizationId == organization.Id).OrderBy(b => b.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Business profile not found.");
+        organization.Name = businessName;
+        organization.LegalName = legalName;
+        organization.Gstin = gstin;
+        business.Name = businessName;
+        await _db.SaveChangesAsync(cancellationToken);
+        return new(organization.Id, business.Id, business.Name, organization.LegalName, organization.Gstin, business.BusinessType, organization.Version, business.Version);
+    }
+
+    private static string CleanProfileValue(string? value, int maxLength, string field)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > maxLength)
+            throw new AppValidationException(new Dictionary<string, string[]> { [field] = [$"Enter a value of at most {maxLength} characters."] });
+        return trimmed;
+    }
 }

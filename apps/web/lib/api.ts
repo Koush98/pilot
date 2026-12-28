@@ -29,6 +29,7 @@ export type BootstrapResponse = {
   warehouseId: string;
   businessType: "Retail" | "Grocery" | "Restaurant" | "Hotel" | "Pharmacy" | "Liquor" | "Mall" | "Wholesale" | "Service";
 };
+export type BusinessProfile = { organizationId: string; businessId: string; businessName: string; legalName: string; gstin: string | null; businessType: BootstrapResponse["businessType"]; organizationVersion: number; businessVersion: number };
 
 export type ProductResponse = {
   id: string;
@@ -268,6 +269,8 @@ export function createClient(token: string) {
     audit: (query: string) => request<PagedResponse<AuditEntry>>(`/api/v1/audit?${query}${query ? "&" : ""}pageSize=10`, {}, token),
     bootstrap: () => request<BootstrapResponse>("/api/v1/tenancy/bootstrap", {}, token),
     terminals: () => request<TerminalContextResponse[]>("/api/v1/tenancy/terminals", {}, token),
+    businessProfile: () => request<BusinessProfile>("/api/v1/tenancy/business-profile", {}, token),
+    updateBusinessProfile: (body: Pick<BusinessProfile, "businessName" | "legalName" | "gstin">) => request<BusinessProfile>("/api/v1/tenancy/business-profile", { method: "PUT", body: JSON.stringify(body) }, token),
     productPage: (q = "", page = 1, pageSize = 50, includeInactive = false, filters?: { categoryId?: string; brand?: string; unit?: string; taxCategoryId?: string; locationId?: string }) => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), includeInactive: String(includeInactive) });
       if (q) params.set("q", q);

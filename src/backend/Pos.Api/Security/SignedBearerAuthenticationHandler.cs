@@ -43,7 +43,9 @@ public sealed class SignedBearerAuthenticationHandler : AuthenticationHandler<Si
             return AuthenticateResult.Fail("Invalid bearer token.");
         var user = await _db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive, Context.RequestAborted);
         var active = user is not null && int.TryParse(principal.FindFirstValue("auth_version"), out var version) && user.AuthVersion == version;
-        active = active && await _db.Tenants.AsNoTracking().AnyAsync(t => t.Id == tenantId && t.Status == Pos.Domain.Tenancy.TenantStatus.Active, Context.RequestAborted);
+        var tenantStatus = await _db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => (Pos.Domain.Tenancy.TenantStatus?)t.Status).SingleOrDefaultAsync(Context.RequestAborted);
+        var subscription = await _db.PortalSubscriptions.AsNoTracking().SingleOrDefaultAsync(s => s.TenantId == tenantId, Context.RequestAborted);
+        active = active && Pos.Application.Auth.TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, TenantSubscriptionAccess.IndiaToday());
         if (!active) return AuthenticateResult.Fail("Account is inactive.");
         var identity = (ClaimsIdentity)principal.Identity!;
         foreach (var claim in identity.FindAll("permission").ToArray()) identity.RemoveClaim(claim);

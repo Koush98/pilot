@@ -40,13 +40,14 @@ public sealed class AuthService
         var identifier = request.Email.Trim().ToLowerInvariant();
         var user = await _db.Users.SingleOrDefaultAsync(u => u.IsActive &&
             ((u.Email != null && u.Email.ToLower() == identifier) || (u.Username != null && u.Username.ToLower() == identifier)), cancellationToken)
-            ?? throw new ForbiddenException("Invalid credentials.");
+            ?? throw new ForbiddenException("The username or password is incorrect.");
 
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
-        {
-            throw new ForbiddenException("Invalid credentials.");
-        }
-        if (!await _db.Tenants.AnyAsync(t => t.Id == user.TenantId && t.Status == Pos.Domain.Tenancy.TenantStatus.Active, cancellationToken))
+            throw new ForbiddenException("The username or password is incorrect.");
+
+        var tenant = await _db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Id == user.TenantId, cancellationToken);
+        var subscription = await _db.PortalSubscriptions.AsNoTracking().SingleOrDefaultAsync(s => s.TenantId == user.TenantId, cancellationToken);
+        if (!TenantSubscriptionAccess.IsAllowed(tenant?.Status, subscription, TenantSubscriptionAccess.IndiaToday()))
             throw new ForbiddenException("Account is inactive.");
 
         var permissions = await IdentityPermissions.LoadAsync(_db, user.TenantId, user.Id, cancellationToken);
@@ -83,6 +84,7 @@ public sealed class AuthService
         var roleId = Guid.NewGuid();
         var cashierRoleId = Guid.NewGuid();
         var userId = Guid.NewGuid();
+        var registrationDate = TenantSubscriptionAccess.IndiaToday();
         _db.Tenants.Add(new Tenant { Id = tenantId, Name = shopName, Status = TenantStatus.Active });
         _db.PortalSubscriptions.Add(new PortalSubscription
         {
@@ -92,7 +94,8 @@ public sealed class AuthService
             Amount = 0,
             Currency = "INR",
             BillingIntervalMonths = 1,
-            StartedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            StartedOn = registrationDate,
+            RenewsOn = registrationDate.AddDays(14),
             BillingEmail = email
         });
         _db.Organizations.Add(new Organization { Id = organizationId, TenantId = tenantId, Name = shopName, LegalName = shopName });
@@ -110,7 +113,7 @@ public sealed class AuthService
         _db.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId });
         _db.Categories.Add(new Category { Id = Guid.NewGuid(), TenantId = tenantId, Name = "General" });
         foreach (var rate in new[] { 0m, 0.05m, 0.12m, 0.18m, 0.28m })
-            _db.TaxCategories.Add(new TaxCategory { Id = Guid.NewGuid(), TenantId = tenantId, Name = $"GST {rate * 100:0}%", CountryCode = "IN", Rate = rate, TaxBehavior = TaxBehavior.Exclusive });
+            _db.TaxCategories.Add(new TaxCategory { Id = Guid.NewGuid(), TenantId = tenantId, Name = $"GST {rate * 100:0}% · Inclusive", CountryCode = "IN", Rate = rate, TaxBehavior = TaxBehavior.Inclusive });
         _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorUserId = userId, Action = "TenantRegistered", EntityName = "Tenant", EntityId = tenantId, OccurredAtUtc = DateTimeOffset.UtcNow,
             AfterJson = System.Text.Json.JsonSerializer.Serialize(new { ShopName = shopName, OwnerName = ownerName, Email = email }) });
         await _db.SaveChangesAsync(ct);

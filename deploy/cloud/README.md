@@ -9,7 +9,7 @@ This Blueprint deploys all three demo components on Render: a static Next.js fro
    - `DEMO_ADMIN_PASSWORD`: a unique password of at least 12 characters.
    - `PILOT_WEB_ORIGIN`: `https://pilot-cloud-demo-web.onrender.com` (without a trailing slash).
    - `NEXT_PUBLIC_API_BASE_URL`: `https://pilot-cloud-demo-api.onrender.com` (without a trailing slash).
-3. Render creates its free Postgres database and wires its internal connection URL into the API. The API converts that PostgreSQL URL to the Npgsql connection-string form, applies EF migrations, and seeds the disposable demo catalog because `PILOT_DEMO_MODE=true`.
+3. Render creates its free Postgres database and wires its internal connection URL into the API. The API converts that PostgreSQL URL to the Npgsql connection-string form. The disposable demo explicitly enables automatic migration and public registration separately from `PILOT_DEMO_MODE`, which only controls demo identities/data.
 4. Sign in at the Render frontend using `admin@example.test` and the demo password you entered. This account and its sample records are not merchant data.
 5. On subsequent merges to `main`, Render uses `autoDeployTrigger: checksPass` for both services, so it waits for the linked GitHub checks to pass before rebuilding and deploying. This requires Render to remain connected to the GitHub repository and the CI workflow to publish check results for the commit.
 
@@ -18,7 +18,7 @@ If Render assigns a different `onrender.com` hostname, set the exact API URL in 
 ## Demo limitations and desktop parity
 
 - The free API may sleep after inactivity and has limited CPU/RAM. The free Postgres instance is limited to 1 GB and expires after 30 days; there are no database backups. Free web services have ephemeral filesystems. [Render documents these limitations here](https://render.com/docs/free).
-- The Render demo flag deliberately enables automatic schema migrations and demo seeding. Never set `PILOT_DEMO_MODE=true` on a real merchant database.
+- The Render demo blueprint enables demo seeding, startup migration and public registration with separate flags. Never set `PILOT_DEMO_MODE=true` on a real merchant database. For Oracle VM production, leave startup migration and public registration off unless intentionally enabled, and apply the reviewed migration bundle as documented in `docs/DEPLOYMENT.md`.
 - The demo registration page creates a separate shop tenant and owner account; registration is rate limited and only enabled in Development or explicit demo mode. There is no email verification yet, so keep this public sign-up limited to evaluation and add verified email/invitation controls before a paid production launch.
 - Shop administrators can create staff accounts in Administration, add employee records in People, and record dated attendance with status and optional check-in/out times. Attendance changes are tenant scoped and audited.
 - The cloud application includes POS, products and categories, inventory/opening stock, purchase receipts and returns, customer and supplier records/payments, reports, cash drawer, staff/attendance, settings, and GST preparation exports. Supplier dues and payment history are available in Accounts and Reports.

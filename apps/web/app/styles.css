@@ -1345,3 +1345,19 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .worker-report-filters select { box-sizing: border-box; width: 100%; min-width: 0; padding-inline: 4px; font-size: 12px; }
   .worker-report-filters button { grid-column: 1 / -1; }
 }
+
+.business-profile-form { display: grid; gap: 16px; max-width: 920px; padding: 20px; }
+.business-profile-heading { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #e5ebf3; }
+.business-profile-icon { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 11px; background: #eaf1ff; color: #2858ba; }
+.business-profile-heading h2 { margin: 0; color: #1b2e4d; font-size: 16px; }
+.business-profile-heading p { margin: 4px 0 0; color: #718096; font-size: 12px; }
+.business-profile-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.business-profile-fields .ui-field { min-width: 0; }
+.business-profile-fields input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; }
+.business-profile-success { margin: 0; color: #087c60; font-size: 13px; }
+.business-profile-actions { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid #e5ebf3; }
+@media (max-width: 720px) {
+  .business-profile-form { gap: 13px; padding: 14px; }
+  .business-profile-fields { grid-template-columns: minmax(0,1fr); gap: 11px; }
+  .business-profile-actions > button { width: 100%; justify-content: center; }
+}

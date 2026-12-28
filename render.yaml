@@ -35,6 +35,10 @@ services:
         generateValue: true
       - key: PILOT_DEMO_MODE
         value: "true"
+      - key: PILOT_AUTO_MIGRATE
+        value: "true"
+      - key: PILOT_ALLOW_PUBLIC_REGISTRATION
+        value: "true"
       - key: DEMO_ADMIN_PASSWORD
         sync: false
       - key: PILOT_WEB_ORIGIN

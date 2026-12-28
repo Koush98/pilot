@@ -132,6 +132,8 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 var demoMode = app.Configuration.GetValue<bool>("PILOT_DEMO_MODE");
+var autoMigrate = app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("PILOT_AUTO_MIGRATE");
+var publicRegistrationEnabled = app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("PILOT_ALLOW_PUBLIC_REGISTRATION");
 if (!string.IsNullOrEmpty(webOrigin) && (!Uri.TryCreate(webOrigin, UriKind.Absolute, out var parsedOrigin)
     || parsedOrigin.Scheme != Uri.UriSchemeHttps || parsedOrigin.UserInfo.Length != 0
     || parsedOrigin.AbsolutePath != "/" || parsedOrigin.Query.Length != 0 || parsedOrigin.Fragment.Length != 0
@@ -168,7 +170,7 @@ app.UseExceptionHandler(errorApp =>
         {
             AppValidationException validation => (StatusCodes.Status400BadRequest, "Validation failed", "One or more validation errors occurred.", validation.Errors),
             NotFoundException notFound => (StatusCodes.Status404NotFound, "Not found", notFound.Message, null),
-            ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden", "The requested operation is not allowed.", null),
+            ForbiddenException forbidden => (StatusCodes.Status403Forbidden, "Forbidden", forbidden.Message, null),
             ConflictException conflict => (StatusCodes.Status409Conflict, "Conflict", conflict.Message, null),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Conflict", "Record changed. Refresh before retrying.", null),
             DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } => (StatusCodes.Status409Conflict, "Conflict", "A record with the same identifier already exists.", null),
@@ -199,12 +201,12 @@ if (builder.Configuration.GetValue<bool>("TrustLoopbackProxy"))
     app.UseForwardedHeaders(forwarded);
 }
 
-if (app.Environment.IsDevelopment() || demoMode)
+if (autoMigrate || demoMode)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
-    await db.Database.MigrateAsync();
-    await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync(CancellationToken.None);
+    if (autoMigrate) await db.Database.MigrateAsync();
+    if (demoMode) await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync(CancellationToken.None);
 }
 
 if (app.Environment.IsDevelopment())
@@ -270,7 +272,7 @@ platformAdmin.MapPost("/reminders/send", async (PlatformAdministrationService se
 
 api.MapPost("/auth/login", async (AuthService auth, LoginRequest request, CancellationToken cancellationToken) =>
     Results.Ok(await auth.LoginAsync(request, cancellationToken))).AllowAnonymous().RequireRateLimiting("login");
-if (app.Environment.IsDevelopment() || demoMode)
+if (publicRegistrationEnabled)
 {
     api.MapPost("/auth/register", async (AuthService auth, RegisterRequest request, CancellationToken cancellationToken) =>
         Results.Ok(await auth.RegisterAsync(request, cancellationToken))).AllowAnonymous().RequireRateLimiting("registration");
@@ -303,6 +305,8 @@ sync.MapPost("/ack", async (SyncService service, Guid deviceId, AcknowledgeReque
 sync.MapPost("/sales", async (SyncService service, Guid deviceId, CompleteSaleRequest request, CancellationToken ct) => Results.Ok(await service.UploadAsync(deviceId, request, ct)));
 protectedApi.MapGet("/tenancy/bootstrap", async (TenancyService service, CancellationToken cancellationToken) => Results.Ok(await service.BootstrapAsync(cancellationToken)));
 protectedApi.MapGet("/tenancy/terminals", async (TenancyService service, CancellationToken cancellationToken) => Results.Ok(await service.TerminalsAsync(cancellationToken)));
+protectedApi.MapGet("/tenancy/business-profile", [Authorize(Policy = nameof(Permission.ManageSettings))] async (TenancyService service, CancellationToken ct) => Results.Ok(await service.BusinessProfileAsync(ct)));
+protectedApi.MapPut("/tenancy/business-profile", [Authorize(Policy = nameof(Permission.ManageSettings))] async (TenancyService service, UpdateBusinessProfileRequest request, CancellationToken ct) => Results.Ok(await service.UpdateBusinessProfileAsync(request, ct)));
 
 protectedApi.MapGet("/categories", async (CommerceDbContext db, ITenantContext tenant, CancellationToken cancellationToken) =>
     Results.Ok(await db.Categories.AsNoTracking().Where(c => c.TenantId == tenant.TenantId).OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.ParentCategoryId }).ToArrayAsync(cancellationToken)));
