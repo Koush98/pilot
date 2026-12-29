@@ -132,7 +132,6 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       <Link href="/stock" className={pathname === "/stock" || pathname === "/opening-stock" ? "active" : ""} aria-current={pathname === "/stock" || pathname === "/opening-stock" ? "page" : undefined}><Boxes size={19}/><span>Stock</span></Link>
       <button type="button" className={drawerOpen ? "active" : ""} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(value => !value)}><MoreHorizontal size={19}/><span>More</span></button>
     </nav>
-    {shopContext && <div className="pilot-context-badge" aria-label={`Store ${shopContext.locationName}, counter ${shopContext.terminalName}`}><span className="pilot-context-dot"/><span>{shopContext.locationName}</span><i>·</i><strong>{shopContext.terminalName}</strong></div>}
     <div className="app-main" id="main-content" tabIndex={-1}>{children}</div>
   </div>;
 }

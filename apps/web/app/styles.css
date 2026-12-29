@@ -1104,11 +1104,6 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
 }
 
 /* Final responsive corrections from the current shop workflow review. */
-.pilot-context-badge { position: fixed; z-index: 25; top: 13px; right: 18px; display: inline-flex; align-items: center; gap: 7px; max-width: min(440px,40vw); padding: 7px 11px; border: 1px solid #d9e3f1; border-radius: 999px; background: rgba(255,255,255,.94); color: #53627a; font-size: 12px; box-shadow: 0 3px 10px rgba(25,45,78,.06); }
-.pilot-context-badge span:not(.pilot-context-dot), .pilot-context-badge strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pilot-context-badge strong { color: #183567; font-weight: 700; }
-.pilot-context-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #12a879; }
-@media (max-width: 1023px) { .pilot-context-badge { display: none; } }
 @media (min-width: 1024px) {
   .dashboard-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
