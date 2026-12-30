@@ -8,13 +8,14 @@ using Pos.Infrastructure.Persistence;
 namespace Pos.Application.Inventory;
 
 public sealed record PurchaseReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost);
+public sealed record PurchaseReceiptLineResponse(Guid ProductId, string ProductName, decimal Quantity, decimal UnitCost);
 public sealed record PurchaseReturnLineRequest(Guid ProductId, decimal Quantity);
 public sealed record PurchaseReturnRequest(Guid ClientGeneratedId, Guid PurchaseReceiptId, string Reason, PurchaseReturnLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount);
 public sealed record PurchaseReturnResponse(Guid Id, Guid PurchaseReceiptId, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total, string Reason, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReturnLineRequest[] Lines);
 public sealed record PurchaseReturnLineSummary(Guid ProductId, decimal Quantity);
 public sealed record PurchaseReturnAuditPayload(Guid PurchaseReceiptId, string RequestHash, string Reason, PurchaseReturnLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal Total);
 public sealed record PurchaseReceiptRequest(Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, PurchaseReceiptLineRequest[] Lines, string? SupplierGstin = null, decimal TaxableAmount = 0, decimal CgstAmount = 0, decimal SgstAmount = 0, decimal IgstAmount = 0, decimal PaidAmount = 0, bool InputTaxCreditEligible = true, string PaidMethod = "Cash", string? InvoiceAttachmentName = null, string? InvoiceAttachmentBase64 = null);
-public sealed record PurchaseReceiptResponse(Guid Id, Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReceiptLineRequest[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible, decimal ReturnedAmount, PurchaseReturnLineSummary[] ReturnedLines, PurchaseReturnResponse[] Returns);
+public sealed record PurchaseReceiptResponse(Guid Id, Guid ClientGeneratedId, Guid LocationId, Guid WarehouseId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, bool IdempotentReplay, PurchaseReceiptLineResponse[] Lines, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible, decimal ReturnedAmount, PurchaseReturnLineSummary[] ReturnedLines, PurchaseReturnResponse[] Returns);
 public sealed record PurchaseReceiptSummary(Guid Id, Guid LocationId, string SupplierName, string InvoiceNumber, DateOnly InvoiceDate, DateTimeOffset CreatedAtUtc, decimal TaxableAmount, decimal CgstAmount, decimal SgstAmount, decimal IgstAmount, decimal GrandTotal, decimal PaidAmount, string? SupplierGstin, bool InputTaxCreditEligible, string? InvoiceAttachmentName, decimal ReturnedAmount);
 
 public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext tenant)
@@ -193,7 +194,11 @@ public sealed class PurchaseReceiptService(CommerceDbContext db, ITenantContext 
     public async Task<PurchaseReceiptResponse> GetAsync(Guid id, bool replay, CancellationToken ct)
     {
         var r = await db.PurchaseReceipts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant.TenantId && x.Id == id, ct) ?? throw new NotFoundException("Purchase receipt not found.");
-        var lines = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentType == "PurchaseReceipt" && x.SourceDocumentId == id).OrderBy(x => x.ProductId).Select(x => new PurchaseReceiptLineRequest(x.ProductId, x.QuantityDelta, x.UnitCost ?? 0)).ToArrayAsync(ct);
+        var lines = await (from movement in db.InventoryTransactions.AsNoTracking()
+            join product in db.Products.AsNoTracking() on new { movement.TenantId, movement.ProductId } equals new { product.TenantId, ProductId = product.Id }
+            where movement.TenantId == tenant.TenantId && movement.SourceDocumentType == "PurchaseReceipt" && movement.SourceDocumentId == id
+            orderby product.Name
+            select new PurchaseReceiptLineResponse(movement.ProductId, product.Name, movement.QuantityDelta, movement.UnitCost ?? 0)).ToArrayAsync(ct);
         var returnSources = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.SourceDocumentId == id && x.SourceDocumentType != null && x.SourceDocumentType.StartsWith("PurchaseReturn:")).Select(x => x.SourceDocumentType!).Distinct().ToArrayAsync(ct);
         var returnIds = returnSources.Select(x => Guid.ParseExact(x["PurchaseReturn:".Length..], "N")).Distinct().ToArray();
         var returnAudits = await db.AuditLogs.AsNoTracking().Where(x => x.TenantId == tenant.TenantId && x.EntityName == "PurchaseReturn" && returnIds.Contains(x.EntityId)).OrderByDescending(x => x.OccurredAtUtc).ToArrayAsync(ct);
