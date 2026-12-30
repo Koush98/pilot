@@ -1,9 +1,11 @@
 using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
+using Pos.Application.Auth;
 using Pos.Application.Common;
 using Pos.Domain.Tenancy;
 using Pos.Infrastructure.Persistence;
@@ -50,11 +52,10 @@ public sealed class PlatformAdministrationService(CommerceDbContext db, IConfigu
             var members = users.Where(u => u.TenantId == tenant.Id).ToArray();
             subscriptions.TryGetValue(tenant.Id, out var sub);
             var createdDate = DateOnly.FromDateTime(tenant.CreatedAtUtc.UtcDateTime);
-            var defaultSubscriptionStatus = tenant.Status == TenantStatus.Active ? "Active" : "Suspended";
             return new PlatformTenantResponse(tenant.Id, tenant.Name, tenant.Status.ToString(), tenant.CreatedAtUtc,
                 members.Where(u => u.IsActive).Select(u => u.Email).FirstOrDefault(email => !string.IsNullOrWhiteSpace(email)), members.Length,
                 storeCounts.GetValueOrDefault(tenant.Id), itemCounts.GetValueOrDefault(tenant.Id), sub?.PlanName ?? "Starter",
-                sub?.Status.ToString() ?? defaultSubscriptionStatus, sub?.Amount ?? 0, sub?.Currency ?? "INR", sub?.BillingIntervalMonths ?? 1,
+                EffectiveSubscriptionStatus(tenant.Status, sub, TenantSubscriptionAccess.IndiaToday()), sub?.Amount ?? 0, sub?.Currency ?? "INR", sub?.BillingIntervalMonths ?? 1,
                 sub?.StartedOn ?? createdDate, sub?.RenewsOn, sub?.GraceDays ?? 7,
                 sub?.BillingEmail ?? members.Select(u => u.Email).FirstOrDefault(email => !string.IsNullOrWhiteSpace(email)),
                 sub?.Notes, sub?.LastReminderSentAtUtc, sub?.Version ?? 0);
@@ -74,6 +75,7 @@ public sealed class PlatformAdministrationService(CommerceDbContext db, IConfigu
         var email = string.IsNullOrWhiteSpace(request.BillingEmail) ? null : request.BillingEmail.Trim().ToLowerInvariant();
         if (email is not null && (email.Length > 220 || !MailAddress.TryCreate(email, out _))) throw Invalid("billingEmail", "Enter a valid billing email address.");
         var subscription = await db.PortalSubscriptions.SingleOrDefaultAsync(s => s.TenantId == tenantId, ct);
+        var before = subscription is null ? null : JsonSerializer.Serialize(new { subscription.PlanName, subscription.Status, subscription.Amount, subscription.Currency, subscription.BillingIntervalMonths, subscription.RenewsOn, subscription.GraceDays, TenantStatus = tenant.Status });
         if (subscription is null)
         {
             subscription = new PortalSubscription { TenantId = tenantId };
@@ -94,6 +96,9 @@ public sealed class PlatformAdministrationService(CommerceDbContext db, IConfigu
         if (subscription.Version > 0) subscription.Version++;
         tenant.Status = request.TenantEnabled && status is not (PortalSubscriptionStatus.Suspended or PortalSubscriptionStatus.Cancelled)
             ? TenantStatus.Active : TenantStatus.Suspended;
+        db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorUserId = null,
+            Action = "PlatformSubscriptionUpdated", EntityName = "PortalSubscription", EntityId = tenantId, OccurredAtUtc = DateTimeOffset.UtcNow,
+            BeforeJson = before, AfterJson = JsonSerializer.Serialize(new { subscription.PlanName, subscription.Status, subscription.Amount, subscription.Currency, subscription.BillingIntervalMonths, subscription.RenewsOn, subscription.GraceDays, TenantStatus = tenant.Status, Actor = "Platform owner key" }) });
         await db.SaveChangesAsync(ct);
         var member = await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId).Select(u => u.Email).FirstOrDefaultAsync(ct);
         var locations = await db.Locations.CountAsync(l => l.TenantId == tenantId, ct);
@@ -102,6 +107,40 @@ public sealed class PlatformAdministrationService(CommerceDbContext db, IConfigu
             subscription.PlanName, subscription.Status.ToString(), subscription.Amount, subscription.Currency, subscription.BillingIntervalMonths,
             subscription.StartedOn, subscription.RenewsOn, subscription.GraceDays, subscription.BillingEmail, subscription.Notes,
             subscription.LastReminderSentAtUtc, subscription.Version);
+    }
+
+    public async Task<PortalPlanSettingsResponse> PlanSettingsAsync(CancellationToken ct)
+    {
+        var value = await db.PortalPlanSettings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == "global", ct);
+        return value is null ? new("Starter", 0, "INR", 1, 7, null, 0)
+            : new(value.PlanName, value.Amount, value.Currency, value.BillingIntervalMonths, value.GraceDays, value.UpdatedAtUtc, value.Version);
+    }
+
+    public async Task<PortalPlanSettingsResponse> SavePlanSettingsAsync(SavePortalPlanSettingsRequest request, CancellationToken ct)
+    {
+        var plan = Required(request.PlanName, 80, "Plan name");
+        if (request.Amount < 0 || request.Amount > 100_000_000) throw Invalid("amount", "Enter an amount from 0 to 100,000,000.");
+        var currency = request.Currency.Trim().ToUpperInvariant();
+        if (currency.Length != 3 || currency.Any(c => !char.IsAsciiLetter(c))) throw Invalid("currency", "Enter a three-letter currency code.");
+        if (request.BillingIntervalMonths is < 1 or > 36) throw Invalid("billingIntervalMonths", "Choose an interval from 1 to 36 months.");
+        if (request.GraceDays is < 0 or > 90) throw Invalid("graceDays", "Grace days must be between 0 and 90.");
+        var settings = await db.PortalPlanSettings.SingleOrDefaultAsync(x => x.Id == "global", ct);
+        if (settings is null)
+        {
+            if (request.Version is not (null or 0)) throw new ConflictException("Plan settings changed. Refresh and retry.");
+            settings = new PortalPlanSettings();
+            db.PortalPlanSettings.Add(settings);
+        }
+        else if (request.Version != settings.Version) throw new ConflictException("Plan settings changed. Refresh and retry.");
+        settings.PlanName = plan;
+        settings.Amount = decimal.Round(request.Amount, 2, MidpointRounding.AwayFromZero);
+        settings.Currency = currency;
+        settings.BillingIntervalMonths = request.BillingIntervalMonths;
+        settings.GraceDays = request.GraceDays;
+        settings.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        if (settings.Version > 0) settings.Version++;
+        await db.SaveChangesAsync(ct);
+        return new(settings.PlanName, settings.Amount, settings.Currency, settings.BillingIntervalMonths, settings.GraceDays, settings.UpdatedAtUtc, settings.Version);
     }
 
     public async Task<PortalMailSettingsResponse> MailSettingsAsync(CancellationToken ct)
@@ -242,6 +281,14 @@ public sealed class PlatformAdministrationService(CommerceDbContext db, IConfigu
         : new(value.Host, value.Port, value.UseTls, value.SenderName, value.SenderEmail, value.Username,
             value.PasswordCiphertext.Length > 0, value.RenewalRemindersEnabled, value.ReminderDaysBefore, value.ReminderSubject,
             value.ReminderBody, value.UpdatedAtUtc, value.Version);
+
+    private static string EffectiveSubscriptionStatus(TenantStatus tenantStatus, PortalSubscription? subscription, DateOnly today)
+    {
+        if (subscription is null) return tenantStatus == TenantStatus.Active ? "Active" : "Suspended";
+        if (tenantStatus == TenantStatus.Active && subscription.Status is (PortalSubscriptionStatus.Active or PortalSubscriptionStatus.Trial)
+            && !TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, today)) return PortalSubscriptionStatus.PastDue.ToString();
+        return subscription.Status.ToString();
+    }
 
     private static string Required(string? value, int max, string label)
     {

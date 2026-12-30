@@ -41,13 +41,22 @@ public sealed class SignedBearerAuthenticationHandler : AuthenticationHandler<Si
             !Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
             !Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId))
             return AuthenticateResult.Fail("Invalid bearer token.");
-        var user = await _db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive, Context.RequestAborted);
-        var active = user is not null && int.TryParse(principal.FindFirstValue("auth_version"), out var version) && user.AuthVersion == version;
-        var tenantStatus = await _db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => (Pos.Domain.Tenancy.TenantStatus?)t.Status).SingleOrDefaultAsync(Context.RequestAborted);
-        var subscription = await _db.PortalSubscriptions.AsNoTracking().SingleOrDefaultAsync(s => s.TenantId == tenantId, Context.RequestAborted);
-        active = active && Pos.Application.Auth.TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, TenantSubscriptionAccess.IndiaToday());
+        var account = await (from user in _db.Users.AsNoTracking()
+                             join shop in _db.Tenants.AsNoTracking() on user.TenantId equals shop.Id
+                             join plan in _db.PortalSubscriptions.AsNoTracking() on shop.Id equals plan.TenantId into plans
+                             from subscriptionRow in plans.DefaultIfEmpty()
+                             where user.Id == userId && user.TenantId == tenantId && user.IsActive
+                             select new { user.AuthVersion, TenantStatus = (Pos.Domain.Tenancy.TenantStatus?)shop.Status, Subscription = subscriptionRow })
+            .SingleOrDefaultAsync(Context.RequestAborted);
+        var active = account is not null && int.TryParse(principal.FindFirstValue("auth_version"), out var version) && account.AuthVersion == version;
+        var tenantStatus = account?.TenantStatus;
+        var subscription = account?.Subscription;
+        var billingOnly = !Pos.Application.Auth.TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, TenantSubscriptionAccess.IndiaToday());
+        active = active && (billingOnly ? Pos.Application.Auth.TenantSubscriptionAccess.CanAccessBilling(tenantStatus, subscription) : true);
         if (!active) return AuthenticateResult.Fail("Account is inactive.");
         var identity = (ClaimsIdentity)principal.Identity!;
+        foreach (var claim in identity.FindAll("billing_only").ToArray()) identity.RemoveClaim(claim);
+        if (billingOnly) identity.AddClaim(new Claim("billing_only", "true"));
         foreach (var claim in identity.FindAll("permission").ToArray()) identity.RemoveClaim(claim);
         foreach (var permission in await IdentityPermissions.LoadAsync(_db, tenantId, userId, Context.RequestAborted))
             identity.AddClaim(new Claim("permission", permission.ToString()));

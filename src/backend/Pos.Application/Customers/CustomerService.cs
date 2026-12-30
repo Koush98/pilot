@@ -34,6 +34,11 @@ public sealed class CustomerService
         return customers.Select(c => ToResponse(c, Math.Max(0, openings.GetValueOrDefault(c.Id)))).ToArray();
     }
 
+    public Task<CustomerOptionResponse[]> OptionsAsync(CancellationToken cancellationToken) =>
+        _db.Customers.AsNoTracking().Where(c => c.TenantId == _tenant.TenantId && c.IsActive)
+            .OrderBy(c => c.DisplayName).Select(c => new CustomerOptionResponse(c.Id, c.DisplayName, c.Phone, c.IsWalkIn))
+            .ToArrayAsync(cancellationToken);
+
     public async Task<CustomerResponse> CreateAsync(CreateCustomerRequest request, CancellationToken cancellationToken)
     {
         Validate(request);

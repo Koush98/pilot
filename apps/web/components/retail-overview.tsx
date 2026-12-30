@@ -33,7 +33,7 @@ export function RetailOverview({ report, sales, purchases, purchaseInvoices, yes
   const purchaseMax = Math.max(paidPurchases, duePurchases);
   const cards = [
     { label: "Sales today", value: formatMoney(report?.grossRevenue ?? sales), note: `${report?.transactionCount ?? 0} bills · ${report?.itemsSold ?? 0} items${yesterdaySales === null ? "" : ` · vs yesterday ${formatMoney(yesterdaySales)}`}`, icon: ShoppingBag, tone: "positive dashboard-sales", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
-    { label: "Revenue today", value: formatMoney(report?.revenue ?? 0), note: `${report?.transactionCount ?? 0} bills · after returns`, icon: Banknote, tone: "positive dashboard-revenue", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false },
+    { label: "Gross profit today", value: formatMoney(report?.grossProfit ?? 0), note: "After returns · before expenses", icon: Banknote, tone: "positive dashboard-revenue", href: "/reports?report=Profit%20%26%20loss&from=today&to=today", mobileOnly: false },
     { label: "Purchases today", value: formatMoney(purchases), note: `${purchaseInvoices.length} invoices · received today`, icon: ArrowDownLeft, tone: "neutral dashboard-purchases", href: "/reports?report=Purchases&from=today&to=today", mobileOnly: false },
     { label: "Bills today", value: String(report?.transactionCount ?? 0), note: `${report?.itemsSold ?? 0} items sold`, icon: ReceiptText, tone: "dashboard-bills", href: "/reports?report=Sales&from=today&to=today", mobileOnly: false }
   ];

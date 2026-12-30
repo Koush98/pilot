@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Activity, BarChart3, Boxes, BriefcaseBusiness, ChevronDown, FileBarChart, Home, LogOut, Menu, MoreHorizontal, Package, PackagePlus, ReceiptText, Settings2, ShoppingBag, Users, UserRound, X } from "lucide-react";
+import { Activity, BarChart3, Boxes, BriefcaseBusiness, ChevronDown, FileBarChart, Home, LogOut, Menu, MoreHorizontal, Package, PackagePlus, ReceiptText, Settings2, ShoppingBag, Users, UserRound, WalletCards, X } from "lucide-react";
 import { TerminalContextResponse, createClient, login, logout } from "../lib/api";
 
 type NavigationLink = { label: string; href: string; matches: (path: string) => boolean };
@@ -42,7 +42,8 @@ const groups: NavigationGroup[] = [
 ];
 
 const primaryLinks: NavigationLink[] = [
-  { label: "Dashboard", href: "/", matches: path => path === "/" }
+  { label: "Dashboard", href: "/", matches: path => path === "/" },
+  { label: "Subscription", href: "/subscription", matches: path => path === "/subscription" }
 ];
 
 export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -60,7 +61,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   useEffect(() => {
     if (publicPage) return;
     let active = true;
-    login().then(async auth => { if (!active) return; setPermissions(auth.permissions); const api = createClient(auth.accessToken); const [boot, terminals] = await Promise.all([api.bootstrap(), api.terminals()]); const id = localStorage.getItem(`pilot-terminal:${auth.tenantId}`) || boot.terminalId; if (active) setShopContext(terminals.find(item => item.terminalId === id) ?? terminals[0] ?? null); }).catch(() => { if (active) setPermissions([]); });
+    login().then(async auth => { if (!active) return; if (auth.billingOnly && window.location.pathname !== "/subscription") { window.location.replace("/subscription"); return; } setPermissions(auth.permissions); if (auth.billingOnly) return; const api = createClient(auth.accessToken); const [boot, terminals] = await Promise.all([api.bootstrap(), api.terminals()]); const id = localStorage.getItem(`pilot-terminal:${auth.tenantId}`) || boot.terminalId; if (active) setShopContext(terminals.find(item => item.terminalId === id) ?? terminals[0] ?? null); }).catch(() => { if (active) setPermissions([]); });
     return () => { active = false; };
   }, [publicPage]);
   useEffect(() => { setRouteSearch(window.location.search); }, [pathname]);
@@ -84,6 +85,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
 
   const permissionFor = (link: NavigationLink) => {
     if (link.href === "/" || link.href === "/attendance") return null;
+    if (link.href === "/subscription") return "ManageSettings";
     if (link.href === "/sales") return "CompleteSale";
     if (link.href === "/items") return "ManageCatalog";
     if (["/purchases", "/opening-stock", "/breakage"].includes(link.href)) return "ManageInventory";
@@ -99,7 +101,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const visibleGroups = permissions === null ? groups : groups.map(group => ({ ...group, links: group.links.filter(link => { const required = permissionFor(link); return required === null || permissions.includes(required); }) })).filter(group => group.links.length > 0);
 
   const renderLink = (link: NavigationLink) => {
-    const Icon = link.label === "Dashboard" ? BarChart3 : link.label === "Sell" ? ReceiptText : link.label === "Items" ? Package : link.label === "Purchases" ? ShoppingBag : link.label === "Opening stock" ? PackagePlus : link.label === "Workers" || link.label === "Worker settings" ? UserRound : link.label === "Customers" || link.label === "Suppliers" ? Users : link.label === "Stores" ? ShoppingBag : link.label === "Stock" ? Boxes : link.label === "Audits" ? FileBarChart : Settings2;
+    const Icon = link.label === "Dashboard" ? BarChart3 : link.label === "Subscription" ? WalletCards : link.label === "Sell" ? ReceiptText : link.label === "Items" ? Package : link.label === "Purchases" ? ShoppingBag : link.label === "Opening stock" ? PackagePlus : link.label === "Workers" || link.label === "Worker settings" ? UserRound : link.label === "Customers" || link.label === "Suppliers" ? Users : link.label === "Stores" ? ShoppingBag : link.label === "Stock" ? Boxes : link.label === "Audits" ? FileBarChart : Settings2;
     return <Link key={link.label} href={link.href} onClick={() => { setDrawerOpen(false); setRouteSearch(link.href.includes("?") ? link.href.slice(link.href.indexOf("?")) : ""); }} className={`pilot-nav-link${link.matches(currentRoute) ? " active" : ""}`} aria-current={link.matches(currentRoute) ? "page" : undefined}><Icon size={17}/><span>{link.label}</span></Link>;
   };
 
@@ -114,7 +116,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       <div className="pilot-drawer-heading"><Link href="/" className="pilot-drawer-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><strong>Pilot POS</strong></Link><button type="button" className="pilot-drawer-close" aria-label="Close navigation menu" onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}><X size={19}/></button></div>
       <Link href="/" className="pilot-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><span><strong>Pilot POS</strong></span></Link>
       <nav ref={sidebarNav} id="pilot-sidebar-navigation" className="pilot-sidebar-nav" aria-label="Pilot sections">
-        <div className="pilot-nav-group">{primaryLinks.map(renderLink)}</div>
+        <div className="pilot-nav-group">{primaryLinks.filter(link => permissions === null || !permissionFor(link) || permissions.includes(permissionFor(link)!)).map(renderLink)}</div>
         {visibleGroups.map(group => {
           const Icon = group.icon; const isOpen = expanded === group.label; const containsActive = group.links.some(link => link.matches(currentRoute));
           return <section className={`pilot-nav-group group-${group.label.toLowerCase()}${containsActive ? " has-active" : ""}`} key={group.label}>

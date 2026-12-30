@@ -87,13 +87,15 @@ export default function PosPage() {
     let cancelled = false;
     login().then(async auth => {
       const api = createClient(auth.accessToken);
-      const [boot, facets, taxList, people, holds, available, balances, todayReport] = await Promise.all([api.bootstrap(), api.productFilters(), api.taxCategories(), api.customers(), api.sales("Held"), api.terminals(), api.balances(), api.report()]);
+      const [boot, taxList, available, balances] = await Promise.all([api.bootstrap(), api.taxCategories(), api.terminals(), api.balances()]);
       if (cancelled) return;
       const savedId = localStorage.getItem("pilot-terminal:" + auth.tenantId);
       const selected = available.find(t => t.terminalId === savedId) ?? available[0];
-      setClient(api); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setProductFilters(facets); setTaxes(taxList); setHeld(holds); setStockBalances(balances);
-      setCustomerId(people.find(c => c.isWalkIn)?.id ?? "");
-      setTopSellerIds(todayReport.topSellingProducts.map(item => item.productId));
+      setClient(api); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setTaxes(taxList); setStockBalances(balances);
+      void api.productFilters().then(facets => { if (!cancelled) setProductFilters(facets); }).catch(() => { if (!cancelled) setError("Item filters could not be loaded. Reload billing to retry."); });
+      void api.customerOptions().then(people => { if (!cancelled) setCustomerId(current => current || people.find(c => c.isWalkIn)?.id || ""); }).catch(() => { if (!cancelled) setError("Customers could not be loaded. Reload billing to retry."); });
+      void api.sales("Held").then(holds => { if (!cancelled) setHeld(holds); }).catch(() => { if (!cancelled) setError("Held bills could not be loaded. Reload billing to retry."); });
+      void api.report().then(todayReport => { if (!cancelled) setTopSellerIds(todayReport.topSellingProducts.map(item => item.productId)); }).catch(() => { /* Top sellers are optional; billing remains available. */ });
       try { setRecentIds((JSON.parse(localStorage.getItem(`pilot-recent-items:${auth.tenantId}`) ?? "[]") as unknown[]).filter((id): id is string => typeof id === "string").slice(0, 5)); } catch { setRecentIds([]); }
     }).catch(e => setError(e.message));
     return () => { cancelled = true; };
@@ -193,9 +195,14 @@ export default function PosPage() {
       const result = activeHeld
         ? await client.completeHeldSale(activeHeld.id, { payments: tender })
         : await client.completeSale({ ...body, payments: tender });
+      const sold = new Map<string, number>();
+      for (const line of result.lines) sold.set(line.productId, (sold.get(line.productId) ?? 0) + line.quantity);
+      setStockBalances(current => current.map(balance => balance.warehouseId === context.warehouseId && sold.has(balance.productId)
+        ? { ...balance, quantityOnHand: balance.quantityOnHand - sold.get(balance.productId)! } : balance));
       clear();
       setReceipt(result);
-      try { setHeld(await client.sales("Held")); } catch { setError("Sale saved. Refresh to update held carts."); }
+      if (activeHeld) setHeld(current => current.filter(sale => sale.id !== activeHeld.id));
+      void client.sales("Held").then(setHeld).catch(() => setError("Sale saved. Refresh to update held carts."));
     } catch (e) {
       if (e instanceof Error && "status" in e && Number(e.status) < 500) { pending.current = null; setRecovering(false); savedHeld.current = false; }
       else setRecovering(true);

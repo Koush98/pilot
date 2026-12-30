@@ -114,9 +114,9 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
         if (categoryFilter) params.set("categoryId", categoryFilter);
         if (brandFilter) params.set("brand", brandFilter);
         if (unitFilter) params.set("unit", unitFilter);
-        const [result, summary, customerRows] = await Promise.all([api.saleHistory(params.toString()), api.saleHistorySummary(params.toString()), api.customerBalances()]);
+        const [result, summary] = await Promise.all([api.saleHistory(params.toString()), api.saleHistorySummary(params.toString())]);
         if (currentRequest !== requestId.current) return;
-        setSales(result.items); setSalesTotalCount(summary.count); setSalesSummary(summary); setCustomers(customerRows);
+        setSales(result.items); setSalesTotalCount(summary.count); setSalesSummary(summary);
       } else if (tab === "Sales returns") setSalesCorrections(await api.salesCorrections(from, to));
       else if (tab === "Purchases") setPurchases(await api.purchases(from, to, party, { categoryId: categoryFilter, brand: brandFilter, unit: unitFilter }));
       else if (tab === "Stock") setStock(await api.balances());
@@ -130,6 +130,12 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
   }, [client, tab, from, to, party, customerId, salesPage, categoryFilter, brandFilter, unitFilter]);
 
   useEffect(() => { let cancelled = false; login().then(auth => { if (cancelled) return; const api = createClient(auth.accessToken); setClient(api); }).catch(() => setError("Reports could not be opened. Check your connection and try again.")); return () => { cancelled = true; }; }, []);
+  useEffect(() => {
+    if (!client || !reportOpen || tab !== "Sales") return;
+    let cancelled = false;
+    void client.customerBalances().then(rows => { if (!cancelled) setCustomers(rows); }).catch(() => { if (!cancelled) setError("Customer filters could not be loaded. Refresh the report to retry."); });
+    return () => { cancelled = true; };
+  }, [client, reportOpen, tab]);
   useEffect(() => { if (!client || !reportOpen) return; let cancelled = false; void client.productFilters().then(filters => { if (!cancelled) setProductFilters(filters); }).catch(() => { if (!cancelled) setError("Could not load item filters. Refresh the report to retry."); }); return () => { cancelled = true; }; }, [client, reportOpen]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

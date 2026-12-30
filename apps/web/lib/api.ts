@@ -5,7 +5,11 @@ export type LoginResponse = {
   displayName: string;
   email: string;
   permissions: string[];
+  billingOnly?: boolean;
 };
+export type PortalPaymentResponse = { id: string; amount: number; currency: string; method: string; status: string; providerOrderId: string | null; providerPaymentId: string | null; reference: string | null; notes: string | null; createdAtUtc: string; reviewedAtUtc: string | null; tenantName: string; billingEmail: string | null };
+export type TenantSubscription = { tenantName: string; planName: string; status: string; amount: number; currency: string; billingIntervalMonths: number; startedOn: string; renewsOn: string | null; graceDays: number; billingEmail: string | null; billingOnly: boolean; razorpayKeyId: string | null; upiId: string | null; bankName: string | null; bankAccountName: string | null; bankAccountNumber: string | null; bankIfsc: string | null; paymentInstructions: string | null; payments: PortalPaymentResponse[] };
+export type RazorpayOrder = { paymentId: string; keyId: string; orderId: string; amountPaise: number; currency: string; businessName: string; billingEmail: string };
 export type LiquorItem = { productId: string; productName: string; sku: string; brand: string; manufacturer: string; liquorClass: string; bottleMl: number; packSize: number; exciseCode: string; version: number };
 export type EmployeeFields = { code: string; displayName: string; locationId: string; jobTitle: string; address: string; monthlySalary: number; joinedOn: string; isActive: boolean };
 export type Employee = EmployeeFields & { id: string; locationName: string; username: string | null; roleIds: string[]; version: number };
@@ -68,6 +72,7 @@ export type CategoryResponse = { id: string; name: string; parentCategoryId: str
 export type TaxCategoryResponse = { id: string; name: string; countryCode: string; rate: number; taxBehavior: "Inclusive" | "Exclusive" };
 export type CustomerResponse = { id: string; displayName: string; businessName: string; address: string; phone: string | null; email: string | null; gstin: string | null; stateCode: string | null; creditLimit: number; isWalkIn: boolean; openingDebit: number; isActive: boolean };
 export type SupplierResponse = { id: string; name: string; companyName: string; phone: string | null; address: string; openingBalance: number; outstanding: number; isActive: boolean };
+export type CustomerOption = Pick<CustomerResponse, "id" | "displayName" | "phone" | "isWalkIn">;
 export type StockBalanceResponse = { warehouseId: string; warehouseName: string; productId: string; productName: string; sku: string; brand: string; categoryName: string; itemType: string; unitOfMeasure: string; quantityOnHand: number; categoryId: string };
 export type InventoryMovementReportEntry = { id: string; occurredAtUtc: string; productId: string; productName: string; sku: string; brand: string; categoryName: string; itemType: string; categoryId: string; unitOfMeasure: string; warehouseId: string; warehouseName: string; type: string; quantityDelta: number; unitCost: number | null; sourceDocumentType: string | null; sourceDocumentId: string | null };
 export type InventoryWarehouseResponse = { id: string; locationId: string; locationName: string; name: string; code: string };
@@ -93,7 +98,7 @@ export type ReceiptHeader = { businessName: string; legalName: string; locationN
 export type SaleLineResponse = { id: string; productId: string; productName: string; sku: string; barcode: string | null; quantity: number; unitPrice: number; discountAmount: number; taxableAmount: number; taxRate: number; taxAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; lineTotal: number; hsnSac: string | null };
 export type SaleCorrectionReportEntry = { id: string; saleId: string; invoiceNumber: string; occurredAtUtc: string; kind: string; reason: string; customerName: string; total: number; lines: { productName: string; sku: string; quantity: number; total: number; restock: boolean }[]; refunds: { method: string; amount: number; reference: string | null }[] };
 export type SaleResponse = { id: string; locationId: string; terminalId: string; customerId: string | null; invoiceNumber: string; status: string; currency: string; subtotal: number; discountTotal: number; taxTotal: number; grandTotal: number; clientGeneratedId: string; completedAtUtc: string | null; syncStatus: string; lines: SaleLineResponse[]; payments: PaymentResponse[]; idempotentReplay: boolean; receipt: ReceiptHeader | null; createdAtUtc?: string | null };
-export type TodayReportResponse = { revenue: number; grossRevenue: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
+export type TodayReportResponse = { revenue: number; grossRevenue: number; grossProfit: number; refundTotal: number; refundMix: { method: string; amount: number; count: number }[]; transactionCount: number; averageOrderValue: number; itemsSold: number; paymentMix: { method: string; amount: number; count: number }[]; topSellingProducts: { productId: string; productName: string; quantity: number; revenue: number }[]; lowStockProducts: { productId: string; productName: string; quantityOnHand: number }[] };
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 export async function platformRequest<T>(path: string, platformKey: string, init: RequestInit = {}): Promise<T> {
@@ -112,6 +117,7 @@ export async function platformRequest<T>(path: string, platformKey: string, init
   return response.json() as Promise<T>;
 }
 let apiWarmup: Promise<void> | null = null;
+let sessionValidation: { token: string; promise: Promise<LoginResponse> } | null = null;
 export function warmApi(): Promise<void> {
   if (apiWarmup) return apiWarmup;
   apiWarmup = (async () => {
@@ -134,7 +140,6 @@ export function warmApi(): Promise<void> {
 }
 
 async function loginRequest(email: string, password: string): Promise<LoginResponse> {
-  await warmApi();
   const delays = [1000, 2000];
   for (let attempt = 0; ; attempt++) {
     try {
@@ -144,13 +149,15 @@ async function loginRequest(email: string, password: string): Promise<LoginRespo
       });
     } catch (error) {
       const status = (error as { status?: number }).status;
-      const retryable = error instanceof TypeError || status === 502 || status === 503 || status === 504;
+      const timedOut = (error as { code?: string }).code === "TIMEOUT";
+      const retryable = error instanceof TypeError || timedOut || status === 502 || status === 503 || status === 504;
       if (!retryable || attempt >= delays.length) {
-        if (error instanceof TypeError || [502, 503, 504].includes(status ?? 0)) {
+        if (error instanceof TypeError || timedOut || [502, 503, 504].includes(status ?? 0)) {
           throw new Error("Pilot is taking longer than expected to start. Wait a moment and try again.");
         }
         throw error;
       }
+      if (attempt === 0) await warmApi();
       await new Promise(resolve => setTimeout(resolve, delays[attempt]));
     }
   }
@@ -161,13 +168,24 @@ export async function login(email?: string, password?: string): Promise<LoginRes
     const saved = sessionStorage.getItem("pilot-session");
     if (saved) {
       const session = JSON.parse(saved) as LoginResponse;
-      // Render's free API can sleep between visits. Wake it before validating a
-      // saved session so authenticated pages do not sit on an endless spinner.
-      await warmApi();
-      const current = await request<Omit<LoginResponse, "accessToken">>("/api/v1/auth/me", {}, session.accessToken);
-      const refreshed = { ...session, ...current };
-      sessionStorage.setItem("pilot-session", JSON.stringify(refreshed));
-      return refreshed;
+      if (sessionValidation?.token === session.accessToken) return sessionValidation.promise;
+      const token = session.accessToken;
+      const validate = async () => {
+        let current: Omit<LoginResponse, "accessToken">;
+        try { current = await request<Omit<LoginResponse, "accessToken">>("/api/v1/auth/me", {}, token); }
+        catch (error) {
+          const status = (error as { status?: number }).status;
+          if (!(error instanceof TypeError) && (error as { code?: string }).code !== "TIMEOUT" && ![502, 503, 504].includes(status ?? 0)) throw error;
+          await warmApi();
+          current = await request<Omit<LoginResponse, "accessToken">>("/api/v1/auth/me", {}, token);
+        }
+        const refreshed = { ...session, ...current };
+        if (sessionStorage.getItem("pilot-session") === saved) sessionStorage.setItem("pilot-session", JSON.stringify(refreshed));
+        return refreshed;
+      };
+      const promise = validate().finally(() => { if (sessionValidation?.promise === promise) sessionValidation = null; });
+      sessionValidation = { token, promise };
+      return promise;
     }
     window.location.assign("/login");
     throw new Error("Sign in to continue.");
@@ -203,7 +221,7 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new Error("Pilot did not respond in time. Please try again.");
+      throw Object.assign(new Error("Pilot did not respond in time. Please try again."), { code: "TIMEOUT" });
     }
     throw error;
   }
@@ -225,8 +243,22 @@ export async function request<T>(path: string, init: RequestInit = {}, token?: s
   return response.json() as Promise<T>;
 }
 
+const sharedReads = new Map<string, Promise<unknown>>();
+function sharedRead<T>(path: string, token: string): Promise<T> {
+  const key = `${token}\n${path}`;
+  const current = sharedReads.get(key);
+  if (current) return current as Promise<T>;
+  const pending = request<T>(path, {}, token).finally(() => { if (sharedReads.get(key) === pending) sharedReads.delete(key); });
+  sharedReads.set(key, pending);
+  return pending;
+}
+
 export function createClient(token: string) {
   return {
+    subscription: () => request<TenantSubscription>("/api/v1/subscription", {}, token),
+    createSubscriptionOrder: () => request<RazorpayOrder>("/api/v1/subscription/razorpay/order", { method: "POST" }, token),
+    verifySubscriptionPayment: (body: unknown) => request<PortalPaymentResponse>("/api/v1/subscription/razorpay/verify", { method: "POST", body: JSON.stringify(body) }, token),
+    submitManualSubscriptionPayment: (body: unknown) => request<PortalPaymentResponse>("/api/v1/subscription/manual-payment", { method: "POST", body: JSON.stringify(body) }, token),
     employees: (query: string) => request<PagedResponse<Employee>>(`/api/v1/people/employees?${query}`, {}, token),
     workLocations: () => request<{ id: string; name: string }[]>("/api/v1/people/locations", {}, token),
     stores: () => request<Store[]>("/api/v1/stores", {}, token),
@@ -267,8 +299,8 @@ export function createClient(token: string) {
     saveUser: (id: string | null, body: unknown) => request<AdminUser>(`/api/v1/administration/users${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }, token),
     resetPassword: (id: string, body: unknown) => request<AdminUser>(`/api/v1/administration/users/${id}/password`, { method: "POST", body: JSON.stringify(body) }, token),
     audit: (query: string) => request<PagedResponse<AuditEntry>>(`/api/v1/audit?${query}${query ? "&" : ""}pageSize=10`, {}, token),
-    bootstrap: () => request<BootstrapResponse>("/api/v1/tenancy/bootstrap", {}, token),
-    terminals: () => request<TerminalContextResponse[]>("/api/v1/tenancy/terminals", {}, token),
+    bootstrap: () => sharedRead<BootstrapResponse>("/api/v1/tenancy/bootstrap", token),
+    terminals: () => sharedRead<TerminalContextResponse[]>("/api/v1/tenancy/terminals", token),
     businessProfile: () => request<BusinessProfile>("/api/v1/tenancy/business-profile", {}, token),
     updateBusinessProfile: (body: Pick<BusinessProfile, "businessName" | "legalName" | "gstin">) => request<BusinessProfile>("/api/v1/tenancy/business-profile", { method: "PUT", body: JSON.stringify(body) }, token),
     productPage: (q = "", page = 1, pageSize = 50, includeInactive = false, filters?: { categoryId?: string; brand?: string; unit?: string; taxCategoryId?: string; locationId?: string }) => {
@@ -305,13 +337,14 @@ export function createClient(token: string) {
       if (filters?.unit) params.set("unit", filters.unit);
       return (await request<PagedResponse<ProductResponse>>(`/api/v1/products/search?${params}`, {}, token)).items;
     },
-    productFilters: () => request<ProductFilterOptionsResponse>("/api/v1/products/filters", {}, token),
+    productFilters: () => sharedRead<ProductFilterOptionsResponse>("/api/v1/products/filters", token),
     productByBarcode: async (barcode: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?barcode=${encodeURIComponent(barcode)}&pageSize=1`, {}, token)).items[0] ?? null,
     productBySku: async (sku: string) => (await request<PagedResponse<ProductResponse>>(`/api/v1/products?sku=${encodeURIComponent(sku)}&pageSize=1`, {}, token)).items[0] ?? null,
     categories: () => request<CategoryResponse[]>("/api/v1/categories", {}, token),
     createCategory: (body: { name: string; parentCategoryId?: string | null }) => request<CategoryResponse>("/api/v1/categories", { method: "POST", body: JSON.stringify(body) }, token),
     taxCategories: () => request<TaxCategoryResponse[]>("/api/v1/tax-categories", {}, token),
-    customers: (q = "") => request<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, {}, token),
+    customers: (q = "") => sharedRead<CustomerResponse[]>(`/api/v1/customers?q=${encodeURIComponent(q)}`, token),
+    customerOptions: () => sharedRead<CustomerOption[]>("/api/v1/customers/options", token),
     suppliers: () => request<SupplierResponse[]>("/api/v1/suppliers", {}, token),
     supplierStatement: (supplierName: string, from: string, to: string) => request<SupplierStatement>(`/api/v1/supplier-statement?${new URLSearchParams({ supplierName, from, to })}`, {}, token),
     purchaseReturns: (from: string, to: string) => request<PurchaseReturnReportEntry[]>(`/api/v1/reports/purchase-returns?${new URLSearchParams({ from, to })}`, {}, token),

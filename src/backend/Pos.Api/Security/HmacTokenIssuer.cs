@@ -16,9 +16,9 @@ public sealed class HmacTokenIssuer : ITokenIssuer
         _configuration = configuration;
     }
 
-    public string Issue(CurrentUser user)
+    public string Issue(CurrentUser user, bool billingOnly = false)
     {
-        var payload = new TokenPayload(user.UserId, user.TenantId, user.Email, user.Permissions.Select(p => p.ToString()).ToArray(), DateTimeOffset.UtcNow.AddHours(8).ToUnixTimeSeconds(), user.AuthVersion);
+        var payload = new TokenPayload(user.UserId, user.TenantId, user.Email, user.Permissions.Select(p => p.ToString()).ToArray(), DateTimeOffset.UtcNow.AddHours(8).ToUnixTimeSeconds(), user.AuthVersion, billingOnly);
         var payloadPart = Base64Url(JsonSerializer.SerializeToUtf8Bytes(payload));
         return $"{payloadPart}.{Sign(payloadPart, SigningKey(_configuration))}";
     }
@@ -42,6 +42,7 @@ public sealed class HmacTokenIssuer : ITokenIssuer
             new("auth_version", payload.AuthVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
         };
         claims.AddRange(payload.Permissions.Select(p => new Claim("permission", p)));
+        if (payload.BillingOnly) claims.Add(new Claim("billing_only", "true"));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, SignedBearerAuthenticationHandler.SchemeName));
     }
 
@@ -69,5 +70,5 @@ public sealed class HmacTokenIssuer : ITokenIssuer
         return Convert.FromBase64String(padded);
     }
 
-    private sealed record TokenPayload(Guid UserId, Guid TenantId, string Email, IReadOnlyList<string> Permissions, long ExpiresAtUnix, int AuthVersion = 1);
+    private sealed record TokenPayload(Guid UserId, Guid TenantId, string Email, IReadOnlyList<string> Permissions, long ExpiresAtUnix, int AuthVersion = 1, bool BillingOnly = false);
 }

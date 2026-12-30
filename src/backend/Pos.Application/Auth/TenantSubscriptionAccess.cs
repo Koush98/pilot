@@ -12,6 +12,12 @@ public static class TenantSubscriptionAccess
         if (tenantStatus != TenantStatus.Active) return false;
         if (subscription is null) return true;
         if (subscription.Status is PortalSubscriptionStatus.Suspended or PortalSubscriptionStatus.Cancelled) return false;
-        return subscription.RenewsOn is not { } renewal || today <= renewal.AddDays(Math.Clamp(subscription.GraceDays, 0, 90));
+        if (subscription.RenewsOn is not { } renewal) return true;
+        return subscription.Status == PortalSubscriptionStatus.Trial
+            ? today < renewal
+            : today <= renewal.AddDays(Math.Clamp(subscription.GraceDays, 0, 90));
     }
+
+    public static bool CanAccessBilling(TenantStatus? tenantStatus, PortalSubscription? subscription) =>
+        tenantStatus == TenantStatus.Active && subscription?.Status is not (PortalSubscriptionStatus.Suspended or PortalSubscriptionStatus.Cancelled);
 }

@@ -9,6 +9,8 @@ public sealed class CommerceDbContext : DbContext
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<PortalSubscription> PortalSubscriptions => Set<PortalSubscription>();
+    public DbSet<PortalPayment> PortalPayments => Set<PortalPayment>();
+    public DbSet<PortalPlanSettings> PortalPlanSettings => Set<PortalPlanSettings>();
     public DbSet<PortalMailSettings> PortalMailSettings => Set<PortalMailSettings>();
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Business> Businesses => Set<Business>();
@@ -78,6 +80,34 @@ public sealed class CommerceDbContext : DbContext
             entity.Property(x => x.PasswordCiphertext).HasMaxLength(2048);
             entity.Property(x => x.ReminderSubject).HasMaxLength(200);
             entity.Property(x => x.ReminderBody).HasMaxLength(5000);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+        });
+        modelBuilder.Entity<PortalPayment>(entity =>
+        {
+            entity.ToTable("portal_payments");
+            entity.HasKey(x => x.Id);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(x => x.Method).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(x => x.ProviderOrderId).HasMaxLength(100);
+            entity.Property(x => x.ProviderPaymentId).HasMaxLength(100);
+            entity.Property(x => x.Reference).HasMaxLength(160);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            entity.HasIndex(x => x.ProviderOrderId).IsUnique().HasFilter("\"ProviderOrderId\" IS NOT NULL");
+            entity.HasIndex(x => x.ProviderPaymentId).IsUnique().HasFilter("\"ProviderPaymentId\" IS NOT NULL");
+            entity.HasIndex(x => x.Reference).IsUnique().HasFilter("\"Reference\" IS NOT NULL AND \"Status\" IN ('Pending', 'Paid')");
+        });
+        modelBuilder.Entity<PortalPlanSettings>(entity =>
+        {
+            entity.ToTable("portal_plan_settings");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(16);
+            entity.Property(x => x.PlanName).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.Property(x => x.Currency).HasMaxLength(3).IsRequired();
             entity.Property(x => x.Version).IsConcurrencyToken();
         });
         ConfigureTenantEntity<PurchaseReceipt>(modelBuilder, "purchase_receipts");
@@ -422,6 +452,7 @@ public sealed class CommerceDbContext : DbContext
             entity.HasIndex(x => new { x.TenantId, x.TerminalId, x.ClientGeneratedId }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.LocationId, x.InvoiceNumber }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.LocationId, x.CompletedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.CompletedAtUtc });
             entity.HasOne<Location>().WithMany().HasForeignKey(x => new { x.TenantId, x.LocationId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Terminal>().WithMany().HasForeignKey(x => new { x.TenantId, x.TerminalId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Customer>().WithMany().HasForeignKey(x => new { x.TenantId, x.CustomerId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);

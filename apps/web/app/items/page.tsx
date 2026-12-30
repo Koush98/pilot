@@ -16,10 +16,12 @@ export default function ItemsPage() {
     let cancelled = false;
     login().then(async auth => {
       const api = createClient(auth.accessToken);
+      if (cancelled) return;
+      setClient(api);
       const [categoryList, taxList, terminals, boot] = await Promise.all([api.categories(), api.taxCategories(), api.terminals(), api.bootstrap()]);
       if (cancelled) return;
-      setClient(api); setCategories(categoryList); setTaxes(taxList); setBusinessType(boot.businessType); setStores([...new Map(terminals.map(terminal => [terminal.locationId, { id: terminal.locationId, name: terminal.locationName }])).values()].sort((a, b) => a.name.localeCompare(b.name)));
-    }).catch(() => { if (!cancelled) setError("Items could not be loaded. Check your connection and try again."); });
+      setCategories(categoryList); setTaxes(taxList); setBusinessType(boot.businessType); setStores([...new Map(terminals.map(terminal => [terminal.locationId, { id: terminal.locationId, name: terminal.locationName }])).values()].sort((a, b) => a.name.localeCompare(b.name)));
+    }).catch(() => { if (!cancelled) setError("Some item settings could not be loaded. Check your connection and try again."); });
     return () => { cancelled = true; };
   }, []);
   return <main className="shell"><section className="workspace items-workspace">

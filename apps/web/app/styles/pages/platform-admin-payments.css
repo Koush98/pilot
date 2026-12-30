@@ -1,0 +1,12 @@
+.platform-payment-panel .platform-panel-heading { margin-bottom: 12px; }
+.platform-payment-table { min-width: 860px !important; }
+.platform-payment-table td:first-child strong,.platform-payment-table td:first-child small { display: block; }
+.platform-payment-actions { display: flex; gap: 5px; }
+.platform-payment-actions button { min-height: 30px; padding: 4px 8px; border: 1px solid #d7e0ed; border-radius: 7px; background: #fff; color: #315ca8; font-size: 10px; font-weight: 750; cursor: pointer; }
+.platform-payment-actions .platform-payment-approve { border-color: #bce8d3; background: #edf9f3; color: #117a52; }
+.platform-payment-actions .platform-payment-reject { border-color: #f1d2d0; background: #fff4f3; color: #a7403b; }
+.platform-payment-actions button:disabled { opacity: .5; cursor: wait; }
+.platform-status.pending { color: #975900; background: #fff0cf; }
+.platform-status.paid { color: #137c58; background: #e8f8f1; }
+.platform-status.rejected,.platform-status.failed { color: #b34c46; background: #fff0ef; }
+@media (max-width:560px) { .platform-tabs { overflow-x: auto; justify-content: flex-start; }.platform-tabs button { flex: 0 0 auto; }.platform-payment-panel .platform-panel-heading { flex-direction: column; }.platform-payment-panel .platform-status { align-self: flex-start; } }

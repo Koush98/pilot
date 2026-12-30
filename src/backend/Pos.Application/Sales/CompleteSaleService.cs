@@ -230,7 +230,14 @@ public sealed class CompleteSaleService
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         _logger.LogInformation("Sale completed. SaleId={SaleId} TenantId={TenantId} UserId={UserId} LocationId={LocationId} TerminalId={TerminalId}", saleId, _tenant.TenantId, _tenant.UserId, location.Id, terminal.Id);
-        return await LoadSaleAsync(saleId, idempotentReplay: false, cancellationToken);
+        var responseLines = saleLines.OrderBy(line => line.ProductNameSnapshot).Select(line => new SaleLineResponse(line.Id, line.ProductId,
+            line.ProductNameSnapshot, line.SkuSnapshot, line.BarcodeSnapshot, line.Quantity, line.UnitPrice, line.DiscountAmount,
+            line.TaxableAmount, line.TaxRate, line.TaxAmount, line.CgstAmount, line.SgstAmount, line.IgstAmount, line.LineTotal, line.HsnSacSnapshot)).ToArray();
+        var responsePayments = payments.Select(payment => new PaymentResponse(payment.Id, payment.Method, payment.Amount, payment.AmountDue,
+            payment.AmountTendered, payment.ChangeDue, payment.Currency, payment.Status, payment.Reference)).ToArray();
+        return new SaleResponse(sale.Id, sale.LocationId, sale.TerminalId, sale.CustomerId, sale.InvoiceNumber, sale.Status, sale.Currency,
+            sale.Subtotal, sale.DiscountTotal, sale.TaxTotal, sale.GrandTotal, sale.ClientGeneratedId, sale.CompletedAtUtc, sale.SyncStatus,
+            responseLines, responsePayments, false, sale.ReceiptJson is null ? null : JsonSerializer.Deserialize<ReceiptHeader>(sale.ReceiptJson), sale.CreatedAtUtc);
     }
 
     public async Task<SaleResponse> HoldAsync(HoldSaleRequest request, CancellationToken cancellationToken, Guid? heldId = null)
@@ -490,20 +497,12 @@ public sealed class CompleteSaleService
         if (fromUtc is { } from) query = query.Where(s => (s.CompletedAtUtc ?? s.CreatedAtUtc) >= from);
         if (toUtc is { } to) query = query.Where(s => (s.CompletedAtUtc ?? s.CreatedAtUtc) <= to);
 
-        var saleIds = await query
+        var sales = await query
             .OrderByDescending(s => s.CompletedAtUtc)
             .ThenByDescending(s => s.CreatedAtUtc)
-            .Select(s => s.Id)
             .Take(100)
             .ToArrayAsync(cancellationToken);
-
-        var sales = new List<SaleResponse>();
-        foreach (var id in saleIds)
-        {
-            sales.Add(await LoadSaleAsync(id, false, cancellationToken));
-        }
-
-        return sales;
+        return await BuildSaleResponsesAsync(sales, cancellationToken);
     }
 
     public async Task<PagedResponse<SaleResponse>> HistoryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int page, int pageSize, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null, Guid? locationId = null)
@@ -514,6 +513,12 @@ public sealed class CompleteSaleService
         var count = await query.CountAsync(cancellationToken);
         var sales = await query.OrderByDescending(s => s.CompletedAtUtc).ThenBy(s => s.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(cancellationToken);
+        var items = await BuildSaleResponsesAsync(sales, cancellationToken);
+        return new PagedResponse<SaleResponse>(items, page, pageSize, count);
+    }
+
+    private async Task<SaleResponse[]> BuildSaleResponsesAsync(SaleEntity[] sales, CancellationToken cancellationToken)
+    {
         var ids = sales.Select(sale => sale.Id).ToArray();
         var lineRows = ids.Length == 0 ? [] : await _db.SaleLines.AsNoTracking()
             .Where(line => line.TenantId == _tenant.TenantId && ids.Contains(line.SaleId))
@@ -526,9 +531,8 @@ public sealed class CompleteSaleService
             .ToArrayAsync(cancellationToken);
         var linesBySale = lineRows.ToLookup(row => row.SaleId, row => row.Value);
         var paymentsBySale = paymentRows.ToLookup(row => row.SaleId, row => row.Value);
-        var items = sales.Select(sale => new SaleResponse(sale.Id, sale.LocationId, sale.TerminalId, sale.CustomerId, sale.InvoiceNumber, sale.Status, sale.Currency, sale.Subtotal, sale.DiscountTotal, sale.TaxTotal, sale.GrandTotal, sale.ClientGeneratedId, sale.CompletedAtUtc, sale.SyncStatus, linesBySale[sale.Id].ToArray(), paymentsBySale[sale.Id].ToArray(), false,
+        return sales.Select(sale => new SaleResponse(sale.Id, sale.LocationId, sale.TerminalId, sale.CustomerId, sale.InvoiceNumber, sale.Status, sale.Currency, sale.Subtotal, sale.DiscountTotal, sale.TaxTotal, sale.GrandTotal, sale.ClientGeneratedId, sale.CompletedAtUtc, sale.SyncStatus, linesBySale[sale.Id].ToArray(), paymentsBySale[sale.Id].ToArray(), false,
             sale.ReceiptJson is null ? null : JsonSerializer.Deserialize<ReceiptHeader>(sale.ReceiptJson), sale.CreatedAtUtc)).ToArray();
-        return new PagedResponse<SaleResponse>(items, page, pageSize, count);
     }
 
     public async Task<object> HistorySummaryAsync(string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken, Guid? categoryId = null, string? brand = null, string? unit = null, Guid? locationId = null)
@@ -599,11 +603,16 @@ public sealed class CompleteSaleService
             .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
             .ToArray();
 
+        var requiredIds = required.Select(item => item.ProductId).ToArray();
+        var stock = requiredIds.Length == 0 ? new Dictionary<Guid, decimal>() : await _db.InventoryTransactions.AsNoTracking()
+            .Where(t => t.TenantId == _tenant.TenantId && t.WarehouseId == warehouseId && requiredIds.Contains(t.ProductId))
+            .GroupBy(t => t.ProductId)
+            .Select(group => new { ProductId = group.Key, Available = group.Sum(t => t.QuantityDelta) })
+            .ToDictionaryAsync(item => item.ProductId, item => item.Available, cancellationToken);
+
         foreach (var item in required)
         {
-            var available = await _db.InventoryTransactions
-                .Where(t => t.TenantId == _tenant.TenantId && t.WarehouseId == warehouseId && t.ProductId == item.ProductId)
-                .SumAsync(t => t.QuantityDelta, cancellationToken);
+            var available = stock.GetValueOrDefault(item.ProductId);
 
             if (available < item.Quantity)
             {
@@ -665,10 +674,15 @@ public sealed class CompleteSaleService
 
     private async Task<string> ReceiptSnapshotAsync(Location location, Terminal terminal, string? customerName, CancellationToken cancellationToken)
     {
-        var business = await _db.Businesses.AsNoTracking().SingleAsync(b => b.TenantId == _tenant.TenantId && b.Id == location.BusinessId, cancellationToken);
-        var organization = await _db.Organizations.AsNoTracking().SingleAsync(o => o.TenantId == _tenant.TenantId && o.Id == location.OrganizationId, cancellationToken);
-        var cashier = await _db.Users.AsNoTracking().Where(u => u.TenantId == _tenant.TenantId && u.Id == _tenant.UserId).Select(u => u.DisplayName).SingleAsync(cancellationToken);
-        return JsonSerializer.Serialize(new ReceiptHeader(business.Name, organization.LegalName, location.Name, location.Address, organization.Gstin, terminal.Name, cashier, customerName ?? "Walk-in"));
+        var details = await (from business in _db.Businesses.AsNoTracking()
+                             from organization in _db.Organizations.AsNoTracking()
+                             from cashier in _db.Users.AsNoTracking()
+                             where business.TenantId == _tenant.TenantId && business.Id == location.BusinessId
+                                 && organization.TenantId == _tenant.TenantId && organization.Id == location.OrganizationId
+                                 && cashier.TenantId == _tenant.TenantId && cashier.Id == _tenant.UserId
+                             select new { BusinessName = business.Name, organization.LegalName, organization.Gstin, CashierName = cashier.DisplayName })
+            .SingleAsync(cancellationToken);
+        return JsonSerializer.Serialize(new ReceiptHeader(details.BusinessName, details.LegalName, location.Name, location.Address, details.Gstin, terminal.Name, details.CashierName, customerName ?? "Walk-in"));
     }
 
     private void AuthorizeDiscounts(Location location, IReadOnlyList<SaleLineInput> lines)

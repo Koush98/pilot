@@ -14,7 +14,7 @@ namespace Pos.Application.Auth;
 
 public interface ITokenIssuer
 {
-    string Issue(CurrentUser user);
+    string Issue(CurrentUser user, bool billingOnly = false);
 }
 
 public sealed class AuthService
@@ -47,14 +47,16 @@ public sealed class AuthService
 
         var tenant = await _db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Id == user.TenantId, cancellationToken);
         var subscription = await _db.PortalSubscriptions.AsNoTracking().SingleOrDefaultAsync(s => s.TenantId == user.TenantId, cancellationToken);
-        if (!TenantSubscriptionAccess.IsAllowed(tenant?.Status, subscription, TenantSubscriptionAccess.IndiaToday()))
+        if (!TenantSubscriptionAccess.CanAccessBilling(tenant?.Status, subscription))
             throw new ForbiddenException("Account is inactive.");
+
+        var billingOnly = !TenantSubscriptionAccess.IsAllowed(tenant?.Status, subscription, TenantSubscriptionAccess.IndiaToday());
 
         var permissions = await IdentityPermissions.LoadAsync(_db, user.TenantId, user.Id, cancellationToken);
 
         var loginIdentity = user.Email ?? user.Username ?? "";
         var currentUser = new CurrentUser(user.Id, user.TenantId, loginIdentity, permissions.ToHashSet(), user.AuthVersion);
-        return new LoginResponse(_tokenIssuer.Issue(currentUser), user.TenantId, user.Id, user.DisplayName, loginIdentity, permissions);
+        return new LoginResponse(_tokenIssuer.Issue(currentUser, billingOnly), user.TenantId, user.Id, user.DisplayName, loginIdentity, permissions, billingOnly);
     }
 
     public async Task<LoginResponse> RegisterAsync(RegisterRequest request, CancellationToken ct)
@@ -85,17 +87,19 @@ public sealed class AuthService
         var cashierRoleId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         var registrationDate = TenantSubscriptionAccess.IndiaToday();
+        var planSettings = await _db.PortalPlanSettings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == "global", ct);
         _db.Tenants.Add(new Tenant { Id = tenantId, Name = shopName, Status = TenantStatus.Active });
         _db.PortalSubscriptions.Add(new PortalSubscription
         {
             TenantId = tenantId,
-            PlanName = "Starter",
+            PlanName = planSettings?.PlanName ?? "Starter",
             Status = PortalSubscriptionStatus.Trial,
-            Amount = 0,
-            Currency = "INR",
-            BillingIntervalMonths = 1,
+            Amount = planSettings?.Amount ?? 0,
+            Currency = planSettings?.Currency ?? "INR",
+            BillingIntervalMonths = planSettings?.BillingIntervalMonths ?? 1,
             StartedOn = registrationDate,
             RenewsOn = registrationDate.AddDays(14),
+            GraceDays = planSettings?.GraceDays ?? 7,
             BillingEmail = email
         });
         _db.Organizations.Add(new Organization { Id = organizationId, TenantId = tenantId, Name = shopName, LegalName = shopName });

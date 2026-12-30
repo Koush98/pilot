@@ -43,6 +43,37 @@ public sealed class PortalSubscription
     public long Version { get; set; } = 1;
 }
 
+public enum PortalPaymentStatus { Pending, Paid, Rejected, Failed }
+
+public sealed class PortalPayment
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public decimal Amount { get; set; }
+    public int BillingIntervalMonths { get; set; } = 1;
+    public string Currency { get; set; } = "INR";
+    public string Method { get; set; } = "";
+    public PortalPaymentStatus Status { get; set; } = PortalPaymentStatus.Pending;
+    public string? ProviderOrderId { get; set; }
+    public string? ProviderPaymentId { get; set; }
+    public string? Reference { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ReviewedAtUtc { get; set; }
+}
+
+public sealed class PortalPlanSettings
+{
+    public string Id { get; set; } = "global";
+    public string PlanName { get; set; } = "Starter";
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "INR";
+    public int BillingIntervalMonths { get; set; } = 1;
+    public int GraceDays { get; set; } = 7;
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public long Version { get; set; } = 1;
+}
+
 public sealed class PortalMailSettings
 {
     public string Id { get; set; } = "global";

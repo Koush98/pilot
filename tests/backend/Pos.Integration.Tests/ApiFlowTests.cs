@@ -14,6 +14,7 @@ using Pos.Application.Auth;
 using Pos.Application.Catalog;
 using Pos.Application.Customers;
 using Pos.Application.Inventory;
+using Pos.Application.Reporting;
 using Pos.Application.Sales;
 using Pos.Application.Tenancy;
 using Pos.Domain.Sales;
@@ -34,7 +35,7 @@ public sealed class ApiFlowTests
         await using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
-        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
         var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
         var valid = new PurchaseReceiptRequest(Guid.NewGuid(), boot.LocationId, boot.WarehouseId, "Supplier", "BULK-1", new(2026, 1, 2), [new(milk.Id, 5, 40)]);
         var invalid = valid with { ClientGeneratedId = Guid.NewGuid(), Lines = [new(milk.Id, 0, 40)] };
@@ -59,7 +60,7 @@ public sealed class ApiFlowTests
         await using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
-        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
         var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
         var request = new PurchaseReceiptRequest(Guid.NewGuid(), boot.LocationId, boot.WarehouseId, "Supplier", "INV-01", new DateOnly(2026, 1, 2), [new(milk.Id, 5, 40)]);
         using var cashier = factory.CreateClient();
@@ -138,7 +139,7 @@ public sealed class ApiFlowTests
         await using var factory = new TestAppFactory();
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
-        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
         var products = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!;
         var milk = products.Items.Single(p => p.Sku == "MILK-1L");
         var command = new CompleteSaleRequest(boot.LocationId, boot.TerminalId, null, Guid.NewGuid(),
@@ -184,11 +185,13 @@ public sealed class ApiFlowTests
         var token = await LoginAsync(client);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var bootstrap = await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap");
+        var bootstrap = await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions);
         Assert.NotNull(bootstrap);
 
         var products = await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products");
         var milk = Assert.Single(products!.Items, p => p.Sku == "MILK-1L");
+        var customerOptions = await client.GetFromJsonAsync<CustomerOptionResponse[]>("/api/v1/customers/options");
+        Assert.Contains(customerOptions!, option => option.IsWalkIn);
 
         var createdProductResponse = await client.PostAsJsonAsync("/api/v1/products", new CreateProductRequest(
             milk.CategoryId,
@@ -237,6 +240,18 @@ public sealed class ApiFlowTests
         Assert.Equal(HttpStatusCode.Created, replayResponse.StatusCode);
         Assert.True(replay!.IdempotentReplay);
         Assert.Equal(sale.Id, replay.Id);
+        Assert.Equal(sale.Lines, replay.Lines);
+        Assert.Equal(sale.Payments, replay.Payments);
+        Assert.Equal(sale.Receipt, replay.Receipt);
+
+        var todayReport = await client.GetFromJsonAsync<TodayReportResponse>("/api/v1/reports/today", JsonOptions);
+        Assert.NotNull(todayReport);
+        Assert.Equal(1, todayReport.TransactionCount);
+        Assert.Equal(130, todayReport.GrossRevenue);
+        Assert.Equal(130, todayReport.Revenue);
+        Assert.Equal(sale.Lines.Single().TaxableAmount - (2 * milk.BuyingPrice), todayReport.GrossProfit);
+        Assert.Equal(2, todayReport.ItemsSold);
+        Assert.Equal(130, todayReport.PaymentMix.Single().Amount);
 
         var balancesAfter = await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances");
         var milkAfter = balancesAfter!.Single(b => b.ProductId == milk.Id).QuantityOnHand;
@@ -258,7 +273,7 @@ public sealed class ApiFlowTests
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
 
-        var bootstrap = await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap");
+        var bootstrap = await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions);
         var products = await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products");
         var milk = products!.Items.Single(p => p.Sku == "MILK-1L");
 
@@ -314,7 +329,10 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["AUTH_SIGNING_KEY"] = "testing-signing-key",
-                ["PILOT_WEB_ORIGIN"] = "https://shop.pages.dev"
+                ["PILOT_WEB_ORIGIN"] = "https://shop.pages.dev",
+                ["PLATFORM_ADMIN_KEY"] = "test-platform-owner-key",
+                ["PILOT_PAYMENT_UPI_ID"] = "pilot@example",
+                ["RAZORPAY_WEBHOOK_SECRET"] = "test-webhook-secret"
             });
         });
         builder.ConfigureServices(services =>

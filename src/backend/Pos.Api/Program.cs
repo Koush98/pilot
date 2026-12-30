@@ -84,6 +84,7 @@ builder.Services.AddScoped<IPasswordHasher, Pbkdf2PasswordHasher>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AdministrationService>();
 builder.Services.AddScoped<PlatformAdministrationService>();
+builder.Services.AddHttpClient<SubscriptionPaymentService>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CategoryService>();
@@ -221,6 +222,22 @@ else if (!string.IsNullOrEmpty(webOrigin))
 app.UseAuthentication();
 app.Use(async (context, next) =>
 {
+    if (context.User.HasClaim("billing_only", "true"))
+    {
+        var path = context.Request.Path;
+        var allowed = path.StartsWithSegments("/api/v1/subscription")
+            || path.Equals("/api/v1/auth/me", StringComparison.OrdinalIgnoreCase);
+        if (!allowed)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new ProblemDetails { Status = 403, Title = "Subscription required", Detail = "Renew your Pilot subscription to continue using shop operations." });
+            return;
+        }
+    }
+    await next(context);
+});
+app.Use(async (context, next) =>
+{
     using var scope = app.Logger.BeginScope(new Dictionary<string, object?>
     {
         ["TenantId"] = context.User.FindFirstValue("tenant_id"),
@@ -259,6 +276,8 @@ platformAdmin.MapGet("/tenants", async (PlatformAdministrationService service, s
     Results.Ok(await service.TenantsAsync(q, page ?? 1, pageSize ?? 30, ct)));
 platformAdmin.MapPut("/tenants/{tenantId:guid}/subscription", async (PlatformAdministrationService service, Guid tenantId, SavePortalSubscriptionRequest request, CancellationToken ct) =>
     Results.Ok(await service.SaveSubscriptionAsync(tenantId, request, ct)));
+platformAdmin.MapGet("/plan-settings", async (PlatformAdministrationService service, CancellationToken ct) => Results.Ok(await service.PlanSettingsAsync(ct)));
+platformAdmin.MapPut("/plan-settings", async (PlatformAdministrationService service, SavePortalPlanSettingsRequest request, CancellationToken ct) => Results.Ok(await service.SavePlanSettingsAsync(request, ct)));
 platformAdmin.MapGet("/email", async (PlatformAdministrationService service, CancellationToken ct) => Results.Ok(await service.MailSettingsAsync(ct)));
 platformAdmin.MapPut("/email", async (PlatformAdministrationService service, SavePortalMailSettingsRequest request, CancellationToken ct) =>
     Results.Ok(await service.SaveMailSettingsAsync(request, ct)));
@@ -269,6 +288,8 @@ platformAdmin.MapPost("/email/test", async (PlatformAdministrationService servic
 });
 platformAdmin.MapPost("/reminders/send", async (PlatformAdministrationService service, CancellationToken ct) =>
     Results.Ok(await service.SendDueRemindersAsync(true, ct)));
+platformAdmin.MapGet("/payments", async (SubscriptionPaymentService service, string? status, CancellationToken ct) => Results.Ok(await service.AdminPaymentsAsync(status, ct)));
+platformAdmin.MapPost("/payments/{paymentId:guid}/review", async (SubscriptionPaymentService service, Guid paymentId, ReviewPortalPaymentRequest request, CancellationToken ct) => Results.Ok(await service.ReviewManualAsync(paymentId, request, ct)));
 
 api.MapPost("/auth/login", async (AuthService auth, LoginRequest request, CancellationToken cancellationToken) =>
     Results.Ok(await auth.LoginAsync(request, cancellationToken))).AllowAnonymous().RequireRateLimiting("login");
@@ -279,11 +300,31 @@ if (publicRegistrationEnabled)
 }
 
 var protectedApi = api.MapGroup("").RequireAuthorization();
-protectedApi.MapGet("/auth/me", async (CommerceDbContext db, ICurrentUserAccessor accessor, CancellationToken ct) =>
+api.MapPost("/subscription/razorpay/webhook", async (HttpRequest request, SubscriptionPaymentService service, CancellationToken ct) =>
+{
+    const int maximumWebhookBytes = 256 * 1024;
+    if (request.ContentLength > maximumWebhookBytes) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+    await using var buffer = new MemoryStream();
+    var chunk = new byte[8192];
+    int read;
+    while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
+    {
+        if (buffer.Length + read > maximumWebhookBytes) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        await buffer.WriteAsync(chunk.AsMemory(0, read), ct);
+    }
+    await service.ProcessRazorpayWebhookAsync(buffer.ToArray(), request.Headers["X-Razorpay-Signature"].ToString(), ct);
+    return Results.Ok(new { received = true });
+}).AllowAnonymous();
+protectedApi.MapGet("/subscription", async (SubscriptionPaymentService service, ClaimsPrincipal principal, CancellationToken ct) =>
+    Results.Ok(await service.CurrentAsync(principal.HasClaim("billing_only", "true"), ct))).RequireAuthorization(nameof(Permission.ManageSettings));
+protectedApi.MapPost("/subscription/razorpay/order", async (SubscriptionPaymentService service, CancellationToken ct) => Results.Ok(await service.CreateOrderAsync(ct))).RequireAuthorization(nameof(Permission.ManageSettings));
+protectedApi.MapPost("/subscription/razorpay/verify", async (SubscriptionPaymentService service, VerifyPortalPaymentRequest request, CancellationToken ct) => Results.Ok(await service.VerifyOrderAsync(request, ct))).RequireAuthorization(nameof(Permission.ManageSettings));
+protectedApi.MapPost("/subscription/manual-payment", async (SubscriptionPaymentService service, SubmitManualPortalPaymentRequest request, CancellationToken ct) => Results.Ok(await service.SubmitManualAsync(request, ct))).RequireAuthorization(nameof(Permission.ManageSettings));
+protectedApi.MapGet("/auth/me", async (CommerceDbContext db, ICurrentUserAccessor accessor, ClaimsPrincipal principal, CancellationToken ct) =>
 {
     var current = accessor.Current;
     var user = await db.Users.AsNoTracking().SingleAsync(u => u.TenantId == current.TenantId && u.Id == current.UserId, ct);
-    return Results.Ok(new { current.TenantId, current.UserId, user.DisplayName, user.Email, Permissions = current.Permissions.Order().ToArray() });
+    return Results.Ok(new { current.TenantId, current.UserId, user.DisplayName, user.Email, Permissions = current.Permissions.Order().ToArray(), BillingOnly = principal.HasClaim("billing_only", "true") });
 });
 var administration = protectedApi.MapGroup("/administration").RequireAuthorization(nameof(Permission.ManageUsers));
 administration.MapGet("/permissions", () => Results.Ok(Enum.GetNames<Permission>()));
@@ -334,6 +375,7 @@ protectedApi.MapPost("/products/{id:guid}/deactivate", [Authorize(Policy = nameo
     Results.Ok(await service.SetActiveAsync(id, false, cancellationToken)));
 
 protectedApi.MapGet("/customers", async (CustomerService service, string? q, CancellationToken cancellationToken) => Results.Ok(await service.ListAsync(q, cancellationToken)));
+protectedApi.MapGet("/customers/options", async (CustomerService service, CancellationToken cancellationToken) => Results.Ok(await service.OptionsAsync(cancellationToken)));
 protectedApi.MapPost("/customers", async (CustomerService service, CreateCustomerRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/customers", await service.CreateAsync(request, cancellationToken)));
 protectedApi.MapPut("/customers/{id:guid}", [Authorize(Policy = nameof(Permission.CompleteSale))] async (CustomerService service, Guid id, UpdateCustomerRequest request, CancellationToken cancellationToken) =>

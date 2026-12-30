@@ -75,7 +75,7 @@ export function ProductManager({ client, categories, taxes, stores, businessType
     if (!client) { setLoadingItems(true); return; }
     let cancelled = false;
     setLoadingItems(true);
-    const timer = setTimeout(() => client.productPage(query, page, 10, false, { categoryId: filters.category, brand: filters.brand, unit: filters.unit, taxCategoryId: filters.gst, locationId: storeLocationId || undefined }).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(() => { if (!cancelled) setLoadError("Items could not be loaded. Check your connection and try again."); }).finally(() => { if (!cancelled) setLoadingItems(false); }), 180);
+    const timer = setTimeout(() => client.productPage(query, page, 10, false, { categoryId: filters.category, brand: filters.brand, unit: filters.unit, taxCategoryId: filters.gst, locationId: storeLocationId || undefined }).then(data => { if (!cancelled) { setResult(data); setLoadError(""); } }).catch(() => { if (!cancelled) setLoadError("Items could not be loaded. Check your connection and try again."); }).finally(() => { if (!cancelled) setLoadingItems(false); }), query.trim() ? 180 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [client, query, page, filters, revision, storeLocationId]);
   useEffect(() => { setSelected([]); }, [query]);
@@ -151,7 +151,7 @@ export function ProductManager({ client, categories, taxes, stores, businessType
   }
   return <>
     <PageHeader title="Items" titleBadge={result ? `${result.totalCount} ${result.totalCount === 1 ? "item" : "items"}` : undefined} description="Keep product names, prices, units and tax details ready for the counter."
-      actions={<><Button onClick={() => setImportOpen(true)} disabled={!client}><FileUp size={17}/>Import CSV</Button><Button variant="primary" onClick={openNewItem} disabled={!client}><Plus size={18}/>Add item</Button></>} />
+      actions={<><Button onClick={() => setImportOpen(true)} disabled={!client || !taxes.length}><FileUp size={17}/>Import CSV</Button><Button variant="primary" onClick={openNewItem} disabled={!client || !taxes.length}><Plus size={18}/>Add item</Button></>} />
     <section id="products" className="history-section item-catalog">
     <ProductImport open={importOpen} onClose={() => setImportOpen(false)} client={client} taxes={gstOptions} businessType={businessType} onCategoryCreated={onCategoryCreated} onImported={() => setRevision(r => r + 1)}/>
     <div className="items-toolbar">
@@ -174,20 +174,20 @@ export function ProductManager({ client, categories, taxes, stores, businessType
       {shownItems.map(p => <tr key={p.id}>
         <td data-label="Select" className="item-select-cell"><input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.includes(p.id)} onChange={event => setSelected(current => event.target.checked ? [...current, p.id] : current.filter(id => id !== p.id))}/></td>
         <td data-label="Item" className="item-primary-cell"><strong>{p.name}</strong><small>{[p.brand, p.size].filter(Boolean).join(" · ") || "No brand or size"}</small></td>
-        <td data-label="Category"><span className="item-category-tag">{categories.find(category => category.id === p.categoryId)?.name ?? "Uncategorised"}</span></td>
+        <td data-label="Category"><span className="item-category-tag">{categories.find(category => category.id === p.categoryId)?.name ?? "—"}</span></td>
         <td data-label="Buying" className="item-number">{formatMoney(p.buyingPrice)}</td><td data-label="Selling" className="item-number item-selling">{formatMoney(p.price)}</td>
         <td data-label="Margin" className={`item-number item-margin${p.price < p.buyingPrice ? " negative" : ""}`}><strong>{formatMoney(p.price - p.buyingPrice)}</strong><small>{p.buyingPrice > 0 ? `${((p.price - p.buyingPrice) / p.buyingPrice * 100).toFixed(1)}%` : "—"}</small></td>
-        <td data-label="GST" className="item-number">{(taxes.find(t => t.id === p.taxCategoryId)?.rate ?? 0) * 100}%</td><td data-label="Unit">{p.unitOfMeasure}</td>
-        <td data-label="Actions" className="item-action-cell"><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" onClick={() => openEditItem(p)}><Pencil size={17}/></button></td>
+        <td data-label="GST" className="item-number">{taxes.find(t => t.id === p.taxCategoryId) ? `${taxes.find(t => t.id === p.taxCategoryId)!.rate * 100}%` : "—"}</td><td data-label="Unit">{p.unitOfMeasure}</td>
+        <td data-label="Actions" className="item-action-cell"><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" disabled={!taxes.length} onClick={() => openEditItem(p)}><Pencil size={17}/></button></td>
       </tr>)}
       {result && shownItems.length === 0 && (query || activeFilterCount > 0) && <tr><td colSpan={9} className="item-empty">No items match your search or filters.</td></tr>}
     </tbody></table></div>}
     {result && <div className="items-mobile-list" aria-label="Items">{shownItems.map(p => {
-      const taxRate = (taxes.find(t => t.id === p.taxCategoryId)?.rate ?? 0) * 100;
+      const taxRate = taxes.find(t => t.id === p.taxCategoryId)?.rate;
       const margin = p.price - p.buyingPrice;
       return <article className="item-mobile-card" key={p.id}>
-        <div className="item-mobile-top"><input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.includes(p.id)} onChange={event => setSelected(current => event.target.checked ? [...current, p.id] : current.filter(id => id !== p.id))}/><strong title={p.name}>{p.name}</strong><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" onClick={() => openEditItem(p)}><Pencil size={16}/></button></div>
-        <div className="item-mobile-meta"><span>{[p.brand, p.size, p.unitOfMeasure, `${taxRate}% GST`].filter(Boolean).join(" · ") || "No item details"}</span><span className="item-category-tag">{categories.find(category => category.id === p.categoryId)?.name ?? "Uncategorised"}</span></div>
+        <div className="item-mobile-top"><input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.includes(p.id)} onChange={event => setSelected(current => event.target.checked ? [...current, p.id] : current.filter(id => id !== p.id))}/><strong title={p.name}>{p.name}</strong><button className="icon-button" aria-label={`Edit ${p.name}`} title="Edit item" disabled={!taxes.length} onClick={() => openEditItem(p)}><Pencil size={16}/></button></div>
+        <div className="item-mobile-meta"><span>{[p.brand, p.size, p.unitOfMeasure, taxRate === undefined ? "" : `${taxRate * 100}% GST`].filter(Boolean).join(" · ") || "No item details"}</span><span className="item-category-tag">{categories.find(category => category.id === p.categoryId)?.name ?? "—"}</span></div>
         <div className="item-mobile-prices"><span><small>Buy</small><b>{formatMoney(p.buyingPrice)}</b></span><span><small>Sell</small><b>{formatMoney(p.price)}</b></span><span className={margin < 0 ? "negative" : "positive"}><small>Margin</small><b>{margin >= 0 ? "+" : ""}{formatMoney(margin)}</b></span></div>
       </article>;
     })}{shownItems.length === 0 && (query || activeFilterCount > 0) && <p className="item-empty">No items match your search or filters.</p>}</div>}

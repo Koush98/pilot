@@ -3,10 +3,10 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
-import { CustomerResponse, createClient } from "../lib/api";
+import { CustomerOption, createClient } from "../lib/api";
 
 export function CustomerSelector({ client, value, onChange, onPhoneChange, disabled, label = "Customer (optional)" }: { client: ReturnType<typeof createClient> | null; value: string; onChange: (value: string) => void; onPhoneChange?: (phone: string) => void; disabled: boolean; label?: string }) {
-  const [customers, setCustomers] = useState<CustomerResponse[]>([]);
+  const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -16,7 +16,7 @@ export function CustomerSelector({ client, value, onChange, onPhoneChange, disab
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    client.customers().then(rows => { if (!cancelled) setCustomers(rows); }).catch(e => { if (!cancelled) setError(e.message); });
+    client.customerOptions().then(rows => { if (!cancelled) setCustomers(rows); }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [client]);
   useEffect(() => { phoneChange.current?.(customers.find(customer => customer.id === value)?.phone ?? ""); }, [customers, value]);
