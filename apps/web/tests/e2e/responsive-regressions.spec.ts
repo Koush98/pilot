@@ -30,7 +30,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   await seedPicker.getByRole("button", { name: /Done · 1 item/ }).click();
   await page.getByRole("spinbutton", { name: "Quantity Milk 1L", exact: true }).press("Enter");
   await page.getByRole("textbox", { name: "Price Milk 1L", exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Pay", exact: true }).click();
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
   const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
   await expect(receipt).toBeVisible();
   await receipt.getByRole("button", { name: "New bill", exact: true }).click();
@@ -75,9 +75,9 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       ]);
       const rowBox = await line.boundingBox();
       expect(controlY.every(box => box!.y >= rowBox!.y - 1 && box!.y + box!.height <= rowBox!.y + rowBox!.height + 1), JSON.stringify({ rowBox, controlY })).toBeTruthy();
-      await expect(page.locator(".mobile-payment-method span")).toHaveText("Type");
-      await expect(page.locator(".mobile-payment-amount span")).toHaveText("Paid");
-      await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeVisible();
+      await expect(page.getByRole("group", { name: "Payment method" })).toBeVisible();
+      await expect(page.getByRole("spinbutton", { name: "Payment amount", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Save bill", exact: true })).toBeVisible();
     }
     if (viewport.width === 320) {
       const lineBox = await line.boundingBox();
@@ -144,12 +144,10 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       await expect(brandFilter.locator("option").first()).toHaveText("All brands");
 
       await page.goto("/reports");
-      const reportSelector = page.locator('select[aria-label="Report type"]');
-      await expect(reportSelector).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "Report type" })).toBeHidden();
-      await reportSelector.selectOption("Stock");
+      const reportTabs = page.getByRole("navigation", { name: "Report type" });
+      await expect(reportTabs).toBeVisible();
+      await reportTabs.getByRole("button", { name: /Stock Current quantity by item and store/ }).click();
       await expect(page.getByText("Current stock lines", { exact: true })).toBeVisible();
-      await expect(page.locator(".report-cards")).toBeHidden();
       await expect(page.locator(".report-table-desktop")).toBeVisible();
       await page.screenshot({ path: resolve(screenshots, `reports-${viewport.width}x${viewport.height}.png`) });
 

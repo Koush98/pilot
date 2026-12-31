@@ -26,7 +26,7 @@ test("administration persists users and roles, reviews audit and immediately rev
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("cell", { name: roleName, exact: true })).toBeVisible({ timeout: 15000 });
   await page.getByRole("tab", { name: "Users", exact: true }).click();
-  await page.getByRole("button", { name: "New user", exact: true }).click();
+  await page.getByRole("button", { name: "Add worker", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(userName);
   await dialog.getByLabel("Email", { exact: true }).fill(email);
@@ -102,7 +102,7 @@ test("cashier cannot open administration or audit APIs", async ({ page }) => {
   await signIn(page, "cashier@example.test", "ChangeMe123!");
   await page.goto("/administration");
   await expect(page.getByRole("alert").filter({ hasText: "Access denied" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "New user", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add worker", exact: true })).toHaveCount(0);
   const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem("pilot-session")!).accessToken);
   for (const path of ["/api/v1/administration/users", "/api/v1/administration/roles", "/api/v1/audit"]) {
     const response = await page.request.get(path, { headers: { Authorization: `Bearer ${token}` } });

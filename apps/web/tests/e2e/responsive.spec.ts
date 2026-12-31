@@ -55,19 +55,14 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
         await expect(page.locator(".pilot-mobile-nav")).toBeHidden();
       }
       if (route === "/reports") {
-        const selector = page.locator('select[aria-label="Report type"]');
-        if (width <= 720) {
-          await expect(selector).toBeVisible();
-          await expect(page.getByRole("navigation", { name: "Report type" })).toBeHidden();
-        } else {
-          const tabs = page.getByRole("navigation", { name: "Report type" });
-          const sizes = await tabs.getByRole("button").evaluateAll(buttons => buttons.map(button => ({ x: button.getBoundingClientRect().x, y: button.getBoundingClientRect().y, width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
-          expect(sizes).toHaveLength(7);
-          const columns = await tabs.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
-          expect(columns).toBeGreaterThanOrEqual(2);
-          expect(columns).toBeLessThanOrEqual(4);
-          expect(sizes.every(size => size.height >= 44)).toBeTruthy();
-        }
+        const tabs = page.getByRole("navigation", { name: "Report type" });
+        await expect(tabs).toBeVisible();
+        const sizes = await tabs.getByRole("button").evaluateAll(buttons => buttons.map(button => ({ height: button.getBoundingClientRect().height })));
+        expect(sizes).toHaveLength(7);
+        const columns = await tabs.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+        expect(columns).toBeGreaterThanOrEqual(width <= 720 ? 1 : 2);
+        expect(columns).toBeLessThanOrEqual(4);
+        expect(sizes.every(size => size.height >= 44)).toBeTruthy();
       }
     }
   }
@@ -112,38 +107,30 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await expect(page.locator("body")).not.toContainText("Paid ₹0.00Left ₹0.00");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(100);
-  await page.waitForTimeout(100);
-  await expect(page.locator(".pos-header")).toBeHidden();
+  await page.goto("/pos");
   await expect(page.locator(".current-bill-panel > .panel-title")).toBeHidden();
   await expect(page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Scan barcode or search product")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /^Save bill/ })).toHaveCount(0);
-  const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
-  const mobileSearchBox = await page.getByLabel("Scan barcode or search product").boundingBox();
-  const mobileFiltersBox = await page.getByLabel("Filter by category").boundingBox();
+  const mobileSearchButton = page.getByRole("button", { name: /Search items to add to bill/ });
+  await expect(mobileSearchButton).toBeVisible();
+  const saveBill = page.getByRole("button", { name: "Save bill", exact: true });
+  await expect(saveBill).toBeDisabled();
+  const mobileSearchBox = await mobileSearchButton.boundingBox();
   const billListBox = await page.locator(".bill-cart-wrap").boundingBox();
-  expect(customerBox!.y).toBeLessThan(mobileSearchBox!.y);
-  expect(mobileFiltersBox!.y).toBeLessThan(mobileSearchBox!.y);
   expect(mobileSearchBox!.y).toBeLessThan(billListBox!.y);
-  const mobileSearch = page.getByLabel("Scan barcode or search product");
-  await mobileSearch.fill("MILK-1L");
-  await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
-  await mobileSearch.press("Enter");
+  await mobileSearchButton.click();
+  const picker = page.getByRole("dialog", { name: "Search items to add to bill" });
+  await picker.getByLabel("Search bill items").fill("MILK-1L");
+  await expect(picker.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
+  await picker.getByRole("button", { name: /Milk/ }).first().click();
+  await picker.getByRole("button", { name: /Done · 1 item/ }).click();
   const quantity = page.getByRole("spinbutton", { name: "Quantity Milk 1L" });
-  await expect(quantity).toBeFocused();
   await quantity.press("Enter");
   const price = page.getByRole("textbox", { name: "Price Milk 1L" });
-  await expect(price).toBeFocused();
   await price.press("Enter");
-  await expect(mobileSearch).toBeFocused();
-  await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeEnabled();
-  const mobilePayBar = page.locator(".mobile-pay-bar");
-  await expect(page.getByLabel("Payment type", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Paid amount", { exact: true })).toBeVisible();
-  const mobilePayBarBefore = await mobilePayBar.boundingBox();
-  expect(mobilePayBarBefore!.y + mobilePayBarBefore!.height).toBeLessThanOrEqual(844);
+  await expect(saveBill).toBeEnabled();
+  await expect(page.getByRole("group", { name: "Payment method" })).toBeVisible();
+  const checkoutBox = await page.locator(".sale-checkout").boundingBox();
+  expect(checkoutBox!.y + checkoutBox!.height).toBeLessThanOrEqual(844);
   const cart = page.locator(".bill-cart-wrap");
   await cart.evaluate(element => {
     const row = element.querySelector(".bill-row:not(.bill-row-head)");
@@ -153,12 +140,8 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   const scroll = await cart.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, visible: element.clientHeight }));
   expect(scroll.height).toBeGreaterThan(scroll.visible);
   expect(scroll.top).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Pay", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Take payment", exact: true })).toHaveCount(0);
+  await saveBill.click();
   await expect(page.getByRole("region", { name: "Receipt preview", exact: true })).toBeVisible();
-  await expect(page.locator(".payment-settlement:visible")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Items", exact: true })).toHaveCount(0);
-  await expect(mobilePayBar).toBeHidden();
 });
 
 

@@ -1384,3 +1384,12 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .pilot-mobile-nav { display: none !important; }
   .app-frame:not(.public-frame) > .app-main { padding-bottom: 0 !important; }
 }
+
+@media screen and (max-width: 720px) {
+  .pos .current-bill-panel .mobile-search-launch { min-height: 44px !important; height: 44px; flex-basis: 44px; }
+  .pos .current-bill-panel .mobile-bill-customer-controls :is(.customer-select, .customer-picker-add) { min-height: 44px !important; height: 44px; }
+  .pos .current-bill-panel .sale-checkout-methods button { min-height: 44px !important; height: 44px; }
+  .pos .current-bill-panel .sale-checkout-payment input,
+  .pos .current-bill-panel .sale-checkout-save { min-height: 44px !important; height: 44px; }
+  .pos .current-bill-panel .sale-checkout-meta button { min-height: 40px !important; }
+}
