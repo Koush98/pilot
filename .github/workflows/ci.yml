@@ -100,6 +100,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Restore API for browser workflows
+        run: dotnet restore src/backend/Pos.Api/Pos.Api.csproj
       - name: Install web dependencies
         working-directory: apps/web
         run: npm ci
