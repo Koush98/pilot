@@ -71,7 +71,7 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
     {result?.totalCount === 0 && <p>No sales found</p>}
     <div className="toolbar"><button className="icon-button" aria-label="Previous sales page" title="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={18}/></button><span>Showing {result?.items.length ? (page - 1) * result.pageSize + 1 : 0}–{result ? Math.min(page * result.pageSize, result.totalCount) : 0} of {result?.totalCount ?? 0} sales</span><button className="icon-button" aria-label="Next sales page" title="Next page" disabled={!result || page * result.pageSize >= result.totalCount} onClick={() => setPage(page + 1)}><ChevronRight size={18}/></button></div>
   </section>
-  <Sheet open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filter sales" className="sales-filter-sheet" footer={<button type="submit" form="sales-mobile-filter-form" className="primary-link">Apply filters</button>}>
+  {mobileFiltersOpen && <Sheet open onClose={() => setMobileFiltersOpen(false)} title="Filter sales" className="sales-filter-sheet" footer={<button type="submit" form="sales-mobile-filter-form" className="primary-link">Apply filters</button>}>
     <form id="sales-mobile-filter-form" className="history-filters" onSubmit={search}>
       <input name="invoice" aria-label="Invoice search" placeholder="Invoice"/>
       <label className="sales-date-filter"><span>From date</span><input name="fromUtc" aria-label="From date" type="datetime-local"/></label><label className="sales-date-filter"><span>To date</span><input name="toUtc" aria-label="To date" type="datetime-local"/></label>
@@ -80,7 +80,7 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
       <select name="locationId" aria-label="Store filter"><option value="">All stores</option>{stores.map(store => <option value={store.id} key={store.id}>{store.name}</option>)}</select>
       <select name="terminalId" aria-label="Terminal filter"><option value="">All terminals</option>{terminals.map(t => <option value={t.terminalId} key={t.terminalId}>{t.terminalName}</option>)}</select>
     </form>
-  </Sheet>
+  </Sheet>}
   {selected && <div className="sales-receipt-shade" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
       <section className="sales-receipt-dialog" role="dialog" aria-modal="true" aria-label={`Receipt ${selected.invoiceNumber}`}>
         <header className="sales-receipt-dialog-header"><div><strong>Sales receipt</strong><span>{selected.invoiceNumber}</span></div><button className="icon-button" type="button" aria-label="Close receipt" onClick={() => setSelected(null)}><X size={20}/></button></header>

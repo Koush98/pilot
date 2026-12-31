@@ -38,7 +38,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto("/pos");
-    if (viewport.width <= 720) {
+    if (viewport.width <= 980) {
       const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
       expect(customerBox!.width).toBeGreaterThanOrEqual(96);
       await expect(page.getByRole("button", { name: /Search items to add to bill/ })).toBeVisible();
