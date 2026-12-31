@@ -2138,7 +2138,7 @@
 @media screen and (min-width: 1024px) {
   .pos .current-bill-panel .bill-row-head,
   .pos .current-bill-panel .bill-row {
-    grid-template-columns: minmax(64px, .9fr) minmax(70px, .95fr) minmax(82px, 1.15fr) 56px 26px;
+    grid-template-columns: minmax(64px, .9fr) minmax(86px, .95fr) minmax(82px, 1.15fr) 56px 26px;
     column-gap: 4px;
   }
   .pos .current-bill-panel .bill-row-head {
