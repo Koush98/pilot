@@ -28,7 +28,10 @@ jobs:
         working-directory: apps/web
         run: npm test
 
-      - name: Build Render web app
+      - name: Test public marketing routes
+        run: python3 apps/marketing/scripts/test-pages.py
+
+      - name: Build static-export compatibility target
         working-directory: apps/web
         env:
           PILOT_STATIC_EXPORT: "true"
