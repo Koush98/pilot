@@ -11,9 +11,15 @@ umask 077
 read -r expected name < "$1.sha256"
 [[ "$expected" =~ ^[0-9a-f]{64}$ && "$name" == "$(basename "$1")" ]] || { echo 'Invalid checksum record' >&2; exit 1; }
 [[ "$(sha256sum "$1" | cut -d' ' -f1)" == "$expected" ]] || { echo 'Backup checksum mismatch' >&2; exit 1; }
+# Check client/target compatibility before creating even a disposable database.
+admin="service=$PILOT_RESTORE_ADMIN_SERVICE dbname=postgres"
+server_version="$(psql "$admin" -X -At -v ON_ERROR_STOP=1 -c 'SHOW server_version_num')"
+[[ "$server_version" =~ ^[0-9]+$ ]] || { echo "Unable to determine PostgreSQL rehearsal server version" >&2; exit 1; }
+version="$(pg_restore --version)"
+[[ "$version" =~ PostgreSQL\)\ ([0-9]+) && "${BASH_REMATCH[1]}" == "$((server_version / 10000))" ]] ||
+  { echo "pg_restore must match PostgreSQL rehearsal server major $((server_version / 10000)); found $version" >&2; exit 1; }
 pg_restore --list "$1" >/dev/null
 db="pilot_restore_$(date -u +%Y%m%d%H%M%S)_$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
-admin="service=$PILOT_RESTORE_ADMIN_SERVICE dbname=postgres"
 target="service=$PILOT_RESTORE_ADMIN_SERVICE dbname=$db"
 start=$(date +%s)
 createdb --maintenance-db="$admin" --template=template0 "$db"

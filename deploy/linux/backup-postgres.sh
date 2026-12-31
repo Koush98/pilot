@@ -10,6 +10,15 @@ if [[ ! "$retention_days" =~ ^[1-9][0-9]{0,2}$ ]]; then
 fi
 [[ "$PILOT_BACKUP_PG_SERVICE" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid service name" >&2; exit 2; }
 
+# A newer dump client can emit settings unsupported by the source server's major.
+server_version="$(psql "service=$PILOT_BACKUP_PG_SERVICE" -X -At -v ON_ERROR_STOP=1 -c 'SHOW server_version_num')"
+[[ "$server_version" =~ ^[0-9]+$ ]] || { echo "Unable to determine PostgreSQL server version" >&2; exit 1; }
+for client in pg_dump pg_restore; do
+  version="$("$client" --version)"
+  [[ "$version" =~ PostgreSQL\)\ ([0-9]+) && "${BASH_REMATCH[1]}" == "$((server_version / 10000))" ]] ||
+    { echo "$client must match PostgreSQL server major $((server_version / 10000)); found $version" >&2; exit 1; }
+done
+
 umask 077
 install -d -m 0700 "$backup_dir"
 exec 9>"$backup_dir/.backup.lock"
