@@ -195,7 +195,8 @@ export default function PosPage() {
       const normalized = code.toLocaleLowerCase();
       const exact = results.filter(item => [item.name, item.sku, item.brand, item.size, item.type, item.description, item.hsnSac ?? "", item.barcode ?? ""]
         .some(value => value.trim().toLocaleLowerCase() === normalized));
-      const match = exact.length === 1 ? exact[0] : results[highlightedIndex] ?? results[0];
+      const selectable = results.filter(item => !inStockOnly || !item.isStockTracked || (currentStock.get(item.id) ?? 0) > 0).slice(0, 5);
+      const match = exact.length === 1 && selectable.some(item => item.id === exact[0].id) ? exact[0] : selectable[highlightedIndex] ?? selectable[0];
       if (match) { add(match); setQuery(""); setProducts([]); setMatchedSearchKey(""); }
       else setError("No items match. Try the item name, brand, type, size, SKU, or barcode.");
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed"); }
@@ -303,7 +304,7 @@ export default function PosPage() {
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-      if (busy || recovering || cameraOpen || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (busy || recovering || cameraOpen || mobilePickerOpen || document.querySelector('[role="dialog"][aria-modal="true"]:not(#mobile-bill-sheet)')) return;
       if (event.key === "F2" && !receipt) {
         event.preventDefault();
         if (window.matchMedia("(max-width: 720px)").matches) {
@@ -319,7 +320,7 @@ export default function PosPage() {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [busy, recovering, cameraOpen, receipt, cart.length]);
+  }, [busy, recovering, cameraOpen, mobilePickerOpen, receipt, cart.length]);
 
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const stockFor = (product: ProductResponse) => currentStock.get(product.id) ?? 0;
