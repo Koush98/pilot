@@ -1,0 +1,21 @@
+[Unit]
+Description=Create and verify a compressed Pilot PostgreSQL backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pilot
+Group=pilot
+EnvironmentFile=/etc/pilot/api.env
+Environment=PGSERVICEFILE=/etc/pilot/pg_service.conf
+Environment=PGPASSFILE=/etc/pilot/pgpass
+Environment=PILOT_BACKUP_DIR=/var/backups/pilot/postgres
+Environment=PILOT_BACKUP_RETENTION_DAYS=30
+ExecStart=/usr/local/lib/pilot/backup-postgres.sh
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/pilot/postgres

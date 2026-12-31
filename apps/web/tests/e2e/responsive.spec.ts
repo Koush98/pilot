@@ -36,7 +36,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
 
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
+  await page.getByLabel("Username or email", { exact: true }).fill("admin@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/pos$/);
@@ -134,7 +134,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   const quantity = page.getByRole("spinbutton", { name: "Quantity Milk 1L" });
   await expect(quantity).toBeFocused();
   await quantity.press("Enter");
-  const price = page.getByRole("spinbutton", { name: "Price Milk 1L" });
+  const price = page.getByRole("textbox", { name: "Price Milk 1L" });
   await expect(price).toBeFocused();
   await price.press("Enter");
   await expect(mobileSearch).toBeFocused();

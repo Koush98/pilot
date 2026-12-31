@@ -50,6 +50,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("registration", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    options.AddPolicy("password-recovery", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
     options.AddPolicy("platform-admin", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -82,6 +85,7 @@ builder.Services.AddDbContext<CommerceDbContext>(options => options.UseNpgsql(co
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IPasswordHasher, Pbkdf2PasswordHasher>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<PasswordRecoveryService>();
 builder.Services.AddScoped<AdministrationService>();
 builder.Services.AddScoped<PlatformAdministrationService>();
 builder.Services.AddHttpClient<SubscriptionPaymentService>();
@@ -119,6 +123,8 @@ builder.Services.AddAuthentication(SignedBearerAuthenticationHandler.SchemeName)
     .AddScheme<SignedBearerAuthenticationOptions, SignedBearerAuthenticationHandler>(SignedBearerAuthenticationHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("ReadSales", policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+        context.User.HasClaim("permission", nameof(Permission.CompleteSale)) || context.User.HasClaim("permission", nameof(Permission.ViewReports)) || context.User.HasClaim("permission", nameof(Permission.ProcessReturns)) || context.User.HasClaim("permission", nameof(Permission.VoidSales))));
     options.AddPolicy("ReadRetailCorrections", policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
         context.User.HasClaim("permission", nameof(Permission.CompleteSale)) || context.User.HasClaim("permission", nameof(Permission.ProcessReturns)) || context.User.HasClaim("permission", nameof(Permission.VoidSales))));
     foreach (var permission in Enum.GetValues<Permission>())
@@ -293,6 +299,11 @@ platformAdmin.MapPost("/payments/{paymentId:guid}/review", async (SubscriptionPa
 
 api.MapPost("/auth/login", async (AuthService auth, LoginRequest request, CancellationToken cancellationToken) =>
     Results.Ok(await auth.LoginAsync(request, cancellationToken))).AllowAnonymous().RequireRateLimiting("login");
+api.MapPost("/auth/password/forgot", async (PasswordRecoveryService recovery, ForgotPasswordRequest request, CancellationToken ct) =>
+    Results.Ok(await recovery.RequestAsync(request.Email, ct))).AllowAnonymous().RequireRateLimiting("password-recovery");
+api.MapPost("/auth/password/reset", async (PasswordRecoveryService recovery, ResetPasswordByEmailRequest request, CancellationToken ct) =>
+    Results.Ok(await recovery.ResetAsync(request.Token, request.Password, ct))).AllowAnonymous().RequireRateLimiting("password-recovery");
+api.MapGet("/auth/registration-status", () => Results.Ok(new { enabled = publicRegistrationEnabled })).AllowAnonymous();
 if (publicRegistrationEnabled)
 {
     api.MapPost("/auth/register", async (AuthService auth, RegisterRequest request, CancellationToken cancellationToken) =>
@@ -374,9 +385,9 @@ protectedApi.MapPost("/products/{id:guid}/activate", [Authorize(Policy = nameof(
 protectedApi.MapPost("/products/{id:guid}/deactivate", [Authorize(Policy = nameof(Permission.ManageCatalog))] async (ProductService service, Guid id, CancellationToken cancellationToken) =>
     Results.Ok(await service.SetActiveAsync(id, false, cancellationToken)));
 
-protectedApi.MapGet("/customers", async (CustomerService service, string? q, CancellationToken cancellationToken) => Results.Ok(await service.ListAsync(q, cancellationToken)));
-protectedApi.MapGet("/customers/options", async (CustomerService service, CancellationToken cancellationToken) => Results.Ok(await service.OptionsAsync(cancellationToken)));
-protectedApi.MapPost("/customers", async (CustomerService service, CreateCustomerRequest request, CancellationToken cancellationToken) =>
+protectedApi.MapGet("/customers", [Authorize(Policy = "ReadSales")] async (CustomerService service, string? q, CancellationToken cancellationToken) => Results.Ok(await service.ListAsync(q, cancellationToken)));
+protectedApi.MapGet("/customers/options", [Authorize(Policy = "ReadSales")] async (CustomerService service, CancellationToken cancellationToken) => Results.Ok(await service.OptionsAsync(cancellationToken)));
+protectedApi.MapPost("/customers", [Authorize(Policy = nameof(Permission.CompleteSale))] async (CustomerService service, CreateCustomerRequest request, CancellationToken cancellationToken) =>
     Results.Created("/api/v1/customers", await service.CreateAsync(request, cancellationToken)));
 protectedApi.MapPut("/customers/{id:guid}", [Authorize(Policy = nameof(Permission.CompleteSale))] async (CustomerService service, Guid id, UpdateCustomerRequest request, CancellationToken cancellationToken) =>
     Results.Ok(await service.UpdateAsync(id, request, cancellationToken)));
@@ -421,9 +432,9 @@ protectedApi.MapPut("/sales/{id:guid}/cart", [Authorize(Policy = nameof(Permissi
     Results.Ok(await service.HoldAsync(request, cancellationToken, id)));
 protectedApi.MapPost("/sales/{id:guid}/complete-held", [Authorize(Policy = nameof(Permission.CompleteSale))] async (CompleteSaleService service, Guid id, CompleteHeldSaleRequest request, CancellationToken cancellationToken) =>
     Results.Created($"/api/v1/sales/{id}", await service.CompleteHeldAsync(id, request, cancellationToken)));
-protectedApi.MapGet("/sales", async (CompleteSaleService service, SaleStatus? status, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken) =>
+protectedApi.MapGet("/sales", [Authorize(Policy = "ReadSales")] async (CompleteSaleService service, SaleStatus? status, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken) =>
     Results.Ok(await service.ListAsync(status, fromUtc, toUtc, cancellationToken)));
-protectedApi.MapGet("/sales/history", async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int? page, int? pageSize, Guid? categoryId, string? brand, string? unit, Guid? locationId, CancellationToken cancellationToken) =>
+protectedApi.MapGet("/sales/history", [Authorize(Policy = "ReadSales")] async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, int? page, int? pageSize, Guid? categoryId, string? brand, string? unit, Guid? locationId, CancellationToken cancellationToken) =>
     Results.Ok(await service.HistoryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, page ?? 1, pageSize ?? 20, cancellationToken, categoryId, brand, unit, locationId)));
 protectedApi.MapGet("/sales/history/summary", [Authorize(Policy = nameof(Permission.ViewReports))] async (CompleteSaleService service, string? invoice, Guid? customerId, Guid? terminalId, PaymentMethod? method, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? categoryId, string? brand, string? unit, Guid? locationId, CancellationToken cancellationToken) =>
     Results.Ok(await service.HistorySummaryAsync(invoice, customerId, terminalId, method, fromUtc, toUtc, cancellationToken, categoryId, brand, unit, locationId)));

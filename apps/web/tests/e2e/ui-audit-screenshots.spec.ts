@@ -15,7 +15,7 @@ test("capture requested billing, items and reports viewport references", async (
   const output = resolve(process.cwd(), "artifacts", "ui-audit", phase);
   await mkdir(output, { recursive: true });
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
+  await page.getByLabel("Username or email", { exact: true }).fill("admin@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/pos$/);

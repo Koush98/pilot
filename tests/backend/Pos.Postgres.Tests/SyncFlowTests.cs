@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Pos.Application.Auth;
@@ -18,12 +19,13 @@ namespace Pos.Postgres.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class SyncFlowTests
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
     [Fact]
     public async Task Registration_is_idempotent_and_terminal_cannot_be_rebound_silently()
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();
         using var client = await Client(factory);
-        var context = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var context = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", Json))!;
         var device = Guid.NewGuid();
         for (var i = 0; i < 2; i++)
             (await client.PostAsJsonAsync("/api/v1/sync/devices", new RegisterDeviceRequest(context.TerminalId, device))).EnsureSuccessStatusCode();
@@ -42,7 +44,7 @@ public sealed class SyncFlowTests
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();
         using var client = await Client(factory);
-        var context = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var context = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", Json))!;
         var device = Guid.NewGuid();
         (await client.PostAsJsonAsync("/api/v1/sync/devices", new RegisterDeviceRequest(context.TerminalId, device))).EnsureSuccessStatusCode();
         await using (var seed = factory.Services.CreateAsyncScope())
@@ -80,7 +82,7 @@ public sealed class SyncFlowTests
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();
         using var client = await Client(factory);
-        var context = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var context = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", Json))!;
         var device = Guid.NewGuid();
         (await client.PostAsJsonAsync("/api/v1/sync/devices", new RegisterDeviceRequest(context.TerminalId, device))).EnsureSuccessStatusCode();
         var snapshotResponse = await client.GetAsync($"/api/v1/sync/devices/{device}/snapshot");
@@ -104,7 +106,7 @@ public sealed class SyncFlowTests
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();
         using var client = await Client(factory);
-        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", Json))!;
         var device = Guid.NewGuid();
         (await client.PostAsJsonAsync("/api/v1/sync/devices", new RegisterDeviceRequest(boot.TerminalId, device))).EnsureSuccessStatusCode();
         var abortedId = Guid.NewGuid();
@@ -141,7 +143,7 @@ public sealed class SyncFlowTests
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();
         using var client = await Client(factory);
-        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", Json))!;
         var directory = Path.Combine(Path.GetTempPath(), $"pilot-edge-server-{Guid.NewGuid():N}");
         try
         {

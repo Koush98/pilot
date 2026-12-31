@@ -4,14 +4,14 @@ This Blueprint deploys all three demo components on Render: a static Next.js fro
 
 ## GitHub to Render deployment
 
-1. Push or merge the cloud changes to the repository's `main` branch. GitHub Actions runs the backend/frontend checks, end-to-end browser flows, Linux package smoke check, Render static-export build, and the Render demo database bootstrap check.
-2. In Render, create a Blueprint from this repository and select `main`. During the initial Blueprint setup, provide:
+1. Push or merge the cloud changes to the repository's `master` branch. GitHub Actions runs the web and backend tests, browser workflows and Linux package smoke checks.
+2. In Render, create a Blueprint from this repository and select `master`. During the initial Blueprint setup, provide:
    - `DEMO_ADMIN_PASSWORD`: a unique password of at least 12 characters.
    - `PILOT_WEB_ORIGIN`: `https://pilot-cloud-demo-web.onrender.com` (without a trailing slash).
    - `NEXT_PUBLIC_API_BASE_URL`: `https://pilot-cloud-demo-api.onrender.com` (without a trailing slash).
 3. Render creates its free Postgres database and wires its internal connection URL into the API. The API converts that PostgreSQL URL to the Npgsql connection-string form. The disposable demo explicitly enables automatic migration and public registration separately from `PILOT_DEMO_MODE`, which only controls demo identities/data.
 4. Sign in at the Render frontend using `admin@example.test` and the demo password you entered. This account and its sample records are not merchant data.
-5. On subsequent merges to `main`, Render uses `autoDeployTrigger: checksPass` for both services, so it waits for the linked GitHub checks to pass before rebuilding and deploying. This requires Render to remain connected to the GitHub repository and the CI workflow to publish check results for the commit.
+5. On subsequent merges to `master`, Render uses `autoDeployTrigger: checksPass` for both services, so it waits for the linked GitHub checks to pass before rebuilding and deploying. This requires Render to remain connected to the GitHub repository and the CI workflow to publish check results for the commit.
 
 If Render assigns a different `onrender.com` hostname, set the exact API URL in the frontend's `NEXT_PUBLIC_API_BASE_URL` and the exact frontend origin in the API's `PILOT_WEB_ORIGIN`, then redeploy. `NEXT_PUBLIC_API_BASE_URL` is embedded in the static frontend at build time. These values must be HTTPS origins without trailing slashes. Do not put secrets in `NEXT_PUBLIC_*` variables.
 

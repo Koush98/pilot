@@ -1358,3 +1358,23 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .business-profile-fields { grid-template-columns: minmax(0,1fr); gap: 11px; }
   .business-profile-actions > button { width: 100%; justify-content: center; }
 }
+
+/* Phone billing: full-width search results and easier touch targets. */
+@media screen and (max-width: 720px) {
+  .pos .mobile-picker-result .product-tile { width: 100%; min-height: 64px; }
+  .pos .current-bill-panel .bill-row,
+  .pos .current-bill-panel .bill-row.bill-row-editing {
+    grid-template-columns: minmax(110px, 1.4fr) minmax(45px, .7fr) minmax(45px, .7fr) 44px !important;
+    grid-template-rows: auto 44px !important;
+  }
+  .pos .current-bill-panel .bill-row .bill-qty { grid-template-columns: 40px minmax(24px,1fr) 40px; height: 44px !important; }
+  .pos .current-bill-panel .bill-row .bill-qty button { width: 40px !important; min-width: 40px !important; height: 44px !important; min-height: 44px !important; }
+  .pos .current-bill-panel .bill-row .bill-qty input,
+  .pos .current-bill-panel .bill-row .bill-price,
+  .pos .current-bill-panel .bill-row .bill-discount,
+  .pos .current-bill-panel .bill-row .bill-remove { height: 44px !important; min-height: 44px !important; }
+  .pos .current-bill-panel .bill-row .bill-remove { width: 44px; min-width: 44px !important; }
+}
+
+/* Keep checkout errors and recovery actions above the fixed mobile bill. */
+.pos .pos-recovery-alert { position: fixed; z-index: 800; top: calc(60px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 24px)); box-shadow: 0 8px 30px #10254a33; }

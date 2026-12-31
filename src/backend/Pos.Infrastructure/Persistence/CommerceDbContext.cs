@@ -20,6 +20,7 @@ public sealed class CommerceDbContext : DbContext
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<TaxCategory> TaxCategories => Set<TaxCategory>();
@@ -198,6 +199,7 @@ public sealed class CommerceDbContext : DbContext
         ConfigureTenantEntity<Warehouse>(modelBuilder, "warehouses");
         ConfigureTenantEntity<Role>(modelBuilder, "roles");
         ConfigureTenantEntity<User>(modelBuilder, "users");
+        ConfigureTenantEntity<PasswordResetToken>(modelBuilder, "password_reset_tokens");
         ConfigureTenantEntity<Category>(modelBuilder, "categories");
         ConfigureTenantEntity<TaxCategory>(modelBuilder, "tax_categories");
         ConfigureTenantEntity<Product>(modelBuilder, "products");
@@ -365,6 +367,15 @@ public sealed class CommerceDbContext : DbContext
             entity.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.Email }).IsUnique();
             entity.HasIndex(x => x.Username).IsUnique();
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.ExpiresAtUtc });
+            entity.HasOne<User>().WithMany().HasForeignKey(x => new { x.TenantId, x.UserId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UserRole>(entity =>

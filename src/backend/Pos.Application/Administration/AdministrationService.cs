@@ -93,6 +93,7 @@ public sealed class AdministrationService(CommerceDbContext db, ITenantContext t
         var name = Name(request.DisplayName);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         await LockAndAuthorizeAsync(ct);
+        await TransactionLocks.LockAsync(db, $"password-recovery:{tenant.TenantId}:{id}", ct);
         var user = await UserAsync(id, request.Version, ct);
         var roles = await ValidateRolesAsync(request.RoleIds, ct);
         var old = await db.UserRoles.Where(r => r.UserId == user.Id).ToArrayAsync(ct);
@@ -100,7 +101,11 @@ public sealed class AdministrationService(CommerceDbContext db, ITenantContext t
         db.UserRoles.RemoveRange(old.Where(r => !roles.Contains(r.RoleId)));
         foreach (var role in roles.Where(r => !old.Any(o => o.RoleId == r))) db.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = role });
         user.DisplayName = name;
-        if (user.IsActive != request.IsActive) user.AuthVersion++;
+        if (user.IsActive != request.IsActive)
+        {
+            user.AuthVersion++;
+            db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(x => x.TenantId == tenant.TenantId && x.UserId == user.Id).ToArrayAsync(ct));
+        }
         user.IsActive = request.IsActive;
         // Role-only edits must also advance the optimistic concurrency token.
         db.Entry(user).Property(u => u.DisplayName).IsModified = true;
@@ -116,9 +121,11 @@ public sealed class AdministrationService(CommerceDbContext db, ITenantContext t
         Password(request.Password);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         await LockAndAuthorizeAsync(ct);
+        await TransactionLocks.LockAsync(db, $"password-recovery:{tenant.TenantId}:{id}", ct);
         var user = await UserAsync(id, request.Version, ct);
         user.PasswordHash = hasher.Hash(request.Password);
         user.AuthVersion++;
+        db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(x => x.TenantId == tenant.TenantId && x.UserId == user.Id).ToArrayAsync(ct));
         Audit("PasswordReset", "User", user.Id, null, new { SessionsRevoked = true });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

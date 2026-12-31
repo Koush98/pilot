@@ -37,9 +37,15 @@ public sealed class AdministrationFlowTests
         Assert.True(changed.Version > role.Version);
         (await cashier.GetAsync("/api/v1/audit")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/v1/administration/roles/{role.Id}", new SaveRoleRequest(role.Name, [], role.Version), Json)).StatusCode);
-        await Put<RoleResponse>(admin, $"/api/v1/administration/roles/{role.Id}", new SaveRoleRequest(role.Name, [Permission.CompleteSale], changed.Version));
+        var revoked = await Put<RoleResponse>(admin, $"/api/v1/administration/roles/{role.Id}", new SaveRoleRequest(role.Name, [Permission.CompleteSale], changed.Version));
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/v1/audit")).StatusCode);
         (await cashier.GetAsync("/api/v1/products")).EnsureSuccessStatusCode();
+        var noSales = await Put<RoleResponse>(admin, $"/api/v1/administration/roles/{role.Id}", new SaveRoleRequest(role.Name, [], revoked.Version));
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/v1/customers")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/v1/sales/history")).StatusCode);
+        await Put<RoleResponse>(admin, $"/api/v1/administration/roles/{role.Id}", new SaveRoleRequest(role.Name, [Permission.ViewReports], noSales.Version));
+        (await cashier.GetAsync("/api/v1/customers")).EnsureSuccessStatusCode();
+        (await cashier.GetAsync("/api/v1/sales/history")).EnsureSuccessStatusCode();
     }
 
     [Fact]
@@ -52,19 +58,29 @@ public sealed class AdministrationFlowTests
         const string password = "Initial-password-123!";
         var user = await Post<UserResponse>(admin, "/api/v1/administration/users", new CreateUserRequest("New colleague", " NEW@example.test ", password, [cashierRole]));
         Assert.Equal("new@example.test", user.Email);
-        using var colleague = await Login(factory, user.Email, password);
+        using var colleague = await Login(factory, user.Email!, password);
         (await colleague.GetAsync("/api/v1/tenancy/bootstrap")).EnsureSuccessStatusCode();
         var updated = await Put<UserResponse>(admin, $"/api/v1/administration/users/{user.Id}", new UpdateUserRequest(user.DisplayName, false, [cashierRole], user.Version));
         Assert.Equal(HttpStatusCode.Unauthorized, (await colleague.GetAsync("/api/v1/auth/me")).StatusCode);
         updated = await Put<UserResponse>(admin, $"/api/v1/administration/users/{user.Id}", new UpdateUserRequest(user.DisplayName, true, [cashierRole], updated.Version));
         Assert.Equal(HttpStatusCode.Unauthorized, (await colleague.GetAsync("/api/v1/auth/me")).StatusCode);
-        using var active = await Login(factory, user.Email, password);
+        using var active = await Login(factory, user.Email!, password);
         const string replacement = "Replacement-password-456!";
+        const string oldRecoveryToken = "old-recovery-token-for-test";
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+            var storedUser = await db.Users.SingleAsync(x => x.Id == user.Id);
+            db.PasswordResetTokens.Add(new PasswordResetToken { Id = Guid.NewGuid(), TenantId = storedUser.TenantId, UserId = user.Id,
+                TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(oldRecoveryToken))), ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(30) });
+            await db.SaveChangesAsync();
+        }
         await Post<UserResponse>(admin, $"/api/v1/administration/users/{user.Id}/password", new ResetPasswordRequest(replacement, updated.Version));
+        Assert.Equal(HttpStatusCode.BadRequest, (await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/password/reset", new ResetPasswordByEmailRequest(oldRecoveryToken, "Another-password-123!"))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await active.GetAsync("/api/v1/auth/me")).StatusCode);
-        using var fresh = await Login(factory, user.Email, replacement);
+        using var fresh = await Login(factory, user.Email!, replacement);
         (await fresh.GetAsync("/api/v1/auth/me")).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.Forbidden, (await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(user.Email, password))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(user.Email!, password))).StatusCode);
         var audit = await admin.GetStringAsync("/api/v1/audit?entity=User");
         Assert.DoesNotContain(password, audit);
         Assert.DoesNotContain(replacement, audit);
@@ -99,7 +115,7 @@ public sealed class AdministrationFlowTests
         using var admin = await Login(factory);
         var roles = (await admin.GetFromJsonAsync<RoleResponse[]>("/api/v1/administration/roles", Json))!;
         var second = await Post<UserResponse>(admin, "/api/v1/administration/users", new CreateUserRequest("Second admin", "second@example.test", "Second-password-123!", [roles.Single(r => r.Name == "Admin").Id]));
-        using var other = await Login(factory, second.Email, "Second-password-123!");
+        using var other = await Login(factory, second.Email!, "Second-password-123!");
         var first = (await admin.GetFromJsonAsync<PagedResponse<UserResponse>>("/api/v1/administration/users", Json))!.Items.Single(u => u.Email == "admin@example.test");
         var responses = await Task.WhenAll(
             admin.PutAsJsonAsync($"/api/v1/administration/users/{first.Id}", new UpdateUserRequest(first.DisplayName, true, [], first.Version), Json),

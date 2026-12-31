@@ -195,6 +195,17 @@ export async function login(email?: string, password?: string): Promise<LoginRes
   return auth;
 }
 
+export function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/v1/auth/password/forgot", { method: "POST", body: JSON.stringify({ email }) });
+}
+export function resetPasswordWithToken(token: string, password: string): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/v1/auth/password/reset", { method: "POST", body: JSON.stringify({ token, password }) });
+}
+
+export function registrationStatus(): Promise<{ enabled: boolean }> {
+  return request<{ enabled: boolean }>("/api/v1/auth/registration-status");
+}
+
 export async function register(body: { ownerName: string; email: string; password: string; shopName: string; stateCode: string }): Promise<LoginResponse> {
   const auth = await request<LoginResponse>("/api/v1/auth/register", { method: "POST", body: JSON.stringify(body) });
   sessionStorage.setItem("pilot-session", JSON.stringify(auth));

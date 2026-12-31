@@ -156,6 +156,14 @@ public sealed class User : TenantEntity
     public int AuthVersion { get; set; } = 1;
 }
 
+public sealed class PasswordResetToken : TenantEntity
+{
+    public Guid UserId { get; set; }
+    public string TokenHash { get; set; } = "";
+    public DateTimeOffset ExpiresAtUtc { get; set; }
+    public DateTimeOffset? UsedAtUtc { get; set; }
+}
+
 public sealed class UserRole
 {
     public Guid UserId { get; set; }

@@ -30,7 +30,7 @@ public sealed class PeopleTests
         var replay = await Post(client, request); Assert.Equal(created.Id, replay.Id);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/people/employees", request with { Fields = request.Fields with { JobTitle = "Different" } }, Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/people/employees", request with { ClientGeneratedId = Guid.NewGuid() }, Json)).StatusCode);
-        var update = new UpdateEmployeeRequest(created.Version, request.Fields with { DisplayName = "Revised employee", IsActive = false });
+        var update = new UpdateEmployeeRequest(created.Version, request.Fields with { DisplayName = "Revised employee", IsActive = false }, null, null, null);
         var response = await client.PutAsJsonAsync($"/api/v1/people/employees/{created.Id}", update, Json); Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var edited = (await response.Content.ReadFromJsonAsync<EmployeeResponse>(Json))!; Assert.True(edited.Version > created.Version); Assert.False(edited.IsActive);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/v1/people/employees/{created.Id}", update, Json)).StatusCode);
@@ -40,7 +40,10 @@ public sealed class PeopleTests
         await using var scope = f.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
         Assert.Equal(2, await db.Users.CountAsync()); Assert.Equal(1, await db.Employees.CountAsync());
         Assert.Equal(1, await db.AuditLogs.CountAsync(a => a.Action == "EmployeeCreated")); Assert.Equal(1, await db.AuditLogs.CountAsync(a => a.Action == "EmployeeUpdated"));
-        Assert.DoesNotContain("Revised employee", (await db.AuditLogs.SingleAsync(a => a.Action == "EmployeeUpdated")).AfterJson!);
+        var audit = (await db.AuditLogs.SingleAsync(a => a.Action == "EmployeeUpdated")).AfterJson!;
+        Assert.DoesNotContain("Revised employee", audit);
+        Assert.DoesNotContain("Address", audit, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Salary", audit, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -62,7 +65,7 @@ public sealed class PeopleTests
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/v1/people/locations")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync("/api/v1/people/employees", Request(boot.LocationId), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync("/api/v1/people/employees", Request(location), Json)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync($"/api/v1/people/employees/{employee}", new UpdateEmployeeRequest(1, Request(boot.LocationId).Fields), Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync($"/api/v1/people/employees/{employee}", new UpdateEmployeeRequest(1, Request(boot.LocationId).Fields, null, null, null), Json)).StatusCode);
         Assert.Empty((await admin.GetFromJsonAsync<PagedResponse<EmployeeResponse>>("/api/v1/people/employees", Json))!.Items);
         Assert.DoesNotContain((await admin.GetFromJsonAsync<WorkLocationResponse[]>("/api/v1/people/locations", Json))!, l => l.Id == location);
     }
@@ -79,7 +82,7 @@ public sealed class PeopleTests
         await using var scope = f.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>(); Assert.Equal(1, await db.Employees.CountAsync()); Assert.Equal(1, await db.AuditLogs.CountAsync(a => a.Action == "EmployeeCreated"));
     }
 
-    private static CreateEmployeeRequest Request(Guid location) => new(Guid.NewGuid(), new("emp_01", "Employee One", location, "Cashier", new(2020, 1, 1), true));
+    private static CreateEmployeeRequest Request(Guid location) => new(Guid.NewGuid(), new("emp_01", "Employee One", location, "Cashier", "", 0m, new(2020, 1, 1), true), null, null, null);
     private static async Task<EmployeeResponse> Post(HttpClient client, object body)
     { var r = await client.PostAsJsonAsync("/api/v1/people/employees", body, Json); Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync()); return (await r.Content.ReadFromJsonAsync<EmployeeResponse>(Json))!; }
     private static async Task<HttpClient> Login(PostgresTestAppFactory f, string email = "admin@example.test")

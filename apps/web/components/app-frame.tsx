@@ -56,7 +56,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const [shopContext, setShopContext] = useState<TerminalContextResponse | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebarNav = useRef<HTMLElement>(null);
-  const publicPage = pathname === "/login" || pathname === "/register" || pathname === "/platform-admin";
+  const publicPage = pathname === "/login" || pathname === "/register" || pathname === "/forgot-password" || pathname === "/platform-admin";
   useEffect(() => { setDrawerOpen(false); }, [pathname]);
   useEffect(() => {
     if (publicPage) return;

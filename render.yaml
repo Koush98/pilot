@@ -1,4 +1,4 @@
-# Disposable evaluation environment: Render's free Postgres expires after 30 days.
+# Disposable evaluation environment only. Never use this free database for merchant data.
 # Deploy only after the linked GitHub branch's checks pass.
 databases:
   - name: pilot-cloud-demo-db
@@ -15,7 +15,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: main
+    branch: master
     dockerfilePath: ./deploy/cloud/Dockerfile.api
     dockerContext: .
     autoDeployTrigger: checksPass
@@ -48,7 +48,7 @@ services:
     name: pilot-cloud-demo-web
     runtime: static
     rootDir: apps/web
-    branch: main
+    branch: master
     buildCommand: npm ci && npm run build
     staticPublishPath: out
     autoDeployTrigger: checksPass

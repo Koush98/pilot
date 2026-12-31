@@ -17,7 +17,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   const screenshots = resolve(process.cwd(), "artifacts", "responsive-regressions");
   await mkdir(screenshots, { recursive: true });
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
+  await page.getByLabel("Username or email", { exact: true }).fill("admin@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/pos$/);
@@ -28,7 +28,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
   await seedSearch.press("Enter");
   await page.getByRole("spinbutton", { name: "Quantity Milk 1L", exact: true }).press("Enter");
-  await page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true }).press("Enter");
+  await page.getByRole("textbox", { name: "Price Milk 1L", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
   await expect(receipt).toBeVisible();
@@ -62,7 +62,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
     await expect(lineName).toBeVisible();
     await expect(lineName).toContainText("Milk");
     if (viewport.width <= 720) {
-      const mobilePrice = page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true });
+      const mobilePrice = page.getByRole("textbox", { name: "Price Milk 1L", exact: true });
       await mobilePrice.fill("124.50");
       await expect(mobilePrice).toHaveValue("124.50");
       expect((await mobilePrice.boundingBox())!.width).toBeGreaterThanOrEqual(48);
@@ -97,7 +97,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(viewport.height);
     }
     if (viewport.width === 1024 || viewport.width === 1366) {
-      const price = page.getByRole("spinbutton", { name: "Price Milk 1L", exact: true });
+      const price = page.getByRole("textbox", { name: "Price Milk 1L", exact: true });
       await price.fill("12499.50");
       await expect(price).toHaveValue("12499.50");
       const priceBox = await price.boundingBox();

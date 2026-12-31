@@ -62,7 +62,7 @@ public sealed class EmployeeService(CommerceDbContext db, ITenantContext tenant,
             Assign(employee, fields);
             if (username is not null) employee.UserId = await CreateLoginAsync(employee, username, password, roleIds, token);
             db.Employees.Add(employee);
-            Audit("EmployeeCreated", employee, new { fields, Username = username, RoleIds = roleIds });
+            Audit("EmployeeCreated", employee, new { fields.LocationId, fields.IsActive, LoginCreated = username is not null, RoleIds = roleIds });
             return employee.Id;
         }, ct);
         return (await WithRolesAsync([await Project(db.Employees.AsNoTracking().Where(e => e.TenantId == tenant.TenantId && e.Id == id)).SingleAsync(ct)], ct))[0];
@@ -82,6 +82,8 @@ public sealed class EmployeeService(CommerceDbContext db, ITenantContext tenant,
             var canManageUsers = tenant.HasPermission(Permission.ManageUsers);
             if (!canManageUsers && request.Username is not null)
                 throw new ForbiddenException("Worker sign-in accounts and role assignments can only be changed by someone with Worker settings access.");
+            if (employee.UserId is { } loginId)
+                await TransactionLocks.LockAsync(db, $"password-recovery:{tenant.TenantId}:{loginId}", token);
             var user = employee.UserId is { } userId
                 ? await db.Users.SingleOrDefaultAsync(u => u.TenantId == tenant.TenantId && u.Id == userId, token) ?? throw new ConflictException("Worker login account is unavailable.")
                 : null;
@@ -99,6 +101,8 @@ public sealed class EmployeeService(CommerceDbContext db, ITenantContext tenant,
             }
             else if (user is not null)
             {
+                if (user.IsActive != fields.IsActive || password.Length > 0)
+                    db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(x => x.TenantId == tenant.TenantId && x.UserId == user.Id).ToArrayAsync(token));
                 user.DisplayName = fields.DisplayName;
                 db.Entry(user).Property(u => u.DisplayName).IsModified = true;
                 var accountSettingsChanged = username is not null || password.Length > 0 || roleIds is not null;
@@ -132,7 +136,7 @@ public sealed class EmployeeService(CommerceDbContext db, ITenantContext tenant,
             }
             Assign(employee, fields);
             db.Entry(employee).Property(e => e.DisplayName).IsModified = true;
-            Audit("EmployeeUpdated", employee, new { fields, Username = nextUsername, RoleIds = roleIds });
+            Audit("EmployeeUpdated", employee, new { fields.LocationId, fields.IsActive, HasLogin = employee.UserId is not null, RoleIds = roleIds });
             return id;
         }, ct);
         return (await WithRolesAsync([await Project(db.Employees.AsNoTracking().Where(e => e.TenantId == tenant.TenantId && e.Id == id)).SingleAsync(ct)], ct))[0];

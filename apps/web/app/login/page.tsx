@@ -22,6 +22,7 @@ export default function LoginPage() {
     <label>Username or email<input name="email" type="text" inputMode="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" enterKeyHint="next" required/></label>
     <label>Password<input name="password" type="password" autoComplete="current-password" enterKeyHint="go" required/></label>
     {error && <p role="alert" className="sync-error">{error}</p>}
+    <p className="auth-help"><Link href="/forgot-password">Forgot password?</Link></p>
     <p className="auth-help">Enter your username or email and password to sign in.</p>
     <button className="primary-link" disabled={busy}><LogIn size={18}/>{busy ? "Signing in…" : "Sign in"}</button>
     <p className="auth-switch">New to Pilot? <Link href="/register">Register your shop</Link></p>

@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
-import { register } from "../../lib/api";
+import { registrationStatus, register } from "../../lib/api";
 
 export default function RegisterPage() {
+  const [status, setStatus] = useState<"loading" | "open" | "closed" | "unavailable">("loading");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const checkStatus = useCallback(async () => {
+    setStatus("loading");
+    try { const result = await registrationStatus(); setStatus(result.enabled ? "open" : "closed"); }
+    catch { setStatus("unavailable"); }
+  }, []);
+  useEffect(() => { void checkStatus(); }, [checkStatus]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -17,8 +24,9 @@ export default function RegisterPage() {
       window.location.assign(auth.permissions.length ? "/" : "/login");
     } catch (e) { setError(e instanceof Error ? e.message : "Registration failed"); setBusy(false); }
   }
-  return <main className="login-page"><form className="form-panel auth-card" onSubmit={submit} aria-labelledby="auth-title">
+  return <main className="login-page"><section className="form-panel auth-card" aria-labelledby="auth-title">
     <div className="auth-brand"><span className="pilot-mark" aria-hidden="true">P</span><div><h1 id="auth-title">Register your shop</h1><p>Create your Pilot owner account. You can add staff and assign their roles after signing in.</p></div></div>
+    {status === "loading" ? <p role="status" className="auth-help">Checking account registration…</p> : status === "closed" ? <div className="password-recovery-result" role="status"><p>New shop registration is not open yet. Please check back soon.</p><a className="primary-link" href="https://koshivasolutions.com/">Contact Koshiva Solutions</a></div> : status === "unavailable" ? <div><p role="alert" className="sync-error">We couldn’t check registration right now.</p><button type="button" className="primary-link" onClick={() => void checkStatus()}>Try again</button></div> : <form onSubmit={submit}>
     <label>Owner name<input name="ownerName" maxLength={160} autoComplete="name" required autoFocus/></label>
     <label>Shop name<input name="shopName" maxLength={160} autoComplete="organization" required/></label>
     <label>Email<input name="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={220} autoComplete="email" required/></label>
@@ -26,6 +34,7 @@ export default function RegisterPage() {
     <label>Password<input name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" required/><small>Use at least 12 characters.</small></label>
     {error && <p role="alert" className="sync-error">{error}</p>}
     <button className="primary-link" disabled={busy}><UserPlus size={18}/>{busy ? "Creating account..." : "Create shop account"}</button>
+    </form>}
     <p className="auth-switch">Already registered? <Link href="/login">Sign in</Link></p>
-  </form></main>;
+  </section></main>;
 }

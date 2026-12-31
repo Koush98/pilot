@@ -24,7 +24,7 @@ test("return replay, completed void and held void preserve retail history", asyn
   const product = await productResponse.json();
   expect((await request.post(`${api}/inventory/opening-stock`, { headers, data: { locationId: boot.locationId, warehouseId: boot.warehouseId, productId: product.id, quantity: 5, unitCost: 5 } })).ok()).toBeTruthy();
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
+  await page.getByLabel("Username or email", { exact: true }).fill("admin@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/pos$/);

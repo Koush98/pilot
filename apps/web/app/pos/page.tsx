@@ -9,6 +9,8 @@ import { CustomerSelector } from "../../components/customer-selector";
 import { Button, ErrorState } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
+type PendingSale = { body: Record<string, unknown>; tender: { method: string; amount: number; amountTendered: number; reference: null }[]; cart: CartLine[]; payments: { method: string; amount: string }[]; held: SaleResponse | null; heldUpdated: boolean; customerId: string; customerPhone: string };
+
 
 function displayCategoryName(name: string) {
   return name.trim().toLocaleLowerCase() === "nut bpolt" ? "nut bolt" : name;
@@ -51,12 +53,12 @@ export default function PosPage() {
   const receiptPreview = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const commandId = useRef("");
-  const savedHeld = useRef(false);
   const [recovering, setRecovering] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
   const [billOpen, setBillOpen] = useState(false);
-  const pending = useRef<{ body: Record<string, unknown>; tender: { method: string; amount: number; amountTendered: number; reference: null }[] } | null>(null);
+  const pending = useRef<PendingSale | null>(null);
+  const recoveryKey = useRef("");
   const [payments, setPayments] = useState([{ method: "Cash", amount: "" }]);
   const [checkoutError, setCheckoutError] = useState("");
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
@@ -71,17 +73,20 @@ export default function PosPage() {
   }, [payments, total]);
   const balanceDue = Math.max(0, Math.round((total - paidNow) * 100) / 100);
   const onCustomerPhoneChange = useCallback((phone: string) => setCustomerPhone(phone), []);
+  const currentStock = useMemo(() => new Map(stockBalances
+    .filter(balance => balance.warehouseId === context?.warehouseId)
+    .map(balance => [balance.productId, balance.quantityOnHand])), [stockBalances, context?.warehouseId]);
   const searchKey = `${query.trim().toLocaleLowerCase()}|${JSON.stringify(itemFilters)}`;
   const searchIsActive = Boolean(query.trim() || itemFilters.categoryId || itemFilters.unit || itemFilters.brand);
   const visibleProducts = useMemo(() => products.filter(product => {
     if (!inStockOnly || !product.isStockTracked) return true;
-    return stockBalances.some(balance => balance.productId === product.id && balance.warehouseId === context?.warehouseId && balance.quantityOnHand > 0);
-  }).slice(0, 5), [products, inStockOnly, stockBalances, context?.warehouseId]);
+    return (currentStock.get(product.id) ?? 0) > 0;
+  }).slice(0, 5), [products, inStockOnly, currentStock]);
   const quickStartProducts = useMemo(() => {
     const byId = new Map(products.map(product => [product.id, product]));
     const rankedIds = [...topSellerIds, ...recentIds, ...products.map(product => product.id)];
-    return [...new Set(rankedIds)].map(id => byId.get(id)).filter((item): item is ProductResponse => Boolean(item)).filter(item => !item.isStockTracked || stockBalances.some(balance => balance.productId === item.id && balance.warehouseId === context?.warehouseId && balance.quantityOnHand > 0)).slice(0, 6);
-  }, [products, topSellerIds, recentIds, stockBalances, context?.warehouseId]);
+    return [...new Set(rankedIds)].map(id => byId.get(id)).filter((item): item is ProductResponse => Boolean(item)).filter(item => !item.isStockTracked || (currentStock.get(item.id) ?? 0) > 0).slice(0, 6);
+  }, [products, topSellerIds, recentIds, currentStock]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +97,20 @@ export default function PosPage() {
       const savedId = localStorage.getItem("pilot-terminal:" + auth.tenantId);
       const selected = available.find(t => t.terminalId === savedId) ?? available[0];
       setClient(api); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setTaxes(taxList); setStockBalances(balances);
+      recoveryKey.current = `pilot-pending-sale:${auth.tenantId}`;
+      try {
+        const saved = sessionStorage.getItem(recoveryKey.current);
+        if (saved) {
+          const command = JSON.parse(saved) as PendingSale;
+          if (!command.body || !Array.isArray(command.tender) || !Array.isArray(command.cart) || !Array.isArray(command.payments)) throw new Error("Invalid pending sale");
+          pending.current = command; setCart(command.cart); setPayments(command.payments);
+          setActiveHeld(command.held); setCustomerId(command.customerId); setCustomerPhone(command.customerPhone); setRecovering(true);
+          setError("A previous bill may have been saved. Retry the same bill to check its result. Do not create another bill.");
+        }
+      } catch {
+        setRecovering(true);
+        setError("Saved bill recovery data cannot be read. Do not create another bill; contact support to reconcile it.");
+      }
       void api.productFilters().then(facets => { if (!cancelled) setProductFilters(facets); }).catch(() => { if (!cancelled) setError("Item filters could not be loaded. Reload billing to retry."); });
       void api.customerOptions().then(people => { if (!cancelled) setCustomerId(current => current || people.find(c => c.isWalkIn)?.id || ""); }).catch(() => { if (!cancelled) setError("Customers could not be loaded. Reload billing to retry."); });
       void api.sales("Held").then(holds => { if (!cancelled) setHeld(holds); }).catch(() => { if (!cancelled) setError("Held bills could not be loaded. Reload billing to retry."); });
@@ -132,7 +151,7 @@ export default function PosPage() {
         : [...lines, { ...product, quantity: 1, discount: 0, listPrice: product.price, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
     if (product.isStockTracked && (cart.find(line => line.id === product.id)?.quantity ?? 0) >= available) return false;
-    setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
+    if (!mobilePickerOpen) setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
     setSearchOpen(false); setReceipt(null);
     return true;
   }
@@ -153,7 +172,7 @@ export default function PosPage() {
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed"); }
   }
 
-  function clear() { setCart([]); setActiveHeld(null); commandId.current = ""; savedHeld.current = false; pending.current = null; setRecovering(false); setPayments([{ method: "Cash", amount: "" }]); setCheckoutError(""); }
+  function clear() { if (recoveryKey.current) sessionStorage.removeItem(recoveryKey.current); setCart([]); setActiveHeld(null); commandId.current = ""; pending.current = null; setRecovering(false); setPayments([{ method: "Cash", amount: "" }]); setCheckoutError(""); }
 
   function startNewBill() {
     clear();
@@ -182,33 +201,48 @@ export default function PosPage() {
       setCheckoutError("To leave a balance due, select an existing customer with a phone number or add a customer with both name and phone. No bill was saved.");
       return;
     }
-    submitting.current = true; setBusy(true); setError("");
-    setCheckoutError("");
     commandId.current ||= crypto.randomUUID();
+    const body = { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
+      lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
+    const tender = payments.map((p, index) => ({ amount: enteredAmounts[index], method: p.method, reference: null }))
+      .filter(p => p.method !== "Credit" && p.amount > 0).map(p => ({ method: p.method, amount: p.amount, amountTendered: p.amount, reference: null }));
+    const command: PendingSale = { body, tender, cart, payments, held: activeHeld, heldUpdated: false, customerId, customerPhone };
     try {
-      const body = pending.current?.body ?? { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
-        lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
-      const tender = pending.current?.tender ?? payments.map((p, index) => ({ amount: enteredAmounts[index], method: p.method, reference: null }))
-        .filter(p => p.method !== "Credit" && p.amount > 0).map(p => ({ method: p.method, amount: p.amount, amountTendered: p.amount, reference: p.reference }));
-      pending.current = { body, tender };
-      if (activeHeld && !savedHeld.current) { await client.updateHeldSale(activeHeld.id, body); savedHeld.current = true; }
-      const result = activeHeld
-        ? await client.completeHeldSale(activeHeld.id, { payments: tender })
-        : await client.completeSale({ ...body, payments: tender });
+      if (!recoveryKey.current) throw new Error("Recovery storage is unavailable.");
+      sessionStorage.setItem(recoveryKey.current, JSON.stringify(command));
+    } catch {
+      setError("This browser cannot safely save the bill for recovery. Check browser storage and try again. No bill was sent.");
+      return;
+    }
+    pending.current = command;
+    await transmit(command, false);
+  }
+
+  async function transmit(command: PendingSale, retry: boolean) {
+    if (!client || !context || submitting.current) return;
+    submitting.current = true; setBusy(true); setError(""); setCheckoutError("");
+    try {
+      if (command.held && !command.heldUpdated) {
+        await client.updateHeldSale(command.held.id, command.body);
+        command.heldUpdated = true;
+        sessionStorage.setItem(recoveryKey.current, JSON.stringify(command));
+      }
+      const result = command.held
+        ? await client.completeHeldSale(command.held.id, { payments: command.tender })
+        : await client.completeSale({ ...command.body, payments: command.tender });
       const sold = new Map<string, number>();
       for (const line of result.lines) sold.set(line.productId, (sold.get(line.productId) ?? 0) + line.quantity);
-      setStockBalances(current => current.map(balance => balance.warehouseId === context.warehouseId && sold.has(balance.productId)
+      if (!result.idempotentReplay) setStockBalances(current => current.map(balance => balance.warehouseId === context.warehouseId && sold.has(balance.productId)
         ? { ...balance, quantityOnHand: balance.quantityOnHand - sold.get(balance.productId)! } : balance));
-      clear();
-      setReceipt(result);
-      if (activeHeld) setHeld(current => current.filter(sale => sale.id !== activeHeld.id));
-      void client.sales("Held").then(setHeld).catch(() => setError("Sale saved. Refresh to update held carts."));
+      clear(); setReceipt(result);
+      if (command.held) setHeld(current => current.filter(sale => sale.id !== command.held!.id));
+      void client.balances().then(setStockBalances).catch(() => setError("Bill saved. Refresh to update stock."));
+      void client.sales("Held").then(setHeld).catch(() => setError("Bill saved. Refresh to update held bills."));
     } catch (e) {
-      if (e instanceof Error && "status" in e && Number(e.status) < 500) { pending.current = null; setRecovering(false); savedHeld.current = false; }
-      else setRecovering(true);
-      setError(e instanceof Error ? e.message : "Checkout failed");
-    }
-    finally { submitting.current = false; setBusy(false); }
+      const definitive = !retry && e instanceof Error && "status" in e && [400, 403, 404, 409, 422].includes(Number(e.status));
+      if (definitive) { sessionStorage.removeItem(recoveryKey.current); pending.current = null; setRecovering(false); setError(e.message); }
+      else { setRecovering(true); setError("The bill outcome is uncertain. Retry the same bill to check it; do not create another bill."); }
+    } finally { submitting.current = false; setBusy(false); }
   }
 
   function resume(sale: SaleResponse) {
@@ -238,7 +272,7 @@ export default function PosPage() {
   }, []);
 
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
-  const stockFor = (product: ProductResponse) => stockBalances.find(balance => balance.productId === product.id && balance.warehouseId === context?.warehouseId)?.quantityOnHand ?? 0;
+  const stockFor = (product: ProductResponse) => currentStock.get(product.id) ?? 0;
   const selectProduct = (product: ProductResponse) => { if (!add(product)) return; setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); const next = [product.id, ...recentIds.filter(id => id !== product.id)].slice(0, 5); setRecentIds(next); if (context) localStorage.setItem(`pilot-recent-items:${context.tenantId}`, JSON.stringify(next)); };
   const donePicking = () => { setMobilePickerOpen(false); setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); };
   const productTile = (product: ProductResponse, index: number) => {
@@ -249,7 +283,7 @@ export default function PosPage() {
   };
   return <main className={`pos${billOpen ? " bill-open" : ""}`}>
     <header className="pos-page-heading"><h1>Sell</h1><p>Press Enter to add top result · ↑ ↓ to move</p></header>
-    {error && <ErrorState message={error} onRetry={() => window.location.reload()} retryLabel="Reload billing" loading={busy} />}
+    {error && <ErrorState className="pos-recovery-alert" message={error} onRetry={recovering ? (pending.current ? () => { void transmit(pending.current!, true); } : undefined) : client ? () => setError("") : () => window.location.reload()} retryLabel={recovering ? "Retry same bill" : client ? "Dismiss" : "Reload billing"} loading={busy || (recovering && (!client || !context))} />}
     <section className="pos-workspace">
       <section className="pos-left">
         <section className="bill-search-panel" aria-label="Find items">

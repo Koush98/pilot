@@ -27,7 +27,7 @@ public sealed class PurchaseReceiptTests
         login.EnsureSuccessStatusCode();
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<LoginResponse>(json))!.AccessToken);
-        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap"))!;
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", json))!;
         var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
         var supplierResponse = await client.PostAsJsonAsync("/api/v1/suppliers", new { name = "Supplier", companyName = "Supplier", phone = (string?)null, address = "", openingBalance = 0, openingBalanceDirection = "Credit" });
         Assert.Equal(HttpStatusCode.Created, supplierResponse.StatusCode);

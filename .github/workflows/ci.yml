@@ -73,3 +73,140 @@ jobs:
         env:
           POSTGRES_TEST_ADMIN_CONNECTION_STRING: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres
         run: dotnet test tests/backend/Pos.Postgres.Tests/Pos.Postgres.Tests.csproj --configuration Release
+
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: commerce
+          POSTGRES_PASSWORD: commerce_dev_password
+          POSTGRES_DB: universal_commerce
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U commerce -d universal_commerce"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Build web runtime for browser tests
+        working-directory: apps/web
+        env:
+          POSTGRES_CONNECTION_STRING: Host=localhost;Port=5432;Database=universal_commerce;Username=commerce;Password=commerce_dev_password
+        run: npm run build
+      - name: Install Playwright Chromium
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+      - name: Run browser workflows
+        working-directory: apps/web
+        env:
+          CI: "true"
+          POSTGRES_CONNECTION_STRING: Host=localhost;Port=5432;Database=universal_commerce;Username=commerce;Password=commerce_dev_password
+        run: npm run test:e2e
+      - name: Preserve browser failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-traces
+          path: apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  package-linux:
+    needs: [web, backend, browser]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install and build standalone web runtime
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+      - name: Restore .NET tools and publish API
+        env:
+          POSTGRES_CONNECTION_STRING: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=postgres
+        run: |
+          dotnet tool restore
+          dotnet publish src/backend/Pos.Api/Pos.Api.csproj --configuration Release --runtime linux-x64 --self-contained false --output package/api
+          dotnet ef migrations bundle --project src/backend/Pos.Infrastructure/Pos.Infrastructure.csproj --startup-project src/backend/Pos.Api/Pos.Api.csproj --context CommerceDbContext --configuration Release --runtime linux-x64 --self-contained --output package/efbundle
+      - name: Apply packaged migrations twice and start Production API
+        shell: bash
+        env:
+          AUTH_SIGNING_KEY: ci-production-smoke-signing-key-32bytes-minimum
+          PLATFORM_ADMIN_KEY: ci-platform-key-for-production-smoke-only
+          PLATFORM_SECRET_ENCRYPTION_KEY: ci-platform-encryption-key-for-smoke-32bytes
+          PILOT_WEB_ORIGIN: https://pilot-smoke.example
+        run: |
+          set -euo pipefail
+          export PGPASSWORD=postgres
+          createdb -h 127.0.0.1 -U postgres pilot_bundle_smoke
+          export POSTGRES_CONNECTION_STRING='Host=127.0.0.1;Port=5432;Database=pilot_bundle_smoke;Username=postgres;Password=postgres'
+          ./package/efbundle
+          ./package/efbundle
+          ASPNETCORE_ENVIRONMENT=Production dotnet package/api/Pos.Api.dll --urls http://127.0.0.1:5088 > /tmp/pilot-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:5088/health/ready; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/pilot-api.log
+          exit 1
+      - name: Assemble versioned handoff package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package/web/.next
+          cp -a apps/web/.next/standalone/. package/web/
+          cp -a apps/web/.next/static package/web/.next/static
+          if [[ -d apps/web/public ]]; then cp -a apps/web/public package/web/public; fi
+          cp docs/DEPLOYMENT.md package/DEPLOYMENT.md
+          jq -n --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg repository "$GITHUB_REPOSITORY" '{commit:$commit,runId:$run,repository:$repository}' > package/manifest.json
+          tar -czf pilot-linux-x64.tar.gz -C package .
+          sha256sum pilot-linux-x64.tar.gz > pilot-linux-x64.tar.gz.sha256
+      - name: Upload tested Linux handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-linux-x64
+          path: |
+            pilot-linux-x64.tar.gz
+            pilot-linux-x64.tar.gz.sha256
+          retention-days: 14
+          if-no-files-found: error
