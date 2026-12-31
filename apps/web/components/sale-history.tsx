@@ -6,6 +6,7 @@ import { CustomerResponse, PagedResponse, SaleResponse, TerminalContextResponse,
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ReceiptView } from "./checkout";
 import { RetailCorrections } from "./retail-corrections";
+import { Sheet } from "./ui";
 
 export function SaleHistory({ client }: { client: ReturnType<typeof createClient> | null }) {
   const [result, setResult] = useState<PagedResponse<SaleResponse> | null>(null);
@@ -54,9 +55,8 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
     }
     setPage(1); setQuery(params.toString()); setMobileFiltersOpen(false);
   }
-  return <><div className="sales-history-heading"><h2>Sales History</h2><button type="button" className="sales-mobile-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</button></div><section className={`history-section${mobileFiltersOpen ? " sales-mobile-filters-open" : ""}`} id="sales">
-    {mobileFiltersOpen && <button type="button" className="sales-mobile-filter-backdrop" aria-label="Close sales filters" onClick={() => setMobileFiltersOpen(false)}/>}
-    <form className="history-filters" onSubmit={search}><div className="sales-mobile-filter-title"><strong>Filter sales</strong><button type="button" className="icon-button" aria-label="Close sales filters" onClick={() => setMobileFiltersOpen(false)}><X size={19}/></button></div><input name="invoice" aria-label="Invoice search" placeholder="Invoice"/>
+  return <><div className="sales-history-heading"><h2>Sales History</h2><button type="button" className="sales-mobile-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</button></div><section className="history-section" id="sales">
+    <form className="history-filters" onSubmit={search}><input name="invoice" aria-label="Invoice search" placeholder="Invoice"/>
       <label className="sales-date-filter"><span>From date</span><input name="fromUtc" aria-label="From date" type="datetime-local"/></label><label className="sales-date-filter"><span>To date</span><input name="toUtc" aria-label="To date" type="datetime-local"/></label>
       <select name="method" aria-label="Payment method filter"><option value="">All payments</option>{["Cash", "Upi", "Card", "Wallet", "Credit"].map(m => <option key={m}>{m}</option>)}</select>
       <select name="customerId" aria-label="Customer filter"><option value="">All customers</option>{customers.map(c => <option value={c.id} key={c.id}>{c.displayName}</option>)}</select>
@@ -70,11 +70,22 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
     })}</tbody></table></div>
     {result?.totalCount === 0 && <p>No sales found</p>}
     <div className="toolbar"><button className="icon-button" aria-label="Previous sales page" title="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={18}/></button><span>Showing {result?.items.length ? (page - 1) * result.pageSize + 1 : 0}–{result ? Math.min(page * result.pageSize, result.totalCount) : 0} of {result?.totalCount ?? 0} sales</span><button className="icon-button" aria-label="Next sales page" title="Next page" disabled={!result || page * result.pageSize >= result.totalCount} onClick={() => setPage(page + 1)}><ChevronRight size={18}/></button></div>
-    {selected && <div className="sales-receipt-shade" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
+  </section>
+  <Sheet open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filter sales" className="sales-filter-sheet" footer={<button type="submit" form="sales-mobile-filter-form" className="primary-link">Apply filters</button>}>
+    <form id="sales-mobile-filter-form" className="history-filters" onSubmit={search}>
+      <input name="invoice" aria-label="Invoice search" placeholder="Invoice"/>
+      <label className="sales-date-filter"><span>From date</span><input name="fromUtc" aria-label="From date" type="datetime-local"/></label><label className="sales-date-filter"><span>To date</span><input name="toUtc" aria-label="To date" type="datetime-local"/></label>
+      <select name="method" aria-label="Payment method filter"><option value="">All payments</option>{["Cash", "Upi", "Card", "Wallet", "Credit"].map(m => <option key={m}>{m}</option>)}</select>
+      <select name="customerId" aria-label="Customer filter"><option value="">All customers</option>{customers.map(c => <option value={c.id} key={c.id}>{c.displayName}</option>)}</select>
+      <select name="locationId" aria-label="Store filter"><option value="">All stores</option>{stores.map(store => <option value={store.id} key={store.id}>{store.name}</option>)}</select>
+      <select name="terminalId" aria-label="Terminal filter"><option value="">All terminals</option>{terminals.map(t => <option value={t.terminalId} key={t.terminalId}>{t.terminalName}</option>)}</select>
+    </form>
+  </Sheet>
+  {selected && <div className="sales-receipt-shade" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
       <section className="sales-receipt-dialog" role="dialog" aria-modal="true" aria-label={`Receipt ${selected.invoiceNumber}`}>
         <header className="sales-receipt-dialog-header"><div><strong>Sales receipt</strong><span>{selected.invoiceNumber}</span></div><button className="icon-button" type="button" aria-label="Close receipt" onClick={() => setSelected(null)}><X size={20}/></button></header>
         <div className="sales-receipt-dialog-content"><ReceiptView sale={selected}/>{client && <RetailCorrections key={selected.id} client={client} sale={selected}/>}</div>
       </section>
     </div>}
-  </section></>;
+  </>;
 }

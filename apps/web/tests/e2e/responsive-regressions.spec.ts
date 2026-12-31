@@ -138,9 +138,15 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       await page.screenshot({ path: resolve(screenshots, `reports-${viewport.width}x${viewport.height}.png`) });
 
       await page.goto("/sales");
-      if (viewport.width <= 720) await page.locator(".sales-mobile-filter-trigger").click();
-      await expect(page.getByLabel("From date", { exact: true })).toBeVisible();
-      await expect(page.getByLabel("To date", { exact: true })).toBeVisible();
+      if (viewport.width <= 720) {
+        await page.locator(".sales-mobile-filter-trigger").click();
+        const salesFilters = page.getByRole("dialog", { name: "Filter sales", exact: true });
+        await expect(salesFilters.getByLabel("From date", { exact: true })).toBeVisible();
+        await expect(salesFilters.getByLabel("To date", { exact: true })).toBeVisible();
+      } else {
+        await expect(page.getByLabel("From date", { exact: true })).toBeVisible();
+        await expect(page.getByLabel("To date", { exact: true })).toBeVisible();
+      }
       await expect(page.locator(".history-section#sales .table-scroll")).toBeVisible();
       const salesBody = page.locator(".history-section#sales tbody");
       await salesBody.evaluate(body => {
