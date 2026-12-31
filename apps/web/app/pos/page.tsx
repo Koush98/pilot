@@ -312,6 +312,14 @@ export default function PosPage() {
           requestAnimationFrame(() => mobileScanner.current?.focus());
         } else { scanner.current?.focus(); scanner.current?.select(); }
       }
+      if (event.key === "F8" && receipt) {
+        event.preventDefault();
+        document.querySelector<HTMLButtonElement>(".receipt-new-bill")?.click();
+      }
+      if (event.key === "F9" && receipt) {
+        event.preventDefault();
+        document.querySelector<HTMLButtonElement>(".receipt-actions .primary-link")?.click();
+      }
       if (event.key === "F4" && !receipt && cart.length > 0) {
         event.preventDefault();
         if (window.matchMedia("(max-width: 720px)").matches) setBillOpen(true);
@@ -333,7 +341,7 @@ export default function PosPage() {
     return <button className={`product-tile ${searchIsActive && index === highlightedIndex ? "active" : ""}`} key={product.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onPointerDown={event => event.preventDefault()} onClick={() => selectProduct(product)}><span>{product.name}</span><small>{[product.brand, displayRetailSize(product.size || product.type)].filter(Boolean).join(" · ")}</small><strong>{formatMoney(product.price)}</strong><em className={`stock-pill ${stockTone}`}>{stockText}</em></button>;
   };
   return <main className={`pos${billOpen ? " bill-open" : ""}`}>
-    <header className="pos-page-heading"><h1>Sell</h1><p>F2 Search · ↑ ↓ Select · Enter Add · Tab Next · F4 Payment</p></header>
+    <header className="pos-page-heading"><h1>Sell</h1><p>F2 Search · ↑ ↓ Select · Enter Add · Tab Next · F4 Payment · F8 New bill · F9 Print</p></header>
     {error && <div className="pos-recovery-alert"><ErrorState message={error} onRetry={recovering ? (pending.current ? () => { void transmit(pending.current!, true); } : undefined) : client ? () => { setError(""); setUnknownBarcode(""); } : () => window.location.reload()} retryLabel={recovering ? "Retry same bill" : client ? "Dismiss" : "Reload billing"} loading={busy || (recovering && (!client || !context))} />{unknownBarcode && <a className="secondary-link" href={`/items?barcode=${encodeURIComponent(unknownBarcode)}`} target="_blank" rel="noopener noreferrer">Add item in a new tab</a>}</div>}
     <span className="barcode-scan-status" role="status" aria-live="polite">{scanStatus}</span>
     <section className="pos-workspace">
