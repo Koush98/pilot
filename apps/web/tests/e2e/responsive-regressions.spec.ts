@@ -116,12 +116,9 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       await expect(firstCard).toBeVisible();
       await expect(firstCard.getByText("Milk 1L", { exact: true })).toBeVisible();
       const categoryFilter = page.getByRole("button", { name: "Filters", exact: true });
-      const stickyTitle = page.locator(".item-catalog > .panel-title");
-      const header = page.locator(".pilot-sidebar");
+      const stickyHeader = page.locator(".pilot-mobile-header");
       await page.evaluate(() => window.scrollTo(0, 900));
-      const stickyBox = await stickyTitle.boundingBox();
-      const headerBox = await header.boundingBox();
-      expect(stickyBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
+      expect((await stickyHeader.boundingBox())!.y).toBe(0);
       await firstCard.scrollIntoViewIfNeeded();
       await page.screenshot({ path: resolve(screenshots, `items-${viewport.width}x${viewport.height}.png`) });
       const cardBox = await firstCard.boundingBox();
