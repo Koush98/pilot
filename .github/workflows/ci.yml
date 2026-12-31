@@ -191,6 +191,56 @@ jobs:
           done
           cat /tmp/pilot-api.log
           exit 1
+      - name: Rehearse backup and restore of migrated database
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PGPASSWORD=postgres
+          export PGSERVICEFILE="$RUNNER_TEMP/pilot-services.conf"
+          cat > "$PGSERVICEFILE" <<'SERVICES'
+          [ci_source]
+          host=127.0.0.1
+          user=postgres
+          dbname=pilot_bundle_smoke
+          [ci_restore]
+          host=127.0.0.1
+          user=postgres
+          dbname=postgres
+          SERVICES
+          chmod 600 "$PGSERVICEFILE"
+          export PILOT_BACKUP_PG_SERVICE=ci_source PILOT_BACKUP_DIR="$RUNNER_TEMP/pilot-backups"
+          export PILOT_RESTORE_ADMIN_SERVICE=ci_restore PILOT_RESTORE_CONFIRM_ISOLATED=YES
+          # Fixed synthetic tenant/payment/audit records exercise real data preservation.
+          psql -h 127.0.0.1 -U postgres -d pilot_bundle_smoke -X -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO tenants ("Id","Name","Status","CreatedAtUtc") VALUES
+            ('11111111-1111-1111-1111-111111111101','Restore fixture A','Active',now()),
+            ('11111111-1111-1111-1111-111111111102','Restore fixture B','Active',now());
+          INSERT INTO portal_payments ("Id","TenantId","Amount","Currency","Method","Status","Reference","CreatedAtUtc","BillingIntervalMonths") VALUES
+            ('22222222-2222-2222-2222-222222222201','11111111-1111-1111-1111-111111111101',399.99,'INR','UPI','Paid','CI-RESTORE-A',now(),1),
+            ('22222222-2222-2222-2222-222222222202','11111111-1111-1111-1111-111111111102',1250.50,'INR','UPI','Paid','CI-RESTORE-B',now(),1);
+          INSERT INTO audit_logs ("Id","TenantId","Action","EntityName","EntityId","OccurredAtUtc","CreatedAtUtc","UpdatedAtUtc","Version","AfterJson") VALUES
+            ('33333333-3333-3333-3333-333333333301','11111111-1111-1111-1111-111111111101','FixturePayment','portal_payments','22222222-2222-2222-2222-222222222201',now(),now(),now(),1,'{"amount":399.99}');
+          SQL
+          # Compare full ordered fixture data, not only counts. The CI source is quiescent.
+          fingerprint() {
+            psql "$1" -X -A -t -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'tenant',count(*),md5(string_agg(row_to_json(t)::text,',' ORDER BY "Id")) FROM tenants t
+          UNION ALL SELECT 'payment',count(*),md5(string_agg(row_to_json(t)::text,',' ORDER BY "Id")) FROM portal_payments t
+          UNION ALL SELECT 'audit',count(*),md5(string_agg(row_to_json(t)::text,',' ORDER BY "Id")) FROM audit_logs t;
+          SQL
+          }
+          source="$(fingerprint 'service=ci_source')"
+          backup="$(bash deploy/linux/backup-postgres.sh)"
+          result="$(bash deploy/linux/restore-rehearsal.sh "$backup")"
+          printf '%s\n' "$result"
+          restored_db="$(sed -n 's/^Rehearsal passed: database=\([^ ]*\).*/\1/p' <<< "$result")"
+          [[ "$restored_db" =~ ^pilot_restore_[a-z0-9_]+$ ]]
+          [[ "$(fingerprint "service=ci_restore dbname=$restored_db")" == "$source" ]]
+          printf 'corrupt' >> "$backup"
+          if bash deploy/linux/restore-rehearsal.sh "$backup"; then
+            echo 'Corrupted backup was accepted' >&2
+            exit 1
+          fi
       - name: Assemble versioned handoff package
         shell: bash
         run: |
