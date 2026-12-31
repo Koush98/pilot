@@ -29,12 +29,12 @@ Review `pilot.nginx.conf` against the existing Hostinger site configuration, rep
 ## Preflight And Rollout
 
 1. Verify CI success, exact commit, artifact provenance, checksum (`sha256sum --check pilot-linux-x64.tar.gz.sha256`) and approved manifest. Stage into a new versioned release directory with `bash ops/stage-release.sh pilot-linux-x64.tar.gz FULL_APPROVED_SHA /opt/pilot/releases` from the verified operations scripts. It checks the checksum, archive paths, manifest and required runtime files; it never switches `current`, restarts services or applies migrations. Requires GNU coreutils, jq and Python 3.12+ (or a supported backport of tar extraction filters).
-2. Back up PostgreSQL, confirm restore has been tested, and stop writes/enter a maintenance window. Test the migration bundle against a restored staging copy first, using separate DDL credentials from the application role.
+2. Test the migration bundle against a restored staging copy first, using separate DDL credentials from the application role. Enter maintenance mode, block new writes (including background workers and webhooks), drain in-flight writes, stop both application services, then take and verify a final PostgreSQL backup. Record the backup and previous release identity before applying migrations. Keep maintenance mode enabled throughout rollout and rollback.
 3. Before the operational-hardening upgrade, find ambiguous emails with `SELECT lower("Email"), count(*) FROM users GROUP BY lower("Email") HAVING count(*) > 1;`. Resolve ownership explicitly; the migration intentionally fails rather than silently merging accounts. New ManageUsers/ViewAudit grants are copied once from existing ManageSettings roles. Review these grants before exposing administration.
 4. Inject ConnectionStrings__Postgres for the DDL identity, run `./efbundle` from the extracted directory, check success and migration history, then remove that elevated secret from the migration process. Do not pass connection strings with `--connection`. The design-time factory reads ConnectionStrings__Postgres or POSTGRES_CONNECTION_STRING. Application startup does not apply production migrations.
-5. Start API with `dotnet api/Pos.Api.dll --urls http://127.0.0.1:5088`. Start Next with `HOSTNAME=127.0.0.1 PORT=3000 node web/server.js`. Supply service-manager environment/secret configuration; run as non-root with least filesystem privileges.
+5. With both services stopped, atomically switch the release pointer to the staged candidate after checking its full manifest and the existing pointer. Coordinate all pointer changes with the same release lock (`/opt/pilot/.release.lock`); do not change the pointer manually during another release operation. Start the API and web through their verified systemd units referencing `/opt/pilot/current`. Supply the service-manager environment/secret configuration; run as non-root with least filesystem privileges.
 6. Verify API `/health/ready` directly on loopback, HTTPS `/login`, static assets and same-origin API calls. Smoke test a designated non-production merchant account: sign in, role denial, audit filters, terminal selection and a controlled checkout. Never create a financial test sale in a live merchant's books without authorization.
-7. Switch the proxy/release pointer, monitor error rate, readiness, audit entries, outbox backlog and sync cursor progress. Confirm old account sessions are invalid after reset/disable and permission revocation takes effect. Record actor, commit, migration, backup and rollout evidence outside the application as operational records.
+7. Only after health and application smoke checks succeed, reopen traffic/writes and monitor error rate, readiness, audit entries, outbox backlog and sync cursor progress. Confirm old account sessions are invalid after reset/disable and permission revocation takes effect. Record actor, commit, migration, backup and rollout evidence outside the application as operational records.
 
 ## PostgreSQL Backups And Restore Rehearsal
 
@@ -56,7 +56,27 @@ In CI, the migrated disposable database receives two synthetic tenant/payment ro
 
 ## Failure And Rollback
 
-Keep the previous release and backup until acceptance. Run `bash ops/rollback-preflight.sh /opt/pilot CURRENT_SHA VETTED_PREVIOUS_SHA` to verify the current symlink and previous release artifacts without changing either. This is not a guarantee of schema compatibility. If migration fails, do not switch binaries; inspect diagnostics and keep writes stopped. Never automatically run down migrations on live financial data. For additive-compatible application regressions, stop/drain new workers and restore an explicitly vetted previous binary against the upgraded schema, then smoke test and monitor.
+Keep the previous release and backup until acceptance. Use a trusted copy of the candidate operations scripts outside the `current` pointer, and pass **full 40-character commit SHAs** even if the physical release directory uses a shorter commit prefix. The preflight requires one unambiguous previous directory, a matching trusted CI manifest (commit, repository and run ID), nonempty API/runtime/web/marketing entry files, and no escaping required-file links. It fails closed for legacy releases with missing manifests: obtain a verified previous artifact or separately establish its provenance and completeness with the operator before approving the release. Do not invent a CI manifest for an unverified legacy build.
+
+This is not a guarantee of schema compatibility. If migration fails, do not switch binaries; inspect diagnostics and keep writes stopped. Never automatically run down migrations on live financial data. Before rollout, actually start the vetted older binaries against a migrated copy of the database and verify readiness, authorization, and critical POS/accounting flows. If this compatibility test fails, prefer a forward fix rather than application rollback.
+
+For an additive-compatible application regression, follow the guarded pointer-only procedure after explicit approval. Use the real, verified Hostinger service names/configuration; the commands below assume the provided templates. Check that systemd units actually reference `/opt/pilot/current`, that nginx serves the expected release, that any separate workers are drained, and that maintenance mode prevents traffic and writes. The script itself does not stop/start services or change PostgreSQL.
+
+```bash
+# Run from the verified candidate ops directory (not /opt/pilot/current/ops).
+bash rollback-preflight.sh /opt/pilot "$CURRENT_SHA" "$PREVIOUS_SHA"
+# Only after explicit approval, compatibility checks, maintenance mode and drain:
+sudo systemctl stop pilot-web.service pilot-api.service
+sudo bash rollback-release.sh /opt/pilot "$CURRENT_SHA" "$PREVIOUS_SHA" --confirm-reviewed-and-drained
+sudo systemctl start pilot-api.service
+curl --fail --retry 10 --retry-connrefused --retry-delay 2 --connect-timeout 3 --max-time 10 http://127.0.0.1:5088/health/ready
+sudo systemctl start pilot-web.service
+curl --fail --retry 10 --retry-connrefused --retry-delay 2 --connect-timeout 3 --max-time 10 http://127.0.0.1:3000/login
+```
+
+Run these steps individually and **stop on any error**. The switch helper refuses if either unit is not loaded/inactive, locks against concurrent cooperating pointer changes, rechecks the expected pointer, and atomically renames the replacement symlink. It leaves both services stopped. Check service status, logs, external HTTPS routes and controlled merchant smoke tests before reopening writes. If the older binary fails to start or pass health checks, keep maintenance mode enabled, stop both services, and obtain operator approval before switching back or applying a forward fix. Do not restore a database automatically.
+
+CI exercises the guarded switch and switch-back on disposable distinct release fixtures with mocked systemd state, and runs the read-only preflight against staged CI package contents. These checks are not an actual VPS rollback rehearsal or a proof of compatibility with historical database schemas.
 
 Do not roll back to pre-Milestone-4 authentication code after credential revocation: old code ignores credential versions and trusts token permissions. Prefer a forward fix; rotate the signing key if all sessions must be revoked. A database restore requires reconciliation of all sales accepted since the backup and merchant approval; it is not a routine automated rollback. Preserve immutable sales, ledgers and audit history.
 

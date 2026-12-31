@@ -31,6 +31,9 @@ jobs:
       - name: Test public marketing routes
         run: python3 apps/marketing/scripts/test-pages.py
 
+      - name: Test rollback release safety and atomic pointer switching
+        run: bash deploy/linux/test-rollback.sh
+
       - name: Build static-export compatibility target
         working-directory: apps/web
         env:
