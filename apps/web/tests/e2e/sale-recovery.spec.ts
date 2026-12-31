@@ -107,3 +107,28 @@ test("a rate-limited checkout retains its transaction for retry", async ({ page 
   expect((await retryRequest).postData()).toBe(original);
   await expect(page.getByRole("region", { name: "Receipt preview" })).toBeVisible();
 });
+
+test("offline cash bill is durable and receives its invoice only after reconnect", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/login");
+  await page.getByLabel("Username or email").fill("admin@example.test");
+  await page.getByLabel("Password").fill("ChangeMe123!");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/pos$/);
+  await page.getByRole("button", { name: /Search items to add to bill/ }).click();
+  await expect(page.getByRole("button", { name: /Milk 1L/ })).toBeVisible();
+  await page.getByRole("button", { name: /Milk 1L/ }).click();
+  await page.getByRole("button", { name: /Done · 1 item/ }).click();
+  await context.setOffline(true);
+  await expect(page.getByRole("status").filter({hasText:"Offline:"})).toBeVisible();
+  await page.getByRole("button", { name: "Save bill", exact: true }).click();
+  await expect(page.getByText(/Provisional bill saved on this device/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Receipt preview" })).toHaveCount(0);
+  // Session recovery is not the source of truth: remove the tab-local copies.
+  await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("pilot-pending-sale:")).forEach(k => sessionStorage.removeItem(k)));
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Retry same bill" })).toBeVisible();
+  await page.getByRole("button", { name: "Retry same bill" }).click();
+  await expect(page.getByRole("region", { name: "Receipt preview" })).toBeVisible();
+});

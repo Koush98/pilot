@@ -7,6 +7,7 @@ import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, SaleR
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
 import { Cart, CartLine, PaymentPanel, ReceiptView } from "../../components/checkout";
 import { CustomerSelector } from "../../components/customer-selector";
+import { SaleScope, readPendingSale, savePendingSale, replacePendingSale, removePendingSale, withSaleLock } from "../../lib/offline-queue";
 import { Button, ErrorState } from "../../components/ui";
 
 type Client = ReturnType<typeof createClient>;
@@ -49,6 +50,7 @@ export default function PosPage() {
   const [focusQuantity, setFocusQuantity] = useState({ id: "", token: 0 });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recoveryReady, setRecoveryReady] = useState(false);
   const scanner = useRef<HTMLInputElement>(null);
   const mobileScanner = useRef<HTMLInputElement>(null);
   const receiptPreview = useRef<HTMLDivElement>(null);
@@ -65,6 +67,12 @@ export default function PosPage() {
   const [billOpen, setBillOpen] = useState(false);
   const pending = useRef<PendingSale | null>(null);
   const recoveryKey = useRef("");
+  const recoveryScope = useRef<SaleScope | null>(null);
+  const [online, setOnline] = useState(true);
+  const [offlineQueued, setOfflineQueued] = useState(false);
+  const walkInId = useRef("");
+  const cachedProducts = useRef(new Map<string, ProductResponse>());
+  useEffect(() => { const refresh = () => setOnline(navigator.onLine); refresh(); window.addEventListener("online", refresh); window.addEventListener("offline", refresh); return () => { window.removeEventListener("online", refresh); window.removeEventListener("offline", refresh); }; }, []);
   const [payments, setPayments] = useState([{ method: "Cash", amount: "" }]);
   const [checkoutError, setCheckoutError] = useState("");
   useEffect(() => { if (!scanStatus) return; const timer = window.setTimeout(() => setScanStatus(""), 2500); return () => window.clearTimeout(timer); }, [scanStatus]);
@@ -104,13 +112,20 @@ export default function PosPage() {
       const savedId = localStorage.getItem("pilot-terminal:" + auth.tenantId);
       const selected = available.find(t => t.terminalId === savedId) ?? available[0];
       setClient(api); setContext(selected ? { ...boot, ...selected } : null); setTerminals(available); setProducts([]); setTaxes(taxList); setStockBalances(balances);
-      recoveryKey.current = `pilot-pending-sale:${auth.tenantId}`;
+      recoveryKey.current = `pilot-pending-sale:${auth.tenantId}:${auth.userId}:${selected?.terminalId ?? ""}`;
+      if (!selected) return;
+      recoveryScope.current = { tenantId: auth.tenantId, terminalId: selected.terminalId, userId: auth.userId };
       try {
-        const saved = sessionStorage.getItem(recoveryKey.current);
+        const durable = await readPendingSale(recoveryScope.current);
+        const legacy = sessionStorage.getItem(`pilot-pending-sale:${auth.tenantId}`);
+        if (legacy && !durable) throw new Error("Legacy recovery requires manual reconciliation");
+        const saved = durable?.payload;
+        if (!durable && sessionStorage.getItem(recoveryKey.current)) sessionStorage.removeItem(recoveryKey.current);
         if (saved) {
           const command = JSON.parse(saved) as PendingSale;
           if (!command.body || !Array.isArray(command.tender) || !Array.isArray(command.cart) || !Array.isArray(command.payments)) throw new Error("Invalid pending sale");
-          pending.current = command; setCart(command.cart); setPayments(command.payments);
+          if (command.body.terminalId !== selected.terminalId) throw new Error("Pending bill belongs to another terminal");
+          pending.current = command; setOfflineQueued(Boolean(durable)); setCart(command.cart); setPayments(command.payments);
           setActiveHeld(command.held); setCustomerId(command.customerId); setCustomerPhone(command.customerPhone); setRecovering(true);
           setError("A previous bill may have been saved. Retry the same bill to check its result. Do not create another bill.");
         }
@@ -118,8 +133,9 @@ export default function PosPage() {
         setRecovering(true);
         setError("Saved bill recovery data cannot be read. Do not create another bill; contact support to reconcile it.");
       }
+      setRecoveryReady(true);
       void api.productFilters().then(facets => { if (!cancelled) setProductFilters(facets); }).catch(() => { if (!cancelled) setError("Item filters could not be loaded. Reload billing to retry."); });
-      void api.customerOptions().then(people => { if (!cancelled) setCustomerId(current => current || people.find(c => c.isWalkIn)?.id || ""); }).catch(() => { if (!cancelled) setError("Customers could not be loaded. Reload billing to retry."); });
+      void api.customerOptions().then(people => { if (!cancelled) { walkInId.current = people.find(c => c.isWalkIn)?.id || ""; setCustomerId(current => current || walkInId.current); } }).catch(() => { if (!cancelled) setError("Customers could not be loaded. Reload billing to retry."); });
       void api.sales("Held").then(holds => { if (!cancelled) setHeld(holds); }).catch(() => { if (!cancelled) setError("Held bills could not be loaded. Reload billing to retry."); });
       void api.report().then(todayReport => { if (!cancelled) setTopSellerIds(todayReport.topSellingProducts.map(item => item.productId)); }).catch(() => { /* Top sellers are optional; billing remains available. */ });
       try { setRecentIds((JSON.parse(localStorage.getItem(`pilot-recent-items:${auth.tenantId}`) ?? "[]") as unknown[]).filter((id): id is string => typeof id === "string").slice(0, 5)); } catch { setRecentIds([]); }
@@ -130,9 +146,14 @@ export default function PosPage() {
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    const timer = setTimeout(() => client.productSearch(query.trim(), itemFilters).then(result => { if (!cancelled) { setProducts(result.items); setResultCount(result.totalCount); setMatchedSearchKey(searchKey); setHighlightedIndex(0); } }).catch(e => { if (!cancelled) setError(e.message); }), 100);
+    if (!online) {
+      const normalized = query.trim().toLowerCase();
+      const matches = [...cachedProducts.current.values()].filter(p => (!itemFilters.categoryId || p.categoryId === itemFilters.categoryId) && (!itemFilters.brand || p.brand === itemFilters.brand) && (!itemFilters.unit || p.unitOfMeasure === itemFilters.unit) && (!normalized || [p.name,p.sku,p.barcode,p.brand,p.size,p.type].some(v => v?.toLowerCase().includes(normalized))));
+      setProducts(matches); setResultCount(matches.length); setMatchedSearchKey(searchKey); setHighlightedIndex(0); return;
+    }
+    const timer = setTimeout(() => client.productSearch(query.trim(), itemFilters).then(result => { if (!cancelled) { result.items.forEach(item => cachedProducts.current.set(item.id, item)); setProducts(result.items); setResultCount(result.totalCount); setMatchedSearchKey(searchKey); setHighlightedIndex(0); } }).catch(e => { if (!cancelled) setError(e.message); }), 100);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [client, query, itemFilters, searchIsActive, searchKey]);
+  }, [client, query, itemFilters, searchIsActive, searchKey, online]);
 
   useEffect(() => {
     if (!receipt) return;
@@ -140,7 +161,7 @@ export default function PosPage() {
   }, [receipt]);
 
   function add(product: ProductResponse, focusAfterAdd = true): boolean {
-    if (busy || recovering) return false;
+    if (busy || recovering || !recoveryReady) return false;
     const available = stockFor(product);
     if (product.isStockTracked && available <= 0) {
       setError(`${product.name} is out of stock at this store and cannot be added.`);
@@ -171,7 +192,8 @@ export default function PosPage() {
     setScanStatus("");
     barcodeQueue.current = barcodeQueue.current.then(async () => {
       try {
-        const product = await api.productByBarcode(value);
+        const product = online ? await api.productByBarcode(value) : [...cachedProducts.current.values()].find(p => p.barcode === value);
+        if (product) cachedProducts.current.set(product.id, product);
         if (!product) { setUnknownBarcode(value); setError(`Barcode ${value} was not found. Check it or add a new item.`); return; }
         setUnknownBarcode("");
         if (add(product, false)) setScanStatus(`${product.name} added to the bill.`);
@@ -191,7 +213,7 @@ export default function PosPage() {
         return;
       }
       const currentKey = `${code.toLocaleLowerCase()}|${JSON.stringify(itemFilters)}`;
-      const results = matchedSearchKey === currentKey ? products : await client.products(code, itemFilters);
+      const results = matchedSearchKey === currentKey || !online ? products : await client.products(code, itemFilters);
       const normalized = code.toLocaleLowerCase();
       const exact = results.filter(item => [item.name, item.sku, item.brand, item.size, item.type, item.description, item.hsnSac ?? "", item.barcode ?? ""]
         .some(value => value.trim().toLocaleLowerCase() === normalized));
@@ -202,7 +224,7 @@ export default function PosPage() {
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed"); }
   }
 
-  function clear() { if (recoveryKey.current) sessionStorage.removeItem(recoveryKey.current); setCart([]); setActiveHeld(null); commandId.current = ""; pending.current = null; setRecovering(false); setPayments([{ method: "Cash", amount: "" }]); setCheckoutError(""); }
+  function clear() { if (recoveryKey.current) { try { sessionStorage.removeItem(recoveryKey.current); } catch { /* durable storage is authoritative */ } } setCart([]); setActiveHeld(null); commandId.current = ""; pending.current = null; setRecovering(false); setOfflineQueued(false); setPayments([{ method: "Cash", amount: "" }]); setCheckoutError(""); }
 
   function startNewBill() {
     clear();
@@ -215,7 +237,7 @@ export default function PosPage() {
   }
 
   async function submit() {
-    if (!client || !context || submitting.current || cart.length === 0) return;
+    if (!client || !context || submitting.current || cart.length === 0 || !recoveryScope.current || !recoveryReady || recovering) return;
     const enteredAmounts = payments.map(payment => payment.amount.trim() === "" ? (payments.length === 1 ? total : 0) : Number(payment.amount));
     if (enteredAmounts.some(amount => !Number.isFinite(amount) || amount < 0)) {
       setCheckoutError("Enter a valid payment amount of zero or more.");
@@ -231,54 +253,89 @@ export default function PosPage() {
       setCheckoutError("To leave a balance due, select an existing customer with a phone number or add a customer with both name and phone. No bill was saved.");
       return;
     }
+    const offlineAtSave = !navigator.onLine;
+    if (offlineAtSave && (activeHeld || (customerId && customerId !== walkInId.current) || dueNow > 0 || payments.some(p => p.method !== "Cash"))) { setCheckoutError("Offline checkout supports only fully paid walk-in cash bills. Reconnect for credit, other payments or held bills."); return; }
     commandId.current ||= crypto.randomUUID();
     const body = { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
+      ...(!activeHeld ? { expectedGrandTotal: total } : {}),
       lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.packageQuantity ? { packageQuantity: l.packageQuantity, expectedPackageFactor: l.expectedPackageFactor } : {}), ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
     const tender = payments.map((p, index) => ({ amount: enteredAmounts[index], method: p.method, reference: null }))
       .filter(p => p.method !== "Credit" && p.amount > 0).map(p => ({ method: p.method, amount: p.amount, amountTendered: p.amount, reference: null }));
-    const command: PendingSale = { body, tender, cart, payments, held: activeHeld, heldUpdated: false, customerId, customerPhone };
+    const command: PendingSale = { body, tender, cart, payments, held: activeHeld, heldUpdated: false, customerId, customerPhone: "" };
+    const scope = recoveryScope.current;
+    submitting.current = true; setBusy(true);
     try {
-      if (!recoveryKey.current) throw new Error("Recovery storage is unavailable.");
-      sessionStorage.setItem(recoveryKey.current, JSON.stringify(command));
-    } catch {
-      setError("This browser cannot safely save the bill for recovery. Check browser storage and try again. No bill was sent.");
+      await withSaleLock(scope, async () => {
+        const existing = await readPendingSale(scope);
+        if (existing) throw new Error("A saved bill already exists. Reload this terminal to reconcile it.");
+        if (!recoveryKey.current) throw new Error("Recovery storage is unavailable.");
+        sessionStorage.setItem(recoveryKey.current, JSON.stringify(command));
+        try { await savePendingSale({ scope, commandId: String(body.clientGeneratedId), createdAt: new Date().toISOString(), payload: JSON.stringify(command) }); }
+        catch (e) { sessionStorage.removeItem(recoveryKey.current); throw e; }
+        pending.current = command;
+        setOfflineQueued(offlineAtSave);
+        setRecovering(true);
+      });
+    } catch (e) {
+      setError("This browser cannot safely save the bill for recovery. " + (e instanceof Error ? e.message + " " : "") + "No bill was sent.");
       return;
-    }
-    pending.current = command;
+    } finally { submitting.current = false; setBusy(false); }
+    if (offlineAtSave) { setError("Provisional bill saved on this device. Not a tax invoice. Reconnect and retry to finalize before starting a new bill."); return; }
     await transmit(command, false);
   }
 
   async function transmit(command: PendingSale, retry: boolean) {
-    if (!client || !context || submitting.current) return;
+    const scope = recoveryScope.current;
+    if (!client || !context || !scope || submitting.current || !navigator.onLine) return;
     submitting.current = true; setBusy(true); setError(""); setCheckoutError("");
     try {
-      if (command.held && !command.heldUpdated) {
-        await client.updateHeldSale(command.held.id, command.body);
-        command.heldUpdated = true;
-        sessionStorage.setItem(recoveryKey.current, JSON.stringify(command));
-      }
-      const result = command.held
-        ? await client.completeHeldSale(command.held.id, { payments: command.tender })
-        : await client.completeSale({ ...command.body, payments: command.tender });
-      const sold = new Map<string, number>();
-      for (const line of result.lines) sold.set(line.productId, (sold.get(line.productId) ?? 0) + line.quantity);
-      if (!result.idempotentReplay) setStockBalances(current => current.map(balance => balance.warehouseId === context.warehouseId && sold.has(balance.productId)
-        ? { ...balance, quantityOnHand: balance.quantityOnHand - sold.get(balance.productId)! } : balance));
-      clear(); setReceipt(result);
-      if (command.held) setHeld(current => current.filter(sale => sale.id !== command.held!.id));
-      void client.balances().then(setStockBalances).catch(() => setError("Bill saved. Refresh to update stock."));
-      void client.sales("Held").then(setHeld).catch(() => setError("Bill saved. Refresh to update held bills."));
+      await withSaleLock(scope, async () => {
+        const stored = await readPendingSale(scope);
+        if (!stored || stored.commandId !== String(command.body.clientGeneratedId)) throw new Error("Saved command changed in another tab. Reload and reconcile.");
+        // Revalidate the current identity and authorization before replay.
+        const auth = await login();
+        if (auth.tenantId !== scope.tenantId || auth.userId !== scope.userId || command.body.terminalId !== scope.terminalId) throw new Error("Sign in as the original cashier and terminal to retry this bill.");
+        const api = createClient(auth.accessToken);
+        if (command.held && !command.heldUpdated) {
+          await api.updateHeldSale(command.held.id, command.body);
+          command.heldUpdated = true;
+          await replacePendingSale({ ...stored, payload: JSON.stringify(command) });
+          sessionStorage.setItem(recoveryKey.current, JSON.stringify(command));
+        }
+        let result: SaleResponse;
+        try {
+          result = command.held
+            ? await api.completeHeldSale(command.held.id, { payments: command.tender })
+            : await api.completeSale({ ...command.body, payments: command.tender });
+        } catch (e) {
+          if (!retry && !command.held && e instanceof Error && "status" in e && [400,403,404,409,422].includes(Number(e.status))) {
+            await removePendingSale(scope); sessionStorage.removeItem(recoveryKey.current); pending.current = null; commandId.current = ""; setRecovering(false); setOfflineQueued(false); setError(e.message); return;
+          }
+          throw e;
+        }
+        await removePendingSale(scope);
+        const sold = new Map<string, number>();
+        for (const line of result.lines) sold.set(line.productId, (sold.get(line.productId) ?? 0) + line.quantity);
+        if (!result.idempotentReplay) setStockBalances(current => current.map(balance => balance.warehouseId === context.warehouseId && sold.has(balance.productId)
+          ? { ...balance, quantityOnHand: balance.quantityOnHand - sold.get(balance.productId)! } : balance));
+        clear(); setReceipt(result);
+        if (command.held) setHeld(current => current.filter(sale => sale.id !== command.held!.id));
+        void api.balances().then(setStockBalances).catch(() => setError("Bill saved. Refresh to update stock."));
+        void api.sales("Held").then(setHeld).catch(() => setError("Bill saved. Refresh to update held bills."));
+      });
     } catch (e) {
-      const definitive = !retry && e instanceof Error && "status" in e && [400, 403, 404, 409, 422].includes(Number(e.status));
-      if (definitive) { sessionStorage.removeItem(recoveryKey.current); pending.current = null; setRecovering(false); setError(e.message); }
-      else { setRecovering(true); setError("The bill outcome is uncertain. Retry the same bill to check it; do not create another bill."); }
+      // Never discard an ambiguous or rejected durable command automatically.
+      setRecovering(true);
+      setError("The bill is still pending. Retry the same bill to check its result; do not create another bill. " + (e instanceof Error ? e.message : ""));
     } finally { submitting.current = false; setBusy(false); }
   }
 
   function resume(sale: SaleResponse) {
+    if (recovering || !online) { setError("Reconnect and reconcile any pending bill before resuming."); return; }
     if (cart.length) { setError("Save or remove the items in the current bill first."); return; }
     setActiveHeld(sale); setCustomerId(sale.customerId ?? ""); setReceipt(null);
     const terminal = terminals.find(t => t.terminalId === sale.terminalId);
+    if (terminal && terminal.terminalId !== recoveryScope.current?.terminalId) { setActiveHeld(null); setError("Choose the original terminal before resuming this bill."); return; }
     if (context && terminal) setContext({ ...context, ...terminal });
     setCart(sale.lines.map(l => ({
       id: l.productId, name: l.productName, sku: l.sku, barcode: l.barcode, price: l.unitPrice,
@@ -342,7 +399,8 @@ export default function PosPage() {
   };
   return <main className={`pos${billOpen ? " bill-open" : ""}`}>
     <header className="pos-page-heading"><h1>Sell</h1><p>F2 Search · ↑ ↓ Select · Enter Add · Tab Next · F4 Payment · F8 New bill · F9 Print</p></header>
-    {error && <div className="pos-recovery-alert"><ErrorState message={error} onRetry={recovering ? (pending.current ? () => { void transmit(pending.current!, true); } : undefined) : client ? () => { setError(""); setUnknownBarcode(""); } : () => window.location.reload()} retryLabel={recovering ? "Retry same bill" : client ? "Dismiss" : "Reload billing"} loading={busy || (recovering && (!client || !context))} />{unknownBarcode && <a className="secondary-link" href={`/items?barcode=${encodeURIComponent(unknownBarcode)}`} target="_blank" rel="noopener noreferrer">Add item in a new tab</a>}</div>}
+    {(!online || offlineQueued) && <p role="status">{offlineQueued ? `Provisional bill pending synchronization; not a tax invoice. Pending total: ${formatMoney(total)}.` : "Offline: only previously loaded products and fully paid cash bills are available."}</p>}
+    {error && <div className="pos-recovery-alert"><ErrorState message={error} onRetry={recovering ? (pending.current ? () => { void transmit(pending.current!, true); } : undefined) : client ? () => { setError(""); setUnknownBarcode(""); } : () => window.location.reload()} retryLabel={recovering ? "Retry same bill" : client ? "Dismiss" : "Reload billing"} loading={busy || (recovering && (!client || !context || !online))} />{unknownBarcode && <a className="secondary-link" href={`/items?barcode=${encodeURIComponent(unknownBarcode)}`} target="_blank" rel="noopener noreferrer">Add item in a new tab</a>}</div>}
     <span className="barcode-scan-status" role="status" aria-live="polite">{scanStatus}</span>
     <section className="pos-workspace">
       <section className="pos-left">
@@ -379,7 +437,7 @@ export default function PosPage() {
         {!receipt && <div className="bill-foot" id="bill-payment-area">
           <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div><strong>{formatMoney(total)}</strong></div>
           {!activeHeld && cart.length > 0 && <details className="bill-tax"><summary>Tax and amount details</summary><span>Items {formatMoney(totals.subtotal)} · Discount {formatMoney(totals.discountTotal)} · Taxable {formatMoney(totals.taxableAmount)}</span></details>}
-          <PaymentPanel payments={payments} onChange={next => { setPayments(next); setCheckoutError(""); }} total={total} paid={paidNow} balanceDue={balanceDue} disabled={busy || recovering} onSave={() => submit()} saveDisabled={busy || recovering || !client || cart.length === 0} saving={busy} error={checkoutError}/>
+          <PaymentPanel payments={payments} onChange={next => { setPayments(next); setCheckoutError(""); }} total={total} paid={paidNow} balanceDue={balanceDue} disabled={busy || recovering} onSave={() => submit()} saveDisabled={busy || recovering || !recoveryReady || !client || cart.length === 0} saving={busy} error={checkoutError}/>
         </div>}
       </section>
     </section>
