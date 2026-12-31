@@ -134,7 +134,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       await expect(reportTabs).toBeVisible();
       await reportTabs.getByRole("button", { name: /Stock Current quantity by item and store/ }).click();
       await expect(page.getByText("Current stock lines", { exact: true })).toBeVisible();
-      await expect(page.locator(".report-table-desktop")).toBeVisible();
+      await expect(page.getByRole("region", { name: "Current stock table", exact: true })).toBeVisible();
       await page.screenshot({ path: resolve(screenshots, `reports-${viewport.width}x${viewport.height}.png`) });
 
       await page.goto("/sales");
