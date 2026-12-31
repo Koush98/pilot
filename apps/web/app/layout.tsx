@@ -5,6 +5,7 @@ import { AppFrame } from "../components/app-frame";
 export const metadata: Metadata = {
   title: { default: "Pilot POS", template: "%s · Pilot POS" },
   description: "Retail POS core for Pilot POS",
+  robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/pilot-icon.svg", apple: "/pilot-icon.svg" }
 };
