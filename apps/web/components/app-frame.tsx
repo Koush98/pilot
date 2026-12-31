@@ -57,7 +57,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   const [shopContext, setShopContext] = useState<TerminalContextResponse | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebarNav = useRef<HTMLElement>(null);
-  const publicPage = pathname === "/home" || pathname === "/login" || pathname === "/register" || pathname === "/forgot-password" || pathname === "/support" || pathname === "/platform-admin";
+  const publicPage = ["/home","/demo","/pricing","/hardware-shop-billing-software","/electrical-shop-billing-software","/sanitary-shop-billing-software","/paint-shop-billing-software"].includes(pathname) || pathname === "/login" || pathname === "/register" || pathname === "/forgot-password" || pathname === "/support" || pathname === "/platform-admin";
   useEffect(() => { setDrawerOpen(false); }, [pathname]);
   useEffect(() => {
     if (publicPage) return;
