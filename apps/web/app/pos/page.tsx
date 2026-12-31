@@ -300,6 +300,27 @@ export default function PosPage() {
     if (window.matchMedia("(min-width: 721px)").matches) scanner.current?.focus();
   }, []);
 
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (busy || recovering || cameraOpen || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (event.key === "F2" && !receipt) {
+        event.preventDefault();
+        if (window.matchMedia("(max-width: 720px)").matches) {
+          setMobilePickerOpen(true);
+          requestAnimationFrame(() => mobileScanner.current?.focus());
+        } else { scanner.current?.focus(); scanner.current?.select(); }
+      }
+      if (event.key === "F4" && !receipt && cart.length > 0) {
+        event.preventDefault();
+        if (window.matchMedia("(max-width: 720px)").matches) setBillOpen(true);
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#bill-payment-area input:not([readonly]):not([disabled])')?.focus());
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [busy, recovering, cameraOpen, receipt, cart.length]);
+
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const stockFor = (product: ProductResponse) => currentStock.get(product.id) ?? 0;
   const selectProduct = (product: ProductResponse) => { if (!add(product)) return; setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); const next = [product.id, ...recentIds.filter(id => id !== product.id)].slice(0, 5); setRecentIds(next); if (context) localStorage.setItem(`pilot-recent-items:${context.tenantId}`, JSON.stringify(next)); };
@@ -311,7 +332,7 @@ export default function PosPage() {
     return <button className={`product-tile ${searchIsActive && index === highlightedIndex ? "active" : ""}`} key={product.id} disabled={busy || recovering} onMouseEnter={() => setHighlightedIndex(index)} onPointerDown={event => event.preventDefault()} onClick={() => selectProduct(product)}><span>{product.name}</span><small>{[product.brand, displayRetailSize(product.size || product.type)].filter(Boolean).join(" · ")}</small><strong>{formatMoney(product.price)}</strong><em className={`stock-pill ${stockTone}`}>{stockText}</em></button>;
   };
   return <main className={`pos${billOpen ? " bill-open" : ""}`}>
-    <header className="pos-page-heading"><h1>Sell</h1><p>Press Enter to add top result · ↑ ↓ to move</p></header>
+    <header className="pos-page-heading"><h1>Sell</h1><p>F2 Search · ↑ ↓ Select · Enter Add · Tab Next · F4 Payment</p></header>
     {error && <div className="pos-recovery-alert"><ErrorState message={error} onRetry={recovering ? (pending.current ? () => { void transmit(pending.current!, true); } : undefined) : client ? () => { setError(""); setUnknownBarcode(""); } : () => window.location.reload()} retryLabel={recovering ? "Retry same bill" : client ? "Dismiss" : "Reload billing"} loading={busy || (recovering && (!client || !context))} />{unknownBarcode && <a className="secondary-link" href={`/items?barcode=${encodeURIComponent(unknownBarcode)}`} target="_blank" rel="noopener noreferrer">Add item in a new tab</a>}</div>}
     <span className="barcode-scan-status" role="status" aria-live="polite">{scanStatus}</span>
     <section className="pos-workspace">
@@ -319,7 +340,7 @@ export default function PosPage() {
         <section className="bill-search-panel" aria-label="Find items">
           <div className="bill-item-search" data-search-open={searchOpen} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSearchOpen(false); }}>
             <form className="scan-box" onSubmit={scan}><Search size={20}/><input id="billing-item-query" ref={scanner} value={query} onFocus={() => setSearchOpen(true)} onChange={e => { setSearchOpen(true); setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} onKeyDown={e => {
-              if (!products.length) return;
+              if (!visibleProducts.length) return;
               if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, visibleProducts.length - 1)); }
               if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex(i => Math.max(i - 1, 0)); }
             }} aria-label="Scan barcode or search product" placeholder="Search name, brand, SKU or barcode" disabled={busy}/><button type="button" aria-label="Clear item search" onClick={() => { setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); scanner.current?.focus(); }}><X size={18}/></button></form>
