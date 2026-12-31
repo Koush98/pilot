@@ -476,6 +476,135 @@ public sealed class PostgresRetailFlowTests
     }
 
     [Fact]
+    public async Task Parallel_identical_checkout_commands_persist_exactly_one_sale_and_inventory_debit()
+    {
+        await using var factory = await PostgresTestAppFactory.CreateAsync();
+        using var client = await AuthenticatedClientAsync(factory);
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
+        var product = await CreateProductWithStockAsync(client, boot, "RETRY", 10, 4);
+        var commandId = Guid.NewGuid();
+        var request = new CompleteSaleRequest(boot.LocationId, boot.TerminalId, null, commandId,
+            [new CompleteSaleLineRequest(product.Id, 1, 0)],
+            [new CompleteSalePaymentRequest(PaymentMethod.Cash, 10, 10, null)]);
+
+        async Task<SaleResponse> CompleteAsync()
+        {
+            using var response = await client.PostAsJsonAsync("/api/v1/sales/complete", request, JsonOptions);
+            Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+            return (await response.Content.ReadFromJsonAsync<SaleResponse>(JsonOptions))!;
+        }
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => CompleteAsync()));
+        var sale = Assert.Single(results, x => !x.IdempotentReplay);
+        Assert.All(results, x =>
+        {
+            Assert.Equal(sale.Id, x.Id);
+            Assert.Equal(sale.InvoiceNumber, x.InvoiceNumber);
+            Assert.Equal(sale.GrandTotal, x.GrandTotal);
+        });
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.Equal(1, await db.Sales.CountAsync(x => x.TenantId == boot.TenantId && x.ClientGeneratedId == commandId));
+        Assert.Equal(1, await db.Payments.CountAsync(x => x.SaleId == sale.Id));
+        Assert.Equal(1, await db.SaleLines.CountAsync(x => x.SaleId == sale.Id));
+        Assert.Equal(1, await db.InventoryTransactions.CountAsync(x => x.SourceDocumentId == sale.Id && x.SourceDocumentType == "Sale"));
+        Assert.Equal(3m, await db.InventoryTransactions.Where(x => x.TenantId == boot.TenantId && x.ProductId == product.Id).SumAsync(x => x.QuantityDelta));
+        Assert.Equal(1, await db.AuditLogs.CountAsync(x => x.EntityId == sale.Id && x.Action == "SaleCompleted"));
+    }
+
+    [Fact]
+    public async Task Independent_tenants_can_checkout_with_same_command_id_without_leaking_sales_or_stock()
+    {
+        await using var factory = await PostgresTestAppFactory.CreateAsync();
+        using var first = await AuthenticatedClientAsync(factory);
+        const string otherEmail = "billing-isolation@example.test";
+        const string otherPassword = "ChangeMe123!";
+        // Register through the same application service used by public signup. The
+        // test host leaves public signup disabled, just as production does.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var auth = scope.ServiceProvider.GetRequiredService<AuthService>();
+            await auth.RegisterAsync(new RegisterRequest("Other Owner", otherEmail, otherPassword, "Other shop", "19"), CancellationToken.None);
+        }
+        using var second = await AuthenticatedClientAsync(factory, otherEmail);
+        var bootA = (await first.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
+        var bootB = (await second.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
+        Assert.NotEqual(bootA.TenantId, bootB.TenantId);
+
+        var productA = await CreateProductWithStockAsync(first, bootA, "ISOLATION-A", 10, 3);
+        Guid categoryB;
+        Guid taxB;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+            categoryB = await db.Categories.Where(x => x.TenantId == bootB.TenantId).Select(x => x.Id).SingleAsync();
+            taxB = await db.TaxCategories.Where(x => x.TenantId == bootB.TenantId && x.Rate == 0).Select(x => x.Id).SingleAsync();
+        }
+        using var productResponse = await second.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest(categoryB, taxB, "Tenant B item", "ISOLATION-B", null, "0000", "pc", 15, "INR", true), JsonOptions);
+        productResponse.EnsureSuccessStatusCode();
+        var productB = (await productResponse.Content.ReadFromJsonAsync<ProductResponse>(JsonOptions))!;
+        using var opening = await second.PostAsJsonAsync("/api/v1/inventory/opening-stock",
+            new OpeningStockRequest(bootB.LocationId, bootB.WarehouseId, productB.Id, 3, 10), JsonOptions);
+        opening.EnsureSuccessStatusCode();
+        using var customerResponse = await second.PostAsJsonAsync("/api/v1/customers",
+            new CreateCustomerRequest("Tenant B private buyer", "+919900000002", null, null, "19", 0), JsonOptions);
+        customerResponse.EnsureSuccessStatusCode();
+        var customerB = (await customerResponse.Content.ReadFromJsonAsync<CustomerResponse>(JsonOptions))!;
+
+        var commandId = Guid.NewGuid();
+        var requestA = new CompleteSaleRequest(bootA.LocationId, bootA.TerminalId, null, commandId,
+            [new CompleteSaleLineRequest(productA.Id, 1, 0)], [new CompleteSalePaymentRequest(PaymentMethod.Cash, 10, 10, null)]);
+        var requestB = new CompleteSaleRequest(bootB.LocationId, bootB.TerminalId, customerB.Id, commandId,
+            [new CompleteSaleLineRequest(productB.Id, 1, 0)], [new CompleteSalePaymentRequest(PaymentMethod.Cash, 15, 15, null)]);
+
+        // Test each foreign reference independently with a fresh command so a
+        // previously completed idempotent command cannot mask a failed check.
+        foreach (var invalid in new[]
+        {
+            requestA with { LocationId = bootB.LocationId, ClientGeneratedId = Guid.NewGuid() },
+            requestA with { TerminalId = bootB.TerminalId, ClientGeneratedId = Guid.NewGuid() },
+            requestA with { CustomerId = customerB.Id, ClientGeneratedId = Guid.NewGuid() },
+            requestA with { Lines = [new CompleteSaleLineRequest(productB.Id, 1, 0)], ClientGeneratedId = Guid.NewGuid() }
+        })
+        {
+            using var response = await first.PostAsJsonAsync("/api/v1/sales/complete", invalid, JsonOptions);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        var responses = await Task.WhenAll(
+            first.PostAsJsonAsync("/api/v1/sales/complete", requestA, JsonOptions),
+            second.PostAsJsonAsync("/api/v1/sales/complete", requestB, JsonOptions));
+        foreach (var response in responses)
+            Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var saleA = (await responses[0].Content.ReadFromJsonAsync<SaleResponse>(JsonOptions))!;
+        var saleB = (await responses[1].Content.ReadFromJsonAsync<SaleResponse>(JsonOptions))!;
+        Assert.NotEqual(saleA.Id, saleB.Id);
+        Assert.False(saleA.IdempotentReplay);
+        Assert.False(saleB.IdempotentReplay);
+
+        var historyA = await first.GetFromJsonAsync<PagedResponse<SaleResponse>>("/api/v1/sales/history", JsonOptions);
+        var historyB = await second.GetFromJsonAsync<PagedResponse<SaleResponse>>("/api/v1/sales/history", JsonOptions);
+        Assert.Equal(saleA.Id, Assert.Single(historyA!.Items).Id);
+        Assert.Equal(saleB.Id, Assert.Single(historyB!.Items).Id);
+        var summaryA = await first.GetFromJsonAsync<JsonElement>("/api/v1/sales/history/summary");
+        var summaryB = await second.GetFromJsonAsync<JsonElement>("/api/v1/sales/history/summary");
+        Assert.Equal(10m, summaryA.GetProperty("salesTotal").GetDecimal());
+        Assert.Equal(15m, summaryB.GetProperty("salesTotal").GetDecimal());
+        using var foreignCorrection = await first.GetAsync($"/api/v1/sales/{saleB.Id}/corrections");
+        Assert.Equal(HttpStatusCode.NotFound, foreignCorrection.StatusCode);
+
+        await using var verify = factory.Services.CreateAsyncScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.Equal(2, await dbVerify.Sales.CountAsync());
+        Assert.Equal(1, await dbVerify.Sales.CountAsync(x => x.TenantId == bootA.TenantId && x.ClientGeneratedId == commandId));
+        Assert.Equal(1, await dbVerify.Sales.CountAsync(x => x.TenantId == bootB.TenantId && x.ClientGeneratedId == commandId));
+        Assert.Equal(2m, await dbVerify.InventoryTransactions.Where(x => x.TenantId == bootA.TenantId && x.ProductId == productA.Id).SumAsync(x => x.QuantityDelta));
+        Assert.Equal(2m, await dbVerify.InventoryTransactions.Where(x => x.TenantId == bootB.TenantId && x.ProductId == productB.Id).SumAsync(x => x.QuantityDelta));
+    }
+
+    [Fact]
     public async Task Tenant_scoped_reads_and_catalog_references_reject_other_tenant_data()
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();
