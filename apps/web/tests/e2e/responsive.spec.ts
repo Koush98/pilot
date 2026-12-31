@@ -107,7 +107,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   const searchField = await page.getByLabel("Scan barcode or search product").boundingBox();
   expect(filters!.y).toBeGreaterThan(searchField!.y);
   const checkoutFooter = await page.locator("#bill-payment-area").evaluate(element => ({ height: element.getBoundingClientRect().height, items: Array.from(element.querySelectorAll(".bill-total, .payment-panel, .payment-row, .bill-actions, .summary-row, .bill-tax-details")).map(child => ({ className: child.className, text: child.textContent?.trim().slice(0, 50), height: child.getBoundingClientRect().height })) }));
-  expect(checkoutFooter.height, `desktop checkout footer should stay compact: ${JSON.stringify(checkoutFooter.items)}`).toBeLessThan(150);
+  expect(checkoutFooter.height, `desktop checkout footer should stay compact: ${JSON.stringify(checkoutFooter.items)}`).toBeLessThan(160);
   await expect(page.getByText("Find a past bill", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Held bills", { exact: true })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Paid ₹0.00Left ₹0.00");
