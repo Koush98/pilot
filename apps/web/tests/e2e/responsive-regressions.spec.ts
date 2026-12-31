@@ -216,6 +216,9 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   if (await operations.getAttribute("aria-expanded") !== "true") await operations.click();
   const menuLinkBox = await mobileMenu.getByRole("link", { name: "Items", exact: true }).boundingBox();
   expect(menuLinkBox).not.toBeNull();
-  const menuTopmost = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest("#pilot-sidebar-navigation")), { x: menuLinkBox!.x + menuLinkBox!.width / 2, y: menuLinkBox!.y + menuLinkBox!.height / 2 });
-  expect(menuTopmost).toBeTruthy();
+  await expect.poll(async () => {
+    const box = await mobileMenu.getByRole("link", { name: "Items", exact: true }).boundingBox();
+    if (!box) return false;
+    return page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest("#pilot-sidebar-navigation")), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  }).toBeTruthy();
 });
