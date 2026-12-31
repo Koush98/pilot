@@ -36,5 +36,6 @@ export default function RegisterPage() {
     <button className="primary-link" disabled={busy}><UserPlus size={18}/>{busy ? "Creating account..." : "Create shop account"}</button>
     </form>}
     <p className="auth-switch">Already registered? <Link href="/login">Sign in</Link></p>
+    <p className="auth-switch">Questions or feedback? <Link href="/support">Contact Pilot support</Link></p>
   </section></main>;
 }

@@ -26,5 +26,6 @@ export default function LoginPage() {
     <p className="auth-help">Enter your username or email and password to sign in.</p>
     <button className="primary-link" disabled={busy}><LogIn size={18}/>{busy ? "Signing in…" : "Sign in"}</button>
     <p className="auth-switch">New to Pilot? <Link href="/register">Register your shop</Link></p>
+    <p className="auth-switch">Need help? <Link href="/support">Visit support</Link></p>
   </form></main>;
 }

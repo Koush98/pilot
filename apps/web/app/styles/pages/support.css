@@ -1,0 +1,44 @@
+.support-page { min-height: 100dvh; padding: 22px max(20px,calc((100vw - 1120px)/2)); background: #f4f7fb; color: #192943; }
+.support-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 46px; }
+.support-back, .support-brand { display: inline-flex; align-items: center; gap: 9px; color: #52627a; text-decoration: none; font-size: 13px; font-weight: 650; }
+.support-brand { color: #172642; font-size: 15px; }
+.support-brand .pilot-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: #214f9f; color: #fff; font-size: 18px; font-weight: 800; }
+.support-layout { display: grid; grid-template-columns: minmax(0,.85fr) minmax(420px,1.15fr); align-items: start; gap: clamp(36px,7vw,88px); max-width: 1120px; margin: clamp(38px,8vh,84px) auto 50px; }
+.support-intro { padding-top: 18px; }
+.support-kicker, .support-form-kicker { display: inline-flex; align-items: center; gap: 7px; color: #345b9d; font-size: 11px; font-weight: 800; letter-spacing: .11em; }
+.support-intro h1 { max-width: 520px; margin: 17px 0 12px; color: #14223b; font-size: clamp(34px,5vw,52px); line-height: 1.05; letter-spacing: -.045em; }
+.support-intro > p { max-width: 470px; margin: 0; color: #62718a; font-size: 16px; line-height: 1.65; }
+.support-contact-card { display: flex; align-items: flex-start; gap: 13px; max-width: 460px; margin-top: 26px; padding: 15px; border: 1px solid #dfe7f1; border-radius: 14px; background: #fff; }
+.support-contact-icon { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 12px; background: #edf3ff; color: #2856a3; }
+.support-contact-card > div { display: grid; gap: 4px; min-width: 0; }
+.support-contact-card strong { color: #24354f; font-size: 13px; }
+.support-contact-card a { width: fit-content; color: #2352a0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.support-contact-card small { color: #79869a; font-size: 12px; line-height: 1.45; }
+.support-form { display: grid; gap: 15px; padding: clamp(20px,3.3vw,32px); border: 1px solid #e0e7f0; border-radius: 18px; background: #fff; box-shadow: 0 14px 46px rgba(25,45,78,.08); }
+.support-form h2 { margin: 7px 0 3px; color: #172641; font-size: 23px; letter-spacing: -.025em; }
+.support-form > div:first-child > p { margin: 0; color: #77849a; font-size: 13px; }
+.support-form label { display: grid; gap: 6px; min-width: 0; color: #34445e; font-size: 12px; font-weight: 700; }
+.support-form input, .support-form select, .support-form textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #d8e1ed; border-radius: 10px; outline: none; background: #fbfcfe; color: #1d2b43; font: inherit; font-size: 14px; }
+.support-form textarea { min-height: 132px; resize: vertical; line-height: 1.5; }
+.support-form input:focus, .support-form select:focus, .support-form textarea:focus { border-color: #4a78c7; box-shadow: 0 0 0 3px rgba(56,104,181,.13); }
+.support-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.support-optional { color: #8290a4; font-size: 11px; font-weight: 500; }
+.support-form .primary-link { justify-content: center; min-height: 46px; border: 0; border-radius: 10px; cursor: pointer; font-size: 14px; }
+.support-form-note { color: #7a8799; font-size: 11px; line-height: 1.45; text-align: center; }
+.support-footer { display: flex; justify-content: space-between; max-width: 1120px; margin: 0 auto; padding: 18px 0; border-top: 1px solid #dfe6f0; color: #7d899b; font-size: 12px; }
+.support-footer a { color: #315b9d; font-weight: 700; }
+@media (max-width: 760px) {
+  .support-page { padding: 14px 15px calc(18px + env(safe-area-inset-bottom)); }
+  .support-layout { grid-template-columns: minmax(0,1fr); gap: 24px; margin: 34px auto 34px; }
+  .support-intro { padding-top: 0; }
+  .support-intro h1 { margin-top: 12px; font-size: 36px; }
+  .support-intro > p { font-size: 14px; }
+  .support-contact-card { margin-top: 13px; padding: 12px; }
+  .support-form { gap: 13px; padding: 18px 15px; border-radius: 15px; }
+  .support-form h2 { font-size: 21px; }
+  .support-form-grid { grid-template-columns: minmax(0,1fr); gap: 13px; }
+  .support-form input, .support-form select, .support-form textarea { min-height: 46px; font-size: 16px; }
+  .support-form textarea { min-height: 126px; }
+  .support-form .primary-link { min-height: 48px; }
+  .support-footer { gap: 12px; font-size: 11px; }
+}

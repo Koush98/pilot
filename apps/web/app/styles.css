@@ -12,6 +12,7 @@
 @import "./styles/pages/platform-admin.css";
 @import "./styles/pages/subscription.css";
 @import "./styles/pages/platform-admin-payments.css";
+@import "./styles/pages/support.css";
 
 /* Keep page headers consistent with the compact Items page pattern. */
 main :is(.workspace, .admin-workspace) > .page-header {
