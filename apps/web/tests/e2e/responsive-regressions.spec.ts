@@ -23,10 +23,11 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   await expect(page).toHaveURL(/\/pos$/);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const seedSearch = page.getByLabel("Scan barcode or search product");
-  await seedSearch.fill("MILK-1L");
-  await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
-  await seedSearch.press("Enter");
+  await page.getByRole("button", { name: /Search items to add to bill/ }).click();
+  const seedPicker = page.getByRole("dialog", { name: "Search items to add to bill" });
+  await seedPicker.getByLabel("Search bill items").fill("MILK-1L");
+  await seedPicker.getByRole("button", { name: /Milk/ }).first().click();
+  await seedPicker.getByRole("button", { name: /Done · 1 item/ }).click();
   await page.getByRole("spinbutton", { name: "Quantity Milk 1L", exact: true }).press("Enter");
   await page.getByRole("textbox", { name: "Price Milk 1L", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Pay", exact: true }).click();
@@ -37,26 +38,25 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto("/pos");
-    const search = page.getByLabel("Scan barcode or search product");
-    const filters = page.getByRole("group", { name: "Filter items by category, brand or stock" });
     if (viewport.width <= 720) {
       const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
-      const filtersBox = await page.getByLabel("Filter by category").boundingBox();
-      expect(Math.abs(customerBox!.y - filtersBox!.y)).toBeLessThanOrEqual(1);
       expect(customerBox!.width).toBeGreaterThanOrEqual(96);
-      await expect(filters.getByRole("button", { name: "In stock" })).toBeHidden();
+      await expect(page.getByRole("button", { name: /Search items to add to bill/ })).toBeVisible();
       await expect(page.locator(".product-results.search-open")).toBeHidden();
+      await page.getByRole("button", { name: /Search items to add to bill/ }).click();
+      const picker = page.getByRole("dialog", { name: "Search items to add to bill" });
+      await picker.getByLabel("Search bill items").fill("MILK-1L");
+      const milk = picker.locator(".product-tile").filter({ hasText: "Milk" }).first();
+      await expect(milk).toBeVisible();
+      await milk.click();
+      await picker.getByRole("button", { name: /Done · 1 item/ }).click();
+    } else {
+      const search = page.getByLabel("Scan barcode or search product");
+      await search.fill("MILK-1L");
+      const milk = page.locator(".product-results.search-open .product-tile").filter({ hasText: "Milk" }).first();
+      await expect(milk).toBeVisible();
+      await search.press("Enter");
     }
-    await search.fill("MILK-1L");
-    const milk = page.locator(".product-results.search-open .product-tile").filter({ hasText: "Milk" }).first();
-    await expect(milk).toBeVisible();
-    if (viewport.width <= 720) {
-      const customerBox = await page.locator(".mobile-bill-customer-controls").getByLabel("Customer", { exact: true }).boundingBox();
-      const filtersBox = await page.getByLabel("Filter by category").boundingBox();
-      expect(Math.abs(customerBox!.y - filtersBox!.y)).toBeLessThanOrEqual(1);
-    }
-    await search.press("Enter");
-    await expect(page.locator(".product-results.search-open")).toBeHidden();
     const line = page.locator(".bill-row:not(.bill-row-head)").first();
     const lineName = line.locator(".bill-row-item strong");
     await expect(lineName).toBeVisible();
@@ -201,9 +201,11 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/pos");
-  const mobileSearch = page.getByLabel("Scan barcode or search product");
-  await mobileSearch.fill("Milk");
-  await expect(page.locator(".product-results.search-open")).toBeVisible();
+  await page.getByRole("button", { name: /Search items to add to bill/ }).click();
+  const mobilePicker = page.getByRole("dialog", { name: "Search items to add to bill" });
+  await mobilePicker.getByLabel("Search bill items").fill("Milk");
+  await expect(mobilePicker.locator(".product-tile").filter({ hasText: "Milk" }).first()).toBeVisible();
+  await mobilePicker.locator(".mobile-picker-sheet header").getByRole("button", { name: "Close item search" }).click();
   await page.getByRole("button", { name: "Add customer", exact: true }).click();
   const customerDialog = page.getByRole("dialog", { name: "Add customer", exact: true });
   await expect(customerDialog).toBeVisible();

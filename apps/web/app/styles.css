@@ -1378,3 +1378,9 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
 
 /* Keep checkout errors and recovery actions above the fixed mobile bill. */
 .pos .pos-recovery-alert { position: fixed; z-index: 800; top: calc(60px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 24px)); box-shadow: 0 8px 30px #10254a33; }
+
+/* Phone navigation uses the compact header and drawer; hide the older bottom bar. */
+@media screen and (max-width: 720px) {
+  .pilot-mobile-nav { display: none !important; }
+  .app-frame:not(.public-frame) > .app-main { padding-bottom: 0 !important; }
+}

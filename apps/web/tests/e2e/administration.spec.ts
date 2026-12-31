@@ -18,7 +18,7 @@ test("administration persists users and roles, reviews audit and immediately rev
   await signIn(page, "admin@example.test", "ChangeMe123!");
   await page.goto("/administration");
   await page.getByRole("tab", { name: "Roles", exact: true }).click();
-  await page.getByRole("button", { name: "New role", exact: true }).click();
+  await page.getByRole("button", { name: "Add role", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(roleName);
   await dialog.getByRole("checkbox", { name: "ViewAudit", exact: true }).check();

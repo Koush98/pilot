@@ -23,11 +23,21 @@ test("capture requested billing, items and reports viewport references", async (
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto("/pos");
-    const search = page.getByRole("textbox", { name: "Scan barcode or search product" });
-    await search.fill("MILK-1L");
-    const product = page.locator(".product-results.search-open .product-tile").filter({ hasText: "Milk" }).first();
-    await expect(product).toBeVisible();
-    await product.click();
+    if (viewport.width <= 720) {
+      await page.getByRole("button", { name: /Search items to add to bill/ }).click();
+      const picker = page.getByRole("dialog", { name: "Search items to add to bill" });
+      await picker.getByLabel("Search bill items").fill("MILK-1L");
+      const product = picker.locator(".product-tile").filter({ hasText: "Milk" }).first();
+      await expect(product).toBeVisible();
+      await product.click();
+      await picker.getByRole("button", { name: /Done · 1 item/ }).click();
+    } else {
+      const search = page.getByLabel("Scan barcode or search product");
+      await search.fill("MILK-1L");
+      const product = page.locator(".product-results.search-open .product-tile").filter({ hasText: "Milk" }).first();
+      await expect(product).toBeVisible();
+      await product.click();
+    }
     await page.screenshot({ path: resolve(output, `pos-${viewport.width}x${viewport.height}.png`), fullPage: true });
     await expect.poll(() => page.locator("body").evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(15);
     const inputFontSize = await page.locator("input:not([type=checkbox]):not([type=radio]):not([type=file])").first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize));
