@@ -233,7 +233,7 @@ export default function PosPage() {
     }
     commandId.current ||= crypto.randomUUID();
     const body = { locationId: context.locationId, terminalId: context.terminalId, customerId: customerId || null, clientGeneratedId: activeHeld?.clientGeneratedId ?? commandId.current,
-      lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
+      lines: cart.map(l => ({ productId: l.id, quantity: l.quantity, discountAmount: l.discount, ...(l.packageQuantity ? { packageQuantity: l.packageQuantity, expectedPackageFactor: l.expectedPackageFactor } : {}), ...(l.price !== l.listPrice ? { unitPrice: l.price } : {}) })) };
     const tender = payments.map((p, index) => ({ amount: enteredAmounts[index], method: p.method, reference: null }))
       .filter(p => p.method !== "Credit" && p.amount > 0).map(p => ({ method: p.method, amount: p.amount, amountTendered: p.amount, reference: null }));
     const command: PendingSale = { body, tender, cart, payments, held: activeHeld, heldUpdated: false, customerId, customerPhone };
@@ -282,9 +282,9 @@ export default function PosPage() {
     if (context && terminal) setContext({ ...context, ...terminal });
     setCart(sale.lines.map(l => ({
       id: l.productId, name: l.productName, sku: l.sku, barcode: l.barcode, price: l.unitPrice,
-      brand: "", size: "", type: "", description: "", buyingPrice: 0, unitMultiple: 1,
+      brand: "", size: "", type: "", description: "", buyingPrice: 0, unitMultiple: l.packageFactor ?? 1,
       categoryId: "", taxCategoryId: "", hsnSac: null, unitOfMeasure: "", currency: sale.currency, isStockTracked: true, isActive: true,
-      quantity: l.quantity, discount: l.discountAmount, listPrice: l.unitPrice, taxRate: l.taxRate, taxBehavior: l.lineTotal > l.unitPrice * l.quantity - l.discountAmount ? "Exclusive" : "Inclusive"
+      quantity: l.quantity, packageQuantity: l.packageQuantity ?? undefined, expectedPackageFactor: l.packageFactor ?? undefined, discount: l.discountAmount, listPrice: l.unitPrice, taxRate: l.taxRate, taxBehavior: l.lineTotal > l.unitPrice * l.quantity - l.discountAmount ? "Exclusive" : "Inclusive"
     })));
   }
 
@@ -374,7 +374,7 @@ export default function PosPage() {
         </button>
         <div className="bill-customer-controls mobile-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
         <div className="bill-customer-controls desktop-bill-customer-controls"><CustomerSelector client={client} value={customerId} disabled={busy || recovering} onChange={id => { setCustomerId(id); setCheckoutError(""); }} onPhoneChange={phone => { onCustomerPhoneChange(phone); setCheckoutError(""); }} label="Customer"/></div>
-        <div className="bill-cart-wrap" role="region" aria-label="Bill items" tabIndex={0}>{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => { if (!lines.length) { clear(); return; } const capped = lines.flatMap(line => { if (!line.isStockTracked) return [line]; const available = stockFor(line); if (available <= 0) { setError(`${line.name} is now out of stock and was removed from this bill.`); return []; } if (line.quantity > available) { setError(`Only ${available} ${line.unitOfMeasure || "units"} of ${line.name} are available.`); return [{ ...line, quantity: available }]; } return [line]; }); setCart(capped); }} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
+        <div className="bill-cart-wrap" role="region" aria-label="Bill items" tabIndex={0}>{receipt ? <div ref={receiptPreview} className="saved-receipt-preview"><ReceiptView sale={receipt} onNewBill={startNewBill}/></div> : <Cart lines={cart} disabled={busy || recovering} onChange={lines => { if (!lines.length) { clear(); return; } const capped = lines.flatMap(line => { if (!line.isStockTracked) return [line]; const available = stockFor(line); if (available <= 0) { setError(`${line.name} is now out of stock and was removed from this bill.`); return []; } if (line.quantity > available) { setError(`Only ${available} ${line.unitOfMeasure || "units"} of ${line.name} are available.`); return [{ ...line, quantity: available, packageQuantity: undefined, expectedPackageFactor: undefined }]; } return [line]; }); setCart(capped); }} focusProductId={focusQuantity.id} focusRequest={focusQuantity.token} onNext={() => { scanner.current?.focus(); scanner.current?.select(); }}/>}</div>
         {cart.length > 0 && <p className="cart-count">{cart.length} {cart.length === 1 ? "line" : "lines"} · {cart.reduce((sum, line) => sum + line.quantity, 0)} items</p>}
         {!receipt && <div className="bill-foot" id="bill-payment-area">
           <div className="bill-sum"><div><small>Total</small><span>GST {formatMoney(activeHeld?.taxTotal ?? totals.taxTotal)}</span></div><strong>{formatMoney(total)}</strong></div>

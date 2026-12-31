@@ -104,6 +104,7 @@ public sealed class CompleteSaleService
         var taxes = await _db.TaxCategories.Where(t => t.TenantId == _tenant.TenantId && taxIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, cancellationToken);
         if (taxes.Count != taxIds.Length) throw new NotFoundException("One or more tax categories were not found for this tenant.");
 
+        ValidatePackageQuantities(request.Lines, products);
         var saleId = Guid.NewGuid();
         var intraState = IsIntraState(location, customer);
         var lineInputs = request.Lines.Select(line =>
@@ -116,6 +117,8 @@ public sealed class CompleteSaleService
         var (domainLines, totals) = CalculateLines(saleId, lineInputs, intraState);
         AuthorizePriceChanges(location, request.Lines, products);
         AuthorizeDiscounts(location, lineInputs);
+        if (request.ExpectedGrandTotal is { } expected && expected != totals.GrandTotal)
+            throw new ConflictException("Bill total changed. Review the saved order before retrying.");
         EnsurePayments(totals.GrandTotal, request.Payments);
         var paidAmount = Money.Round(request.Payments.Where(p => p.Method != PaymentMethod.Credit).Sum(p => p.Amount));
         var creditAmount = Money.Round(totals.GrandTotal - paidAmount);
@@ -154,7 +157,7 @@ public sealed class CompleteSaleService
         };
         _db.Sales.Add(sale);
 
-        var saleLines = domainLines.Select(l => new SaleLineEntity
+        var saleLines = domainLines.Select((l, index) => new SaleLineEntity
         {
             Id = l.Id,
             TenantId = _tenant.TenantId,
@@ -162,6 +165,8 @@ public sealed class CompleteSaleService
             ProductId = l.ProductId,
             ProductNameSnapshot = l.ProductNameSnapshot,
             HsnSacSnapshot = products[l.ProductId].HsnSac,
+            PackageQuantity = request.Lines[index].PackageQuantity,
+            PackageFactor = request.Lines[index].ExpectedPackageFactor,
             SkuSnapshot = l.SkuSnapshot,
             BarcodeSnapshot = l.BarcodeSnapshot,
             Quantity = l.Quantity,
@@ -232,7 +237,7 @@ public sealed class CompleteSaleService
         _logger.LogInformation("Sale completed. SaleId={SaleId} TenantId={TenantId} UserId={UserId} LocationId={LocationId} TerminalId={TerminalId}", saleId, _tenant.TenantId, _tenant.UserId, location.Id, terminal.Id);
         var responseLines = saleLines.OrderBy(line => line.ProductNameSnapshot).Select(line => new SaleLineResponse(line.Id, line.ProductId,
             line.ProductNameSnapshot, line.SkuSnapshot, line.BarcodeSnapshot, line.Quantity, line.UnitPrice, line.DiscountAmount,
-            line.TaxableAmount, line.TaxRate, line.TaxAmount, line.CgstAmount, line.SgstAmount, line.IgstAmount, line.LineTotal, line.HsnSacSnapshot)).ToArray();
+            line.TaxableAmount, line.TaxRate, line.TaxAmount, line.CgstAmount, line.SgstAmount, line.IgstAmount, line.LineTotal, line.HsnSacSnapshot, line.PackageQuantity, line.PackageFactor)).ToArray();
         var responsePayments = payments.Select(payment => new PaymentResponse(payment.Id, payment.Method, payment.Amount, payment.AmountDue,
             payment.AmountTendered, payment.ChangeDue, payment.Currency, payment.Status, payment.Reference)).ToArray();
         return new SaleResponse(sale.Id, sale.LocationId, sale.TerminalId, sale.CustomerId, sale.InvoiceNumber, sale.Status, sale.Currency,
@@ -277,6 +282,7 @@ public sealed class CompleteSaleService
         var taxes = await _db.TaxCategories.Where(t => t.TenantId == _tenant.TenantId && taxIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, cancellationToken);
         if (taxes.Count != taxIds.Length) throw new NotFoundException("One or more tax categories were not found for this tenant.");
 
+        ValidatePackageQuantities(request.Lines, products);
         var saleId = Guid.NewGuid();
         var intraState = IsIntraState(location, customer);
         var lineInputs = request.Lines.Select(line =>
@@ -330,7 +336,7 @@ public sealed class CompleteSaleService
             sale = previous;
             saleId = previous.Id;
         }
-        _db.SaleLines.AddRange(domainLines.Select(l => new SaleLineEntity
+        _db.SaleLines.AddRange(domainLines.Select((l, index) => new SaleLineEntity
         {
             Id = l.Id,
             TenantId = _tenant.TenantId,
@@ -338,6 +344,8 @@ public sealed class CompleteSaleService
             ProductId = l.ProductId,
             ProductNameSnapshot = l.ProductNameSnapshot,
             HsnSacSnapshot = products[l.ProductId].HsnSac,
+            PackageQuantity = request.Lines[index].PackageQuantity,
+            PackageFactor = request.Lines[index].ExpectedPackageFactor,
             SkuSnapshot = l.SkuSnapshot,
             BarcodeSnapshot = l.BarcodeSnapshot,
             Quantity = l.Quantity,
@@ -523,7 +531,7 @@ public sealed class CompleteSaleService
         var lineRows = ids.Length == 0 ? [] : await _db.SaleLines.AsNoTracking()
             .Where(line => line.TenantId == _tenant.TenantId && ids.Contains(line.SaleId))
             .OrderBy(line => line.ProductNameSnapshot)
-            .Select(line => new { line.SaleId, Value = new SaleLineResponse(line.Id, line.ProductId, line.ProductNameSnapshot, line.SkuSnapshot, line.BarcodeSnapshot, line.Quantity, line.UnitPrice, line.DiscountAmount, line.TaxableAmount, line.TaxRate, line.TaxAmount, line.CgstAmount, line.SgstAmount, line.IgstAmount, line.LineTotal, line.HsnSacSnapshot) })
+            .Select(line => new { line.SaleId, Value = new SaleLineResponse(line.Id, line.ProductId, line.ProductNameSnapshot, line.SkuSnapshot, line.BarcodeSnapshot, line.Quantity, line.UnitPrice, line.DiscountAmount, line.TaxableAmount, line.TaxRate, line.TaxAmount, line.CgstAmount, line.SgstAmount, line.IgstAmount, line.LineTotal, line.HsnSacSnapshot, line.PackageQuantity, line.PackageFactor) })
             .ToArrayAsync(cancellationToken);
         var paymentRows = ids.Length == 0 ? [] : await _db.Payments.AsNoTracking()
             .Where(payment => payment.TenantId == _tenant.TenantId && ids.Contains(payment.SaleId))
@@ -579,7 +587,7 @@ public sealed class CompleteSaleService
         var lines = await _db.SaleLines.AsNoTracking()
             .Where(l => l.TenantId == _tenant.TenantId && l.SaleId == saleId)
             .OrderBy(l => l.ProductNameSnapshot)
-            .Select(l => new SaleLineResponse(l.Id, l.ProductId, l.ProductNameSnapshot, l.SkuSnapshot, l.BarcodeSnapshot, l.Quantity, l.UnitPrice, l.DiscountAmount, l.TaxableAmount, l.TaxRate, l.TaxAmount, l.CgstAmount, l.SgstAmount, l.IgstAmount, l.LineTotal, l.HsnSacSnapshot))
+            .Select(l => new SaleLineResponse(l.Id, l.ProductId, l.ProductNameSnapshot, l.SkuSnapshot, l.BarcodeSnapshot, l.Quantity, l.UnitPrice, l.DiscountAmount, l.TaxableAmount, l.TaxRate, l.TaxAmount, l.CgstAmount, l.SgstAmount, l.IgstAmount, l.LineTotal, l.HsnSacSnapshot, l.PackageQuantity, l.PackageFactor))
             .ToArrayAsync(cancellationToken);
         var payments = await _db.Payments.AsNoTracking()
             .Where(p => p.TenantId == _tenant.TenantId && p.SaleId == saleId)
@@ -714,6 +722,28 @@ public sealed class CompleteSaleService
             var reduction = Money.Round((catalogPrice - price) * line.Quantity + line.DiscountAmount);
             if (originalGross > 0 && reduction / originalGross > maxAllowed)
                 throw new ForbiddenException($"Price reduction exceeds allowed discount threshold of {maxAllowed:P0}.");
+        }
+    }
+
+    private static void ValidatePackageQuantities(IReadOnlyList<CompleteSaleLineRequest> lines, IReadOnlyDictionary<Guid, Product> products)
+    {
+        foreach (var line in lines)
+        {
+            if (line.PackageQuantity is null && line.ExpectedPackageFactor is null) continue;
+            var product = products[line.ProductId];
+            if (line.PackageQuantity is not { } count || line.ExpectedPackageFactor is not { } factor ||
+                factor <= 1 || product.UnitMultiple != factor)
+                throw new ConflictException("Package size changed or is unavailable. Refresh the item and check the bill.");
+            try
+            {
+                var baseQuantity = Pos.Domain.Hardware.UnitConversion.ToBase(count, factor, 3, true);
+                if (baseQuantity > line.Quantity)
+                    throw new ArgumentException("Package quantity exceeds total stock units.");
+            }
+            catch (Exception ex) when (ex is ArgumentException or OverflowException)
+            {
+                throw new AppValidationException(new Dictionary<string, string[]> { ["packageQuantity"] = ["Enter whole packages and a valid total quantity in base stock units."] });
+            }
         }
     }
 

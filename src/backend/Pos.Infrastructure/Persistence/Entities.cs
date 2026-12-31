@@ -251,6 +251,8 @@ public sealed class Sale : TenantEntity
 public sealed class SaleLine : TenantEntity
 {
     public string? HsnSacSnapshot { get; set; }
+    public decimal? PackageQuantity { get; set; }
+    public decimal? PackageFactor { get; set; }
     public Guid SaleId { get; set; }
     public Guid ProductId { get; set; }
     public string ProductNameSnapshot { get; set; } = "";

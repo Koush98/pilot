@@ -30,6 +30,47 @@ public sealed class ApiFlowTests
     };
 
     [Fact]
+    public async Task Package_billing_validates_factor_and_persists_base_stock_and_package_snapshot()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
+        var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+            var product = await db.Products.SingleAsync(p => p.Id == milk.Id);
+            product.UnitMultiple = 6;
+            await db.SaveChangesAsync();
+        }
+        var before = (await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances"))!.Single(x => x.ProductId == milk.Id).QuantityOnHand;
+        var command = new CompleteSaleRequest(boot.LocationId, boot.TerminalId, null, Guid.NewGuid(),
+            [new CompleteSaleLineRequest(milk.Id, 7, 0, PackageQuantity: 1, ExpectedPackageFactor: 6)],
+            [new CompleteSalePaymentRequest(PaymentMethod.Cash, 476, 476, null)]);
+        var staleTotal = command with { ExpectedGrandTotal = 475 };
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/sales/complete", staleTotal)).StatusCode);
+        var stale = command with { Lines = [new CompleteSaleLineRequest(milk.Id, 7, 0, PackageQuantity: 1, ExpectedPackageFactor: 5)] };
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/sales/complete", stale)).StatusCode);
+        var fractional = command with { Lines = [new CompleteSaleLineRequest(milk.Id, 7, 0, PackageQuantity: .5m, ExpectedPackageFactor: 6)] };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/sales/complete", fractional)).StatusCode);
+        var response = await client.PostAsJsonAsync("/api/v1/sales/complete", command);
+        response.EnsureSuccessStatusCode();
+        var saved = (await response.Content.ReadFromJsonAsync<SaleResponse>(JsonOptions))!;
+        var line = Assert.Single(saved.Lines);
+        Assert.Equal(7m, line.Quantity);
+        Assert.Equal(1m, line.PackageQuantity);
+        Assert.Equal(6m, line.PackageFactor);
+        Assert.Equal(476m, saved.GrandTotal);
+        var replay = (await (await client.PostAsJsonAsync("/api/v1/sales/complete", command)).Content.ReadFromJsonAsync<SaleResponse>(JsonOptions))!;
+        Assert.True(replay.IdempotentReplay);
+        Assert.Equal(saved.Id, replay.Id);
+        Assert.Equal(1m, Assert.Single(replay.Lines).PackageQuantity);
+        var after = (await client.GetFromJsonAsync<StockBalanceResponse[]>("/api/v1/inventory/balances"))!.Single(x => x.ProductId == milk.Id).QuantityOnHand;
+        Assert.Equal(before - 7, after);
+    }
+
+    [Fact]
     public async Task Products_get_unique_internal_barcodes_when_missing_and_keep_supplied_codes()
     {
         await using var factory = new TestAppFactory();

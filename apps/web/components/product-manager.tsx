@@ -114,7 +114,7 @@ export function ProductManager({ client, categories, taxes, stores, businessType
       name: String(data.get("name")).trim(), brand: String(data.get("brand") ?? "").trim(), size: String(data.get("size") ?? "").trim(),
       type: String(data.get("type") ?? "").trim(), description: String(data.get("description") ?? "").trim(),
       buyingPrice: Number(data.get("buyingPrice") || 0), price: Number(data.get("sellingPrice") || 0), unitOfMeasure: unit,
-      unitMultiple: editing?.unitMultiple ?? 1, currency: "INR", isStockTracked: true,
+      unitMultiple: Number(data.get("unitMultiple") || 1), currency: "INR", isStockTracked: true,
       categoryId: selectedCategoryId, taxCategoryId: selectedTaxId,
       sku: editing?.sku ?? newSku(), barcode: barcode.trim() || (editing?.barcode ?? null), hsnSac: editing?.hsnSac ?? null, isActive: editing?.isActive ?? true
     };
@@ -227,6 +227,7 @@ export function ProductManager({ client, categories, taxes, stores, businessType
         <label>Selling price<input name="sellingPrice" type="number" min="0" step="0.01" defaultValue={editing?.price ?? ""}/></label>
         <label>GST<select name="gst" defaultValue={editing?.taxCategoryId ?? gstOptions.find(t => t.rate === 0)?.id ?? gstOptions[0]?.id ?? ""}>{gstOptions.map(t => <option key={t.id} value={t.id}>{t.rate * 100}%</option>)}</select></label>
         <label>Unit<select name="unitSelect" value={unitChoice} onChange={e => setUnitChoice(e.target.value)}>{unitOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="custom">Other unit…</option></select>{unitChoice === "custom" && <input name="customUnit" maxLength={24} placeholder="Enter unit" value={customUnit} onChange={e => setCustomUnit(e.target.value)}/>}</label>
+        <label>Units per package <small>Stock and base selling price remain in the selected unit.</small><input name="unitMultiple" type="number" min="0.001" step="0.001" defaultValue={editing?.unitMultiple ?? 1}/></label>
         {error && <p role="alert" className="sync-error">{error}</p>}<div className="item-form-actions"><button className="primary-link" disabled={busy}><Save size={17}/>{busy ? "Saving…" : "Save item"}</button><button type="button" className="secondary-link" disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
       </form></section></div>}
     {cameraOpen && <BarcodeCamera onClose={() => setCameraOpen(false)} onDetected={value => { setBarcode(value); setCameraOpen(false); }}/>}

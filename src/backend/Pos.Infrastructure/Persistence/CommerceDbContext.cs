@@ -472,6 +472,8 @@ public sealed class CommerceDbContext : DbContext
         modelBuilder.Entity<SaleLine>(entity =>
         {
             entity.Property(x => x.HsnSacSnapshot).HasMaxLength(16);
+            entity.Property(x => x.PackageQuantity).HasPrecision(18, 3);
+            entity.Property(x => x.PackageFactor).HasPrecision(18, 3);
             entity.Property(x => x.ProductNameSnapshot).HasMaxLength(240).IsRequired();
             entity.Property(x => x.SkuSnapshot).HasMaxLength(80).IsRequired();
             entity.Property(x => x.BarcodeSnapshot).HasMaxLength(80);
