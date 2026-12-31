@@ -78,6 +78,13 @@ public sealed class RetailOperationsTests
         Assert.All(correctionReport, row => Assert.Equal(sale.InvoiceNumber, row.InvoiceNumber));
         Assert.Contains(correctionReport, row => row.Lines.Any(line => line.Quantity > 0));
         Assert.Equal(sale.GrandTotal, history.Corrections.Sum(c => c.Total));
+        var accountingDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(330)).DateTime).ToString("yyyy-MM-dd");
+        var accounting = await client.GetFromJsonAsync<AccountingExport>($"/api/v1/reports/accounting-export?from={accountingDate}&to={accountingDate}", Json);
+        Assert.NotNull(accounting);
+        Assert.Equal(sale.GrandTotal, Assert.Single(accounting.Rows, r => r.Kind == "Sale" && r.SourceId == sale.Id).Total);
+        Assert.Equal(sale.GrandTotal, accounting.Rows.Where(r => r.Kind == "Sales return").Sum(r => r.Total));
+        Assert.All(accounting.Rows, r => Assert.Equal(r.Total, r.Taxable + r.Cgst + r.Sgst + r.Igst));
+
         Assert.Equal(sale.Lines.Single().TaxableAmount, history.Corrections.SelectMany(c => c.Lines).Sum(l => l.TaxableAmount));
         var report = (await client.GetFromJsonAsync<TodayReportResponse>("/api/v1/reports/today", Json))!;
         Assert.Equal(30, report.GrossRevenue); Assert.Equal(30, report.RefundTotal); Assert.Equal(0, report.Revenue);

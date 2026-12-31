@@ -1,3 +1,4 @@
+import type { AccountingExport } from "./accounting-export";
 export type LoginResponse = {
   accessToken: string;
   tenantId: string;
@@ -371,6 +372,7 @@ export function createClient(token: string) {
     customerRepayment: (customerId: string, body: unknown) => request<unknown>(`/api/v1/accounts/customers/${customerId}/repayments`, { method: "POST", body: JSON.stringify(body) }, token),
     supplierPayment: (body: unknown) => request<unknown>("/api/v1/supplier-payments", { method: "POST", body: JSON.stringify(body) }, token),
     supplierPayments: () => request<SupplierPaymentSummary[]>("/api/v1/supplier-payments", {}, token),
+    accountingExport: (from: string, to: string) => request<AccountingExport>(`/api/v1/reports/accounting-export?${new URLSearchParams({ from, to })}`, {}, token),
     gstPreparation: (from: string, to: string) => request<GstPreparation>(`/api/v1/reports/gst?${new URLSearchParams({ from, to })}`, {}, token),
     gstCsv: async (from: string, to: string) => { const response = await fetch(`${baseUrl}/api/v1/reports/gst.csv?${new URLSearchParams({ from, to })}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }); if (!response.ok) throw new Error("GST export could not be downloaded."); return response.blob(); },
     receivePurchase: (body: PurchaseCommand) => request<{ id: string; idempotentReplay: boolean }>("/api/v1/purchases", { method: "POST", body: JSON.stringify(body) }, token),

@@ -116,10 +116,51 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
         select new SupplierPaymentSummary(payment.Id, payment.SupplierName, purchase == null ? (payment.PurchaseReceiptId == null ? "Opening balance" : "Unlinked") : purchase.InvoiceNumber, payment.Amount, payment.Method, payment.Reference, payment.PaidAtUtc)
     ).Take(200).ToArrayAsync(ct);
 
+    // Read all relevant records in one repeatable-read snapshot; cap rather than silently
+    // truncating. No tenant identifier is accepted from the caller.
+    public async Task<AccountingExport> AccountingExportAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == default || to < from || to == DateOnly.MaxValue || to.DayNumber - from.DayNumber > 366)
+            throw RetailTransactions.Invalid("period", "Choose an accounting period of up to one year.");
+        const int limit = 10000;
+        var ist = TimeSpan.FromMinutes(330);
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), ist).ToUniversalTime();
+        var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), ist).ToUniversalTime();
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var saleRows = await (from sale in db.Sales.AsNoTracking()
+                              join line in db.SaleLines.AsNoTracking() on new { sale.TenantId, SaleId = sale.Id } equals new { line.TenantId, line.SaleId }
+                              where sale.TenantId == tenant.TenantId && sale.Status == Pos.Domain.Sales.SaleStatus.Completed && sale.CompletedAtUtc >= start && sale.CompletedAtUtc < end
+                              group line by new { sale.Id, sale.InvoiceNumber, sale.CompletedAtUtc, sale.GrandTotal } into g
+                              select new { g.Key.Id, g.Key.InvoiceNumber, Date = g.Key.CompletedAtUtc!.Value, g.Key.GrandTotal, Taxable = g.Sum(l => l.TaxableAmount), Cgst = g.Sum(l => l.CgstAmount), Sgst = g.Sum(l => l.SgstAmount), Igst = g.Sum(l => l.IgstAmount) }).Take(limit + 1).ToArrayAsync(ct);
+        var corrections = await (from correction in db.SaleCorrections.AsNoTracking()
+                                 join line in db.SaleCorrectionLines.AsNoTracking() on new { correction.TenantId, CorrectionId = correction.Id } equals new { line.TenantId, line.CorrectionId }
+                                 where correction.TenantId == tenant.TenantId && correction.OccurredAtUtc >= start && correction.OccurredAtUtc < end
+                                 group line by new { correction.Id, correction.Number, correction.OccurredAtUtc, correction.Total } into g
+                                 select new { g.Key.Id, g.Key.Number, Date = g.Key.OccurredAtUtc, g.Key.Total, Taxable = g.Sum(l => l.TaxableAmount), Cgst = g.Sum(l => l.CgstAmount), Sgst = g.Sum(l => l.SgstAmount), Igst = g.Sum(l => l.IgstAmount) }).Take(limit + 1).ToArrayAsync(ct);
+        var purchases = await db.PurchaseReceipts.AsNoTracking().Where(p => p.TenantId == tenant.TenantId && p.InvoiceDate >= from && p.InvoiceDate <= to)
+            .OrderBy(p => p.Id).Take(limit + 1).Select(p => new { p.Id, p.InvoiceNumber, p.InvoiceDate, p.TaxableAmount, p.CgstAmount, p.SgstAmount, p.IgstAmount, p.GrandTotal }).ToArrayAsync(ct);
+        var returns = await db.AuditLogs.AsNoTracking().Where(a => a.TenantId == tenant.TenantId && a.Action == "PurchaseReturned" && a.OccurredAtUtc >= start && a.OccurredAtUtc < end)
+            .OrderBy(a => a.Id).Take(limit + 1).Select(a => new { Id = a.EntityId, a.OccurredAtUtc, a.AfterJson }).ToArrayAsync(ct);
+        if (saleRows.Length + corrections.Length + purchases.Length + returns.Length > limit)
+            throw RetailTransactions.Invalid("period", "More than 10,000 accounting documents. Choose a shorter period.");
+        string Date(DateTimeOffset value) => value.ToOffset(ist).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var rows = saleRows.Select(r => new AccountingExportRow("Sale", r.Id, r.InvoiceNumber, Date(r.Date), r.Taxable, r.Cgst, r.Sgst, r.Igst, r.GrandTotal))
+            .Concat(corrections.Select(r => new AccountingExportRow("Sales return", r.Id, r.Number, Date(r.Date), r.Taxable, r.Cgst, r.Sgst, r.Igst, r.Total)))
+            .Concat(purchases.Select(r => new AccountingExportRow("Purchase", r.Id, r.InvoiceNumber, r.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), r.TaxableAmount, r.CgstAmount, r.SgstAmount, r.IgstAmount, r.GrandTotal)))
+            .Concat(returns.Select(r => {
+                var payload = System.Text.Json.JsonSerializer.Deserialize<Pos.Application.Inventory.PurchaseReturnAuditPayload>(r.AfterJson ?? "{}")
+                    ?? throw new InvalidOperationException("Purchase return could not be read.");
+                return new AccountingExportRow("Purchase return", r.Id, payload.PurchaseReceiptId.ToString(), Date(r.OccurredAtUtc), payload.TaxableAmount, payload.CgstAmount, payload.SgstAmount, payload.IgstAmount, payload.Total);
+            })).OrderBy(r => r.Date).ThenBy(r => r.SourceId).ToArray();
+        await tx.CommitAsync(ct);
+        return new(from, to, rows);
+    }
+
     public async Task<GstPreparation> GstAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
-        if (from == default || to < from || to.DayNumber - from.DayNumber > 366) throw RetailTransactions.Invalid("period", "Choose a valid return period of up to one year.");
-        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero); var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        if (from == default || to < from || to == DateOnly.MaxValue || to.DayNumber - from.DayNumber > 366) throw RetailTransactions.Invalid("period", "Choose a valid return period of up to one year.");
+        var ist = TimeSpan.FromMinutes(330);
+        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), ist).ToUniversalTime(); var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), ist).ToUniversalTime();
         var sales = await (from line in db.SaleLines.AsNoTracking()
                            join sale in db.Sales.AsNoTracking() on new { line.TenantId, SaleId = line.SaleId } equals new { sale.TenantId, SaleId = sale.Id }
                            where line.TenantId == tenant.TenantId && sale.Status == Pos.Domain.Sales.SaleStatus.Completed && sale.CompletedAtUtc >= start && sale.CompletedAtUtc < end
@@ -145,7 +186,7 @@ public sealed class AccountAndTaxService(CommerceDbContext db, ITenantContext te
             purchaseTotals.Sum(x => x.TaxableAmount) - returnedTaxable, purchaseTotals.Sum(x => x.CgstAmount) - returnedCgst,
             purchaseTotals.Sum(x => x.SgstAmount) - returnedSgst, purchaseTotals.Sum(x => x.IgstAmount) - returnedIgst,
             purchaseTotals.Sum(x => x.CgstAmount + x.SgstAmount + x.IgstAmount) - returnedCgst - returnedSgst - returnedIgst,
-            bySales, [], "Preparation summary only. Purchase returns reduce eligible input tax when linked to ITC-eligible invoices. Verify classifications, credit notes, ITC eligibility, and figures with your accountant before filing on the GST portal.");
+            bySales, [], "Preparation summary only (India business dates). Purchase returns reduce eligible input tax when linked to ITC-eligible invoices. Verify classifications, credit notes, ITC eligibility, and figures with your accountant before filing on the GST portal.");
     }
 
     public async Task<string> GstCsvAsync(DateOnly from, DateOnly to, CancellationToken ct)
