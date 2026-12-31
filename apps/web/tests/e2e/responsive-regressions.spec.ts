@@ -138,7 +138,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       await page.screenshot({ path: resolve(screenshots, `reports-${viewport.width}x${viewport.height}.png`) });
 
       await page.goto("/sales");
-      if (viewport.width <= 720) await page.getByRole("button", { name: "Filters", exact: true }).click();
+      if (viewport.width <= 720) await page.locator(".sales-mobile-filter-trigger").click();
       await expect(page.getByLabel("From date", { exact: true })).toBeVisible();
       await expect(page.getByLabel("To date", { exact: true })).toBeVisible();
       await expect(page.locator(".history-section#sales .table-scroll")).toBeVisible();
