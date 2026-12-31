@@ -90,11 +90,11 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   expect((a4Pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? []).length).toBe(1);
   await page.getByLabel("Receipt paper width").selectOption("58");
   await expect(receipt).toHaveClass(/paper-58/);
-  const pdf58 = await page.pdf({ path: "test-results/receipt-58mm.pdf", preferCSSPageSize: true });
+  const pdf58 = await page.pdf({ path: "test-results/receipt-58mm.pdf", width: "58mm", height: "200mm", preferCSSPageSize: false });
   expect(pdf58.byteLength).toBeGreaterThan(1000);
   await page.getByLabel("Receipt paper width").selectOption("80");
   await expect(receipt).toHaveClass(/paper-80/);
-  const pdf80 = await page.pdf({ path: "test-results/receipt-80mm.pdf", preferCSSPageSize: true });
+  const pdf80 = await page.pdf({ path: "test-results/receipt-80mm.pdf", width: "80mm", height: "200mm", preferCSSPageSize: false });
   expect(pdf80.byteLength).toBeGreaterThan(1000);
   await page.evaluate(() => { window.print = () => { document.body.dataset.testPrint = document.body.dataset.printTarget; }; });
   await page.keyboard.press("F9");

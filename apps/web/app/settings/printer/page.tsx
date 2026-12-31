@@ -15,7 +15,7 @@ export default function PrinterSettingsPage() {
     const doc = popup.document;
     doc.title = "Pilot printer test";
     const style = doc.createElement("style");
-    style.textContent = `@page{size:${paper === "A4" ? "A4 portrait" : `${paper}mm auto`};margin:5mm}body{font-family:Arial,sans-serif;color:#111}.receipt{max-width:${paper === "A4" ? "180mm" : `${paper}mm`};margin:auto}h1{font-size:18px}p{font-size:13px}hr{border:0;border-top:1px dashed #444}button{padding:10px}@media print{button{display:none}}`;
+    style.textContent = `@page{size:${paper === "A4" ? "A4 portrait" : "auto"};margin:5mm}body{font-family:Arial,sans-serif;color:#111}.receipt{box-sizing:border-box;width:${paper === "A4" ? "180mm" : `${paper}mm`};max-width:100%;margin:0;padding:2mm}h1{font-size:18px}p{font-size:13px}hr{border:0;border-top:1px dashed #444}button{padding:10px}@media print{button{display:none}}`;
     doc.head.appendChild(style);
     const receipt = doc.createElement("div"); receipt.className = "receipt";
     const title = doc.createElement("h1"); title.textContent = "Pilot POS — Printer test";
