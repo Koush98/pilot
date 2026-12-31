@@ -1,4 +1,2 @@
 import type { MetadataRoute } from "next";
-export default function sitemap(): MetadataRoute.Sitemap {
- return [{url:"https://mypilot.in/home"}];
-}
+export default function sitemap(): MetadataRoute.Sitemap {return ["/home","/pricing","/hardware-shop-billing-software","/electrical-shop-billing-software","/sanitary-shop-billing-software","/paint-shop-billing-software"].map(path=>({url:"https://mypilot.in"+path}));}
