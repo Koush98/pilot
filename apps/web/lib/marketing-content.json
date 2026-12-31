@@ -1,40 +1,82 @@
 {
   "pricing": {
     "title": "MyPilot pricing",
-    "description": "Try sample billing for free and request the current subscription price for your shop.",
+    "description": "Start free, then choose a monthly or yearly plan for your shop.",
     "sections": [
-      {"heading":"Try MyPilot","body":"Try the sample billing experience at no cost. The demo uses example products; it does not create a real sale, payment or stock change."},
-      {"heading":"Shop subscription","body":"Contact Pilot for the current plan price, applicable taxes, billing interval, user and store limits before paying. Existing customers can see their configured plan, amount and renewal date in their signed-in Subscription page."},
-      {"heading":"Payment and renewal","body":"Where enabled for your shop, payment options include Razorpay checkout and manual UPI or bank transfer. Manual transfers are reviewed before renewal is applied. Renewal payments are one-time, not automatic recurring charges. No payment is collected on this public page."}
+      {
+        "heading": "Try MyPilot",
+        "body": "Start with a 14-day full-access trial. While subscription payments are being set up, testing access continues without a daily bill limit."
+      },
+      {
+        "heading": "Shop subscription",
+        "body": "Monthly: ₹299 per month. Yearly: ₹2,999 per year, saving ₹589 compared with 12 monthly payments. Prices exclude applicable GST and payment or platform charges."
+      },
+      {
+        "heading": "Payment and renewal",
+        "body": "Subscription payments are being set up. No payment is required during testing. When checkout becomes available, the final payable amount will be shown before payment."
+      }
     ]
   },
   "privacy": {
     "title": "Privacy information",
     "description": "Understand the types of information MyPilot uses and how to contact support about your data.",
     "sections": [
-      {"heading":"Information used by MyPilot","body":"Registration asks for an owner name, shop name, email, state code and password. Shop operations can include employee accounts, customer and supplier details, product records, purchases, sales, payment records and stock movements that users enter."},
-      {"heading":"How the application uses information","body":"These records support authentication, shop operations, reports and authorized account administration. The app uses browser storage to maintain a session and shop preferences. Sign out when using a shared device."},
-      {"heading":"Payments and support","body":"Where Razorpay checkout is enabled, payment details are entered in its hosted checkout. MyPilot records transaction references and payment status. Support inquiries submitted using the support form open your email application; review the prepared message before sending. Never send passwords or payment card details to support."},
-      {"heading":"Data questions","body":"Contact Pilot support to ask about access, corrections, deletion, retention, exports and the handling of your shop records. The applicable retention arrangements and full privacy terms should be confirmed with Pilot before subscribing."}
+      {
+        "heading": "Information used by MyPilot",
+        "body": "Registration asks for an owner name, shop name, email, state code and password. Shop operations can include employee accounts, customer and supplier details, product records, purchases, sales, payment records and stock movements that users enter."
+      },
+      {
+        "heading": "How the application uses information",
+        "body": "These records support authentication, shop operations, reports and authorized account administration. The app uses browser storage to maintain a session and shop preferences. Sign out when using a shared device."
+      },
+      {
+        "heading": "Payments and support",
+        "body": "Where Razorpay checkout is enabled, payment details are entered in its hosted checkout. MyPilot records transaction references and payment status. Support inquiries submitted using the support form open your email application; review the prepared message before sending. Never send passwords or payment card details to support."
+      },
+      {
+        "heading": "Data questions",
+        "body": "Contact Pilot support to ask about access, corrections, deletion, retention, exports and the handling of your shop records. The applicable retention arrangements and full privacy terms should be confirmed with Pilot before subscribing."
+      }
     ]
   },
   "terms": {
     "title": "Service and subscription information",
     "description": "Understand how MyPilot accounts, subscription renewals and shop records work before subscribing.",
     "sections": [
-      {"heading":"Using a shop account","body":"MyPilot is a retail billing and inventory application. Shop owners can create staff accounts and assign access permissions. Keep sign-in details private, review staff permissions and maintain accurate product, stock and customer records."},
-      {"heading":"Billing and tax records","body":"Review invoice settings, tax rates and reports with your accountant before relying on them for statutory filing. The demo is for evaluating the interface and does not issue real invoices."},
-      {"heading":"Subscriptions","body":"Your configured price and renewal date are displayed in the signed-in Subscription page. Before paying, confirm the specific service scope, limits, taxes, support and applicable contractual terms with Pilot."},
-      {"heading":"Availability and support","body":"Contact Pilot support about operational issues and any service-level or data-export arrangements required by your business. Do not assume an availability commitment or specific feature is included unless confirmed for your shop."}
+      {
+        "heading": "Using a shop account",
+        "body": "MyPilot is a retail billing and inventory application. Shop owners can create staff accounts and assign access permissions. Keep sign-in details private, review staff permissions and maintain accurate product, stock and customer records."
+      },
+      {
+        "heading": "Billing and tax records",
+        "body": "Review invoice settings, tax rates and reports with your accountant before relying on them for statutory filing. The demo is for evaluating the interface and does not issue real invoices."
+      },
+      {
+        "heading": "Subscriptions",
+        "body": "Your configured price and renewal date are displayed in the signed-in Subscription page. Before paying, confirm the specific service scope, limits, taxes, support and applicable contractual terms with Pilot."
+      },
+      {
+        "heading": "Availability and support",
+        "body": "Contact Pilot support about operational issues and any service-level or data-export arrangements required by your business. Do not assume an availability commitment or specific feature is included unless confirmed for your shop."
+      }
     ]
   },
   "refunds": {
     "title": "Refunds and cancellations",
     "description": "How to contact MyPilot about a subscription payment, cancellation or refund request.",
     "sections": [
-      {"heading":"Subscription renewal","body":"Subscriptions currently use one-time renewal payments rather than automatic recurring charges. Check the plan and renewal date in your Subscription page."},
-      {"heading":"Request a cancellation or refund","body":"Contact Pilot support with your shop name, payment date and transaction reference. Do not include card numbers, passwords or one-time codes. Ask for the applicable cancellation terms, refund eligibility and expected processing arrangements before payment."},
-      {"heading":"Shop sales are different from subscription payments","body":"A shop's customer refund is a retail transaction. For a MyPilot subscription charge, contact Pilot support directly; recording a shop refund does not refund the subscription payment."}
+      {
+        "heading": "Subscription renewal",
+        "body": "Subscriptions currently use one-time renewal payments rather than automatic recurring charges. Check the plan and renewal date in your Subscription page."
+      },
+      {
+        "heading": "Request a cancellation or refund",
+        "body": "Contact Pilot support with your shop name, payment date and transaction reference. Do not include card numbers, passwords or one-time codes. Ask for the applicable cancellation terms, refund eligibility and expected processing arrangements before payment."
+      },
+      {
+        "heading": "Shop sales are different from subscription payments",
+        "body": "A shop's customer refund is a retail transaction. For a MyPilot subscription charge, contact Pilot support directly; recording a shop refund does not refund the subscription payment."
+      }
     ]
   }
 }

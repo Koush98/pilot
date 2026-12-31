@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-content = json.loads((root.parent / "web/lib/marketing-content.json").read_text())
+content = json.loads((root.parent / "web/lib/marketing-content.json").read_text(encoding="utf-8"))
 for kind, examples in {
     "hardware": "tools, fasteners, pipes and fittings",
     "electrical": "wires, switches, fans and lighting",
@@ -33,5 +33,5 @@ for route, page in content.items():
 <body><header><nav class="wrap" aria-label="Main navigation"><a class="brand" href="/"><span class="mark">P</span>MyPilot</a><div class="navlinks"><a href="/pricing">Pricing</a><a href="https://app.mypilot.in/login">Sign in</a></div></nav></header>
 <main class="wrap info"><h1>{esc(page['title'])}</h1><p>{esc(page['description'])}</p>{sections}<p class="infolinks"><a class="btn" href="https://app.mypilot.in/support">Contact support</a><a class="btn alt" href="https://app.mypilot.in/demo">Try a sample bill</a></p></main>
 <footer><div class="wrap foot"><span>MyPilot · A product by Koushiva Solutions</span><nav aria-label="MyPilot information">{links}</nav></div></footer></body></html>
-''')
-(root / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>https://mypilot.in/{route}</loc></url>" for route in ["", *content]) + "</urlset>\n")
+''', encoding='utf-8')
+(root / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>https://mypilot.in/{route}</loc></url>" for route in ["", *content]) + "</urlset>\n", encoding="utf-8")

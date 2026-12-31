@@ -11,6 +11,40 @@ namespace Pos.Integration.Tests;
 public sealed class SubscriptionPaymentTests
 {
     [Fact]
+    public void Trial_testing_access_stays_open_and_future_extension_has_a_clear_boundary()
+    {
+        var today = TenantSubscriptionAccess.IndiaToday();
+        var trial = new PortalSubscription { Status = PortalSubscriptionStatus.Trial, RenewsOn = today.AddDays(-14) };
+        Assert.True(TenantSubscriptionAccess.IsAllowed(Pos.Domain.Tenancy.TenantStatus.Active, trial, today));
+        Assert.True(TenantSubscriptionAccess.IsAllowed(Pos.Domain.Tenancy.TenantStatus.Active, trial, today.AddDays(-1), true));
+        Assert.False(TenantSubscriptionAccess.IsAllowed(Pos.Domain.Tenancy.TenantStatus.Active, trial, today, true));
+        trial.Status = PortalSubscriptionStatus.Suspended;
+        Assert.False(TenantSubscriptionAccess.IsAllowed(Pos.Domain.Tenancy.TenantStatus.Active, trial, today));
+    }
+
+    [Fact]
+    public async Task Expired_trial_keeps_shop_access_during_testing()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["PILOT_ENFORCE_TRIAL_EXPIRY"] = "false";
+        var today = TenantSubscriptionAccess.IndiaToday();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+            var owner = await db.Users.SingleAsync(x => x.Email == "admin@example.test");
+            db.PortalSubscriptions.Add(new PortalSubscription { TenantId = owner.TenantId, StartedOn = today.AddDays(-60), RenewsOn = today.AddDays(-46), Status = PortalSubscriptionStatus.Trial, Amount = 299, Currency = "INR" });
+            await db.SaveChangesAsync();
+        }
+        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("admin@example.test", "ChangeMe123!"));
+        response.EnsureSuccessStatusCode();
+        var login = (await response.Content.ReadFromJsonAsync<LoginData>())!;
+        Assert.False(login.BillingOnly);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/products")).StatusCode);
+    }
+
+    [Fact]
     public async Task Expired_trial_allows_owner_to_submit_payment_but_blocks_shop_until_reviewed()
     {
         await using var factory = new TestAppFactory();
@@ -20,8 +54,8 @@ public sealed class SubscriptionPaymentTests
         {
             var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
             var owner = await db.Users.SingleAsync(x => x.Email == "admin@example.test");
-            db.PortalSubscriptions.Add(new PortalSubscription { TenantId = owner.TenantId, StartedOn = today.AddDays(-14),
-                RenewsOn = today, Status = PortalSubscriptionStatus.Trial, Amount = 500, Currency = "INR", BillingIntervalMonths = 1, GraceDays = 7 });
+            db.PortalSubscriptions.Add(new PortalSubscription { TenantId = owner.TenantId, StartedOn = today.AddDays(-28),
+                RenewsOn = today.AddDays(-14), Status = PortalSubscriptionStatus.Trial, Amount = 500, Currency = "INR", BillingIntervalMonths = 1, GraceDays = 7 });
             await db.SaveChangesAsync();
         }
 

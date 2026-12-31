@@ -17,6 +17,7 @@ export default defineConfig({
         AUTH_SIGNING_KEY: process.env.AUTH_SIGNING_KEY ?? "local-e2e-signing-key-at-least-32-bytes",
         AUTH_LOGIN_RATE_LIMIT: process.env.AUTH_LOGIN_RATE_LIMIT ?? "25",
         PILOT_DEMO_MODE: "true",
+        PILOT_ALLOW_PUBLIC_REGISTRATION: "true",
         DEMO_ADMIN_PASSWORD: "ChangeMe123!"
       }
     },

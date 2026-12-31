@@ -396,6 +396,7 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
                 ["PILOT_WEB_ORIGIN"] = "https://shop.pages.dev",
                 ["PLATFORM_ADMIN_KEY"] = "test-platform-owner-key",
                 ["PILOT_PAYMENT_UPI_ID"] = "pilot@example",
+                ["PILOT_ENFORCE_TRIAL_EXPIRY"] = "true",
                 ["RAZORPAY_WEBHOOK_SECRET"] = "test-webhook-secret"
             });
         });

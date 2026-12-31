@@ -282,11 +282,11 @@ public sealed class PlatformAdministrationService(CommerceDbContext db, IConfigu
             value.PasswordCiphertext.Length > 0, value.RenewalRemindersEnabled, value.ReminderDaysBefore, value.ReminderSubject,
             value.ReminderBody, value.UpdatedAtUtc, value.Version);
 
-    private static string EffectiveSubscriptionStatus(TenantStatus tenantStatus, PortalSubscription? subscription, DateOnly today)
+    private string EffectiveSubscriptionStatus(TenantStatus tenantStatus, PortalSubscription? subscription, DateOnly today)
     {
         if (subscription is null) return tenantStatus == TenantStatus.Active ? "Active" : "Suspended";
         if (tenantStatus == TenantStatus.Active && subscription.Status is (PortalSubscriptionStatus.Active or PortalSubscriptionStatus.Trial)
-            && !TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, today)) return PortalSubscriptionStatus.PastDue.ToString();
+            && !TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, today, string.Equals(configuration["PILOT_ENFORCE_TRIAL_EXPIRY"], "true", StringComparison.OrdinalIgnoreCase))) return PortalSubscriptionStatus.PastDue.ToString();
         return subscription.Status.ToString();
     }
 

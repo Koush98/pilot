@@ -30,7 +30,7 @@ public sealed class SubscriptionPaymentService(CommerceDbContext db, ITenantCont
         return new(shop.Name, subscription?.PlanName ?? "Starter", effectiveStatus,
             subscription?.Amount ?? 0, subscription?.Currency ?? "INR", subscription?.BillingIntervalMonths ?? 1,
             subscription?.StartedOn ?? DateOnly.FromDateTime(shop.CreatedAtUtc.UtcDateTime), subscription?.RenewsOn,
-            subscription?.GraceDays ?? 7, ownerEmail, billingOnly, canUseGateway ? config["RAZORPAY_KEY_ID"] : null,
+            subscription?.GraceDays ?? 7, ownerEmail, billingOnly, string.Equals(config["PILOT_ENFORCE_TRIAL_EXPIRY"], "true", StringComparison.OrdinalIgnoreCase), canUseGateway ? config["RAZORPAY_KEY_ID"] : null,
             CleanConfig("PILOT_PAYMENT_UPI_ID"), CleanConfig("PILOT_PAYMENT_BANK_NAME"), CleanConfig("PILOT_PAYMENT_BANK_ACCOUNT_NAME"),
             CleanConfig("PILOT_PAYMENT_BANK_ACCOUNT_NUMBER"), CleanConfig("PILOT_PAYMENT_BANK_IFSC"), CleanConfig("PILOT_PAYMENT_INSTRUCTIONS"), payments);
     }

@@ -2,7 +2,7 @@ namespace Pos.Application.Administration;
 
 public sealed record TenantSubscriptionResponse(string TenantName, string PlanName, string Status, decimal Amount,
     string Currency, int BillingIntervalMonths, DateOnly StartedOn, DateOnly? RenewsOn, int GraceDays,
-    string? BillingEmail, bool BillingOnly, string? RazorpayKeyId, string? UpiId, string? BankName,
+    string? BillingEmail, bool BillingOnly, bool TrialExpiryEnforced, string? RazorpayKeyId, string? UpiId, string? BankName,
     string? BankAccountName, string? BankAccountNumber, string? BankIfsc, string? PaymentInstructions,
     IReadOnlyList<PortalPaymentResponse> Payments);
 public sealed record PortalPaymentResponse(Guid Id, decimal Amount, string Currency, string Method, string Status,

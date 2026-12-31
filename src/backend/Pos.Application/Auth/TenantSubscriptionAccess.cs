@@ -7,14 +7,14 @@ public static class TenantSubscriptionAccess
 {
     public static DateOnly IndiaToday() => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5));
 
-    public static bool IsAllowed(TenantStatus? tenantStatus, PortalSubscription? subscription, DateOnly today)
+    public static bool IsAllowed(TenantStatus? tenantStatus, PortalSubscription? subscription, DateOnly today, bool enforceTrialExpiry = false)
     {
         if (tenantStatus != TenantStatus.Active) return false;
         if (subscription is null) return true;
         if (subscription.Status is PortalSubscriptionStatus.Suspended or PortalSubscriptionStatus.Cancelled) return false;
         if (subscription.RenewsOn is not { } renewal) return true;
         return subscription.Status == PortalSubscriptionStatus.Trial
-            ? today < renewal
+            ? !enforceTrialExpiry || today < renewal.AddDays(14)
             : today <= renewal.AddDays(Math.Clamp(subscription.GraceDays, 0, 90));
     }
 

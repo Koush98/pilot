@@ -22,12 +22,14 @@ public sealed class AuthService
     private readonly CommerceDbContext _db;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenIssuer _tokenIssuer;
+    private readonly Microsoft.Extensions.Configuration.IConfiguration _configuration;
 
-    public AuthService(CommerceDbContext db, IPasswordHasher passwordHasher, ITokenIssuer tokenIssuer)
+    public AuthService(CommerceDbContext db, IPasswordHasher passwordHasher, ITokenIssuer tokenIssuer, Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         _db = db;
         _passwordHasher = passwordHasher;
         _tokenIssuer = tokenIssuer;
+        _configuration = configuration;
     }
 
     public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
@@ -50,7 +52,7 @@ public sealed class AuthService
         if (!TenantSubscriptionAccess.CanAccessBilling(tenant?.Status, subscription))
             throw new ForbiddenException("Account is inactive.");
 
-        var billingOnly = !TenantSubscriptionAccess.IsAllowed(tenant?.Status, subscription, TenantSubscriptionAccess.IndiaToday());
+        var billingOnly = !TenantSubscriptionAccess.IsAllowed(tenant?.Status, subscription, TenantSubscriptionAccess.IndiaToday(), string.Equals(_configuration["PILOT_ENFORCE_TRIAL_EXPIRY"], "true", StringComparison.OrdinalIgnoreCase));
 
         var permissions = await IdentityPermissions.LoadAsync(_db, user.TenantId, user.Id, cancellationToken);
 

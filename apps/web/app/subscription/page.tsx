@@ -77,6 +77,8 @@ export default function SubscriptionPage() {
   if (!data) return <main className="subscription-page"><div className="subscription-loading"><LoaderCircle size={22}/>{error || "Loading subscription…"}</div></main>;
   const expired = data.billingOnly;
   const trial = data.status === "Trial";
+  const testing = trial && !data.trialExpiryEnforced;
+  const extended = trial && data.trialExpiryEnforced && data.renewsOn && new Date(`${data.renewsOn}T00:00:00+05:30`).getTime() <= Date.now();
   const upiLink = data.upiId ? `upi://pay?${new URLSearchParams({ pa: data.upiId, pn: "Pilot POS", am: data.amount.toFixed(2), cu: data.currency, tn: `${data.planName} subscription` })}` : null;
   const renewalLabel = data.renewsOn ? new Date(`${data.renewsOn}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Not set";
   const history: PortalPaymentResponse[] = data.payments;
@@ -85,7 +87,7 @@ export default function SubscriptionPage() {
     {error && <p role="alert" className="subscription-message error">{error}</p>}{notice && <p role="status" className="subscription-message success"><CheckCircle2 size={17}/>{notice}</p>}
     <section className={expired ? "subscription-status expired" : "subscription-status"}>
       <div className="subscription-status-icon">{expired ? <Clock3 size={23}/> : <BadgeCheck size={23}/>}</div>
-      <div className="subscription-status-copy"><span>{expired ? "Subscription action needed" : trial ? "Your free trial is active" : "Your subscription is active"}</span><strong>{expired ? "Renew to continue using shop operations" : trial ? `Trial ends ${renewalLabel}` : `Next renewal ${renewalLabel}`}</strong><small>{expired ? "Your shop data is safe. Renew below to restore access." : trial ? "Your 14 day trial includes full access to Pilot POS." : "Payments and renewal dates are managed securely."}</small></div>
+      <div className="subscription-status-copy"><span>{expired ? "Subscription action needed" : testing ? "Your free testing access is active" : extended ? "Your extended trial is active" : trial ? "Your free trial is active" : "Your subscription is active"}</span><strong>{expired ? "Renew to continue using shop operations" : testing ? "Keep using Pilot while payments are being set up" : extended ? "Your 14-day extension is active" : trial ? `Initial trial ends ${renewalLabel}` : `Next renewal ${renewalLabel}`}</strong><small>{expired ? "Your shop data is safe. Renew below to restore access." : testing ? "There is no daily bill limit or payment required during testing." : trial ? "Your trial includes full access and a 14-day extension." : "Payments and renewal dates are managed securely."}</small></div>
       <span className={`subscription-status-pill ${data.status.toLowerCase()}`}>{data.status}</span>
     </section>
     <div className="subscription-grid">
@@ -94,7 +96,7 @@ export default function SubscriptionPage() {
         <div className="subscription-facts"><div><span>Billing email</span><strong>{data.billingEmail || "Not set"}</strong></div><div><span>Renewal date</span><strong>{renewalLabel}</strong></div></div>
         {payment && <div className="subscription-pending"><Clock3 size={16}/>A {payment.method === "UPI" ? "UPI" : "bank transfer"} payment is awaiting review.</div>}
         {data.amount <= 0 && <p className="subscription-help">Your subscription price has not been set. Contact Pilot support and we’ll configure the plan for your shop.</p>}
-        <div className="subscription-secure-note"><ShieldCheck size={16}/>Card and UPI checkout is handled by Razorpay. Pilot never stores card details.</div>
+        {data.razorpayKeyId && <div className="subscription-secure-note"><ShieldCheck size={16}/>Card and UPI checkout is handled by Razorpay. Pilot never stores card details.</div>}
       </section>
       <section className="subscription-card"><div className="subscription-card-title"><div><span className="subscription-eyebrow">RENEW YOUR PLAN</span><h2>Choose a payment method</h2></div><WalletCards size={20}/></div>
         {data.amount > 0 ? <>
@@ -102,7 +104,7 @@ export default function SubscriptionPage() {
           {(data.upiId || data.bankName) && <div className="subscription-method-divider"><span>Or pay by transfer</span></div>}
           {data.upiId && <div className="subscription-manual-method"><div className="subscription-method-title"><Smartphone size={17}/><strong>UPI</strong></div><p>Send <b>{money(data.amount, data.currency)}</b> to <strong>{data.upiId}</strong></p>{upiLink && data.currency === "INR" && <a className="subscription-upi-link" href={upiLink}>Open UPI app</a>}{data.paymentInstructions && <small>{data.paymentInstructions}</small>}<form onSubmit={submitManual}><input type="hidden" value="UPI"/><label>UPI transaction reference<input value={method === "UPI" ? reference : ""} onChange={e => { setMethod("UPI"); setReference(e.target.value); }} minLength={4} maxLength={160} placeholder="Enter UTR or transaction ID" required/></label><label className="subscription-payment-note">Note for Pilot (optional)<input value={notes} onChange={e => setNotes(e.target.value)} maxLength={500} placeholder="Transfer details"/></label><button type="submit" className="subscription-secondary-button" disabled={busy || method !== "UPI" || reference.trim().length < 4}>Submit UPI payment</button></form></div>}
           {data.bankName && <div className="subscription-manual-method"><div className="subscription-method-title"><Landmark size={17}/><strong>Bank transfer</strong></div><dl><div><dt>Bank</dt><dd>{data.bankName}</dd></div>{data.bankAccountName && <div><dt>Account name</dt><dd>{data.bankAccountName}</dd></div>}{data.bankAccountNumber && <div><dt>Account number</dt><dd>{data.bankAccountNumber}</dd></div>}{data.bankIfsc && <div><dt>IFSC</dt><dd>{data.bankIfsc}</dd></div>}</dl><form onSubmit={submitManual}><label>Bank transaction reference<input value={method === "BankTransfer" ? reference : ""} onChange={e => { setMethod("BankTransfer"); setReference(e.target.value); }} minLength={4} maxLength={160} placeholder="Enter UTR or transfer reference" required/></label><label className="subscription-payment-note">Note for Pilot (optional)<input value={notes} onChange={e => setNotes(e.target.value)} maxLength={500} placeholder="Transfer details"/></label><button type="submit" className="subscription-secondary-button" disabled={busy || method !== "BankTransfer" || reference.trim().length < 4}>Submit bank transfer</button></form></div>}
-          {!data.razorpayKeyId && !data.upiId && !data.bankName && <p className="subscription-help">Payment methods are being configured. Contact Pilot support for renewal.</p>}
+          {!data.razorpayKeyId && !data.upiId && !data.bankName && <p className="subscription-help">Payment methods are being configured. Testing access remains available without payment.</p>}
         </> : <p className="subscription-help">No payment can be started until Pilot support sets your plan price.</p>}
       </section>
     </div>

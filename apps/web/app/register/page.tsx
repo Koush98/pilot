@@ -21,6 +21,7 @@ export default function RegisterPage() {
     setBusy(true); setError("");
     try {
       const auth = await register({ ownerName: String(data.get("ownerName")), email: String(data.get("email")), password: String(data.get("password")), shopName: String(data.get("shopName")), stateCode: String(data.get("stateCode")) });
+      sessionStorage.setItem(`pilot-welcome-${auth.tenantId}`, "1");
       window.location.assign(auth.permissions.length ? "/" : "/login");
     } catch (e) { setError(e instanceof Error ? e.message : "Registration failed"); setBusy(false); }
   }

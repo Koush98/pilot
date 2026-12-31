@@ -51,7 +51,7 @@ public sealed class SignedBearerAuthenticationHandler : AuthenticationHandler<Si
         var active = account is not null && int.TryParse(principal.FindFirstValue("auth_version"), out var version) && account.AuthVersion == version;
         var tenantStatus = account?.TenantStatus;
         var subscription = account?.Subscription;
-        var billingOnly = !Pos.Application.Auth.TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, TenantSubscriptionAccess.IndiaToday());
+        var billingOnly = !Pos.Application.Auth.TenantSubscriptionAccess.IsAllowed(tenantStatus, subscription, TenantSubscriptionAccess.IndiaToday(), string.Equals(_configuration["PILOT_ENFORCE_TRIAL_EXPIRY"], "true", StringComparison.OrdinalIgnoreCase));
         active = active && (billingOnly ? Pos.Application.Auth.TenantSubscriptionAccess.CanAccessBilling(tenantStatus, subscription) : true);
         if (!active) return AuthenticateResult.Fail("Account is inactive.");
         var identity = (ClaimsIdentity)principal.Identity!;
