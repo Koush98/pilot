@@ -41,7 +41,7 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   await page.unroute("**/api/v1/customers*");
   const scan = page.getByRole("textbox", { name: "Scan barcode or search product" });
   await expect(page.getByRole("group", { name: "Filter items by category, brand or stock" })).toBeVisible();
-  await scan.fill(milk.barcode || milk.sku);
+  await scan.fill(milk.sku);
   await expect(page.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
   await scan.press("Enter");
   const quantity = page.getByRole("spinbutton", { name: "Quantity Milk 1L", exact: true });

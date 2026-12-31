@@ -2,11 +2,13 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { FileUp, Pencil, Plus, Save, Search, SlidersHorizontal, X } from "lucide-react";
+import { Camera, FileUp, Pencil, Plus, Printer, Save, Search, SlidersHorizontal, X } from "lucide-react";
 import { CategoryResponse, PagedResponse, ProductFilterOptionsResponse, ProductResponse, TaxCategoryResponse, createClient } from "../lib/api";
 import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ProductImport } from "./product-import";
 import { Button, EmptyState, ErrorState, PageHeader, Sheet } from "./ui";
+import { BarcodeCamera } from "./barcode-camera";
+import { printBarcodeLabel } from "../lib/barcode-label";
 
 const newSku = () => `P-${crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`;
 const unitOptions = [
@@ -34,10 +36,13 @@ export function ProductManager({ client, categories, taxes, stores, businessType
   const [bulkEdit, setBulkEdit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [success, setSuccess] = useState("");
+  const [lastSaved, setLastSaved] = useState<ProductResponse | null>(null);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loadingItems, setLoadingItems] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [barcode, setBarcode] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -79,6 +84,18 @@ export function ProductManager({ client, categories, taxes, stores, businessType
     return () => { cancelled = true; clearTimeout(timer); };
   }, [client, query, page, filters, revision, storeLocationId]);
   useEffect(() => { setSelected([]); }, [query]);
+  useEffect(() => {
+    if (!client || !taxes.length) return;
+    const url = new URL(window.location.href);
+    const scanned = url.searchParams.get("barcode")?.trim();
+    if (!scanned || scanned.length > 80) return;
+    setEditing(null); setBarcode(scanned); setCategoryId(categories[0]?.id ?? "");
+    setUnitChoice(unitOptions.some(([value]) => value === defaultUnit) ? defaultUnit : "custom");
+    setCustomUnit(unitOptions.some(([value]) => value === defaultUnit) ? "" : defaultUnit);
+    setShowCategoryForm(false); setOpen(true);
+    url.searchParams.delete("barcode");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [client, taxes.length, categories, defaultUnit]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client) return;
@@ -99,13 +116,12 @@ export function ProductManager({ client, categories, taxes, stores, businessType
       buyingPrice: Number(data.get("buyingPrice") || 0), price: Number(data.get("sellingPrice") || 0), unitOfMeasure: unit,
       unitMultiple: editing?.unitMultiple ?? 1, currency: "INR", isStockTracked: true,
       categoryId: selectedCategoryId, taxCategoryId: selectedTaxId,
-      sku: editing?.sku ?? newSku(), barcode: editing?.barcode ?? null, hsnSac: editing?.hsnSac ?? null, isActive: editing?.isActive ?? true
+      sku: editing?.sku ?? newSku(), barcode: barcode.trim() || (editing?.barcode ?? null), hsnSac: editing?.hsnSac ?? null, isActive: editing?.isActive ?? true
     };
     setBusy(true); setError("");
     try {
-      if (editing) await client.updateProduct(editing.id, body);
-      else await client.createProduct(body);
-      setOpen(false); setPage(1); setSuccess(editing ? "Item saved successfully." : "Item added successfully."); setRevision(r => r + 1);
+      const saved = editing ? await client.updateProduct(editing.id, body) : await client.createProduct(body);
+      setOpen(false); setPage(1); setLastSaved(saved); setSuccess(`${editing ? "Item saved" : "Item added"}. Barcode: ${saved.barcode ?? "Not assigned"}.`); setRevision(r => r + 1);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save item."); }
     finally { setBusy(false); }
   }
@@ -120,10 +136,10 @@ export function ProductManager({ client, categories, taxes, stores, businessType
     finally { setCategoryBusy(false); }
   }
   function openNewItem() {
-    setEditing(null); setCategoryId(categories[0]?.id ?? ""); setUnitChoice(unitOptions.some(([value]) => value === defaultUnit) ? defaultUnit : "custom"); setCustomUnit(unitOptions.some(([value]) => value === defaultUnit) ? "" : defaultUnit); setShowCategoryForm(false); setOpen(true);
+    setEditing(null); setBarcode(""); setCategoryId(categories[0]?.id ?? ""); setUnitChoice(unitOptions.some(([value]) => value === defaultUnit) ? defaultUnit : "custom"); setCustomUnit(unitOptions.some(([value]) => value === defaultUnit) ? "" : defaultUnit); setShowCategoryForm(false); setOpen(true);
   }
   function openEditItem(product: ProductResponse) {
-    setEditing(product); setCategoryId(product.categoryId);
+    setEditing(product); setBarcode(product.barcode ?? ""); setCategoryId(product.categoryId);
     setUnitChoice(unitOptions.some(([value]) => value === product.unitOfMeasure) ? product.unitOfMeasure : "custom");
     setCustomUnit(unitOptions.some(([value]) => value === product.unitOfMeasure) ? "" : product.unitOfMeasure);
     setShowCategoryForm(false); setOpen(true);
@@ -139,13 +155,13 @@ export function ProductManager({ client, categories, taxes, stores, businessType
       for (const item of items) {
         await client.updateProduct(item.id, { ...item, [field]: field === "price" || field === "buyingPrice" ? Number(value) : value }); completed++;
       }
-      setSelected([]); setBulkEdit(false); setSuccess(`${completed} items saved successfully.`);
+      setSelected([]); setBulkEdit(false); setLastSaved(null); setSuccess(`${completed} items saved successfully.`);
     } catch (e) { setError(`${completed} items saved. ${e instanceof Error ? e.message : "Could not save remaining items."}`); setSelected(items.slice(completed).map(item => item.id)); }
     finally { setBusy(false); setPage(1); setRevision(r => r + 1); }
   }
   async function removeSelected() {
     if (!client) return; const items = [...selected]; let completed = 0; setBusy(true); setError("");
-    try { for (const id of items) { await client.deactivateProduct(id); completed++; } setSelected([]); setConfirmDelete(false); setSuccess(`${completed} items removed successfully.`); }
+    try { for (const id of items) { await client.deactivateProduct(id); completed++; } setSelected([]); setConfirmDelete(false); setLastSaved(null); setSuccess(`${completed} items removed successfully.`); }
     catch (e) { setError(`${completed} items removed. ${e instanceof Error ? e.message : "Could not remove remaining items."}`); setSelected(items.slice(completed)); setConfirmDelete(false); }
     finally { setBusy(false); setRevision(r => r + 1); }
   }
@@ -166,7 +182,7 @@ export function ProductManager({ client, categories, taxes, stores, businessType
     </Sheet>
     {loadError && <ErrorState message={loadError} onRetry={() => setRevision(value => value + 1)} retryLabel="Retry" loading={loadingItems}/>}
     {error && <ErrorState message={error} />}
-    {success && <div className="item-success" role="status"><span>✓ {success}</span><button type="button" aria-label="Dismiss message" onClick={() => setSuccess("")}>×</button></div>}
+    {success && <div className="item-success" role="status"><span>✓ {success}</span>{lastSaved?.barcode && <button type="button" className="secondary-link" onClick={() => { try { printBarcodeLabel(lastSaved.name, lastSaved.barcode!, formatMoney(lastSaved.price)); } catch (e) { setError(e instanceof Error ? e.message : "Could not open label printing."); } }}><Printer size={16}/>Print label</button>}<button type="button" aria-label="Dismiss message" onClick={() => { setSuccess(""); setLastSaved(null); }}>×</button></div>}
     {selected.length > 0 && <div className="item-selection-toolbar" role="region" aria-label="Selected item actions"><strong>{selected.length} selected</strong><button type="button" className="secondary-link" disabled={busy} onClick={() => { setError(""); setBulkEdit(true); }}><span className="item-action-full">Edit selected</span><span className="item-action-short">Edit</span></button><button type="button" className="ghost-danger" disabled={busy} onClick={() => setConfirmDelete(true)}><span className="item-action-full">Delete selected</span><span className="item-action-short">Delete</span></button></div>}
     {loadingItems && !result && !loadError && <div className="item-loading-state" role="status">Loading items…</div>}
     {!loadingItems && result?.items.length === 0 && !query && activeFilterCount === 0 && <EmptyState title="No items yet" description="Add an item or upload your item list to get started." className="item-empty-state" />}
@@ -197,6 +213,8 @@ export function ProductManager({ client, categories, taxes, stores, businessType
     {open && <div className="modal-shade" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setOpen(false); }}><section role="dialog" aria-modal="true" aria-label="Item details" className="product-editor item-editor"><div className="panel-title"><h2>{editing ? "Edit item" : "Add item"}</h2><button className="icon-button" aria-label="Close" title="Close" disabled={busy} onClick={() => setOpen(false)}><X size={18}/></button></div>
       <form className="form-panel item-form" key={editing?.id ?? "new"} onSubmit={save}>
         <label>Item name<input name="name" required maxLength={240} autoFocus defaultValue={editing?.name ?? ""}/></label>
+        <label>Barcode <small>Optional · Scan or enter the product barcode. Leave blank to generate a store code.</small><span className="barcode-input-row"><input name="barcode" aria-label="Barcode" type="text" autoComplete="off" maxLength={80} value={barcode} onChange={e => setBarcode(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Scan or type barcode"/><button type="button" className="secondary-link" onClick={() => setCameraOpen(true)}><Camera size={16}/>Camera</button></span></label>
+        {editing?.barcode && <button type="button" className="secondary-link barcode-print-button" onClick={() => { try { printBarcodeLabel(editing.name, editing.barcode!, formatMoney(editing.price)); } catch (e) { setError(e instanceof Error ? e.message : "Could not open label printing."); } }}><Printer size={16}/>Print saved barcode label</button>}
         <label>Category<select name="categoryId" value={categoryId} onChange={e => setCategoryId(e.target.value)}><option value="">{categories.length ? "Use default category" : "Create default category on save"}</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
         <div className="item-category-add"><button type="button" className="secondary-link" onClick={() => { setShowCategoryForm(value => !value); setCategoryName(""); }}><Plus size={16}/>{showCategoryForm ? "Cancel new category" : "Add category"}</button>
           {showCategoryForm && <div className="item-category-form"><input aria-label="New category name" placeholder="Category name" maxLength={160} value={categoryName} onChange={e => setCategoryName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void addCategory(); } }}/><button type="button" className="primary-link" disabled={!categoryName.trim() || categoryBusy} onClick={() => void addCategory()}>{categoryBusy ? "Saving…" : "Save category"}</button></div>}
@@ -211,6 +229,7 @@ export function ProductManager({ client, categories, taxes, stores, businessType
         <label>Unit<select name="unitSelect" value={unitChoice} onChange={e => setUnitChoice(e.target.value)}>{unitOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="custom">Other unit…</option></select>{unitChoice === "custom" && <input name="customUnit" maxLength={24} placeholder="Enter unit" value={customUnit} onChange={e => setCustomUnit(e.target.value)}/>}</label>
         {error && <p role="alert" className="sync-error">{error}</p>}<div className="item-form-actions"><button className="primary-link" disabled={busy}><Save size={17}/>{busy ? "Saving…" : "Save item"}</button><button type="button" className="secondary-link" disabled={busy} onClick={() => setOpen(false)}>Cancel</button></div>
       </form></section></div>}
+    {cameraOpen && <BarcodeCamera onClose={() => setCameraOpen(false)} onDetected={value => { setBarcode(value); setCameraOpen(false); }}/>}
     </section>
   </>;
 }

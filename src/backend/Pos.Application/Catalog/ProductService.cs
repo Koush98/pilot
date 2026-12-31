@@ -103,7 +103,7 @@ public sealed class ProductService
             TaxCategoryId = request.TaxCategoryId,
             Name = request.Name.Trim(),
             Sku = request.Sku.Trim(),
-            Barcode = string.IsNullOrWhiteSpace(request.Barcode) ? null : request.Barcode.Trim(),
+            Barcode = string.IsNullOrWhiteSpace(request.Barcode) ? NewInternalBarcode() : request.Barcode.Trim(),
             HsnSac = string.IsNullOrWhiteSpace(request.HsnSac) ? null : request.HsnSac.Trim(),
             UnitOfMeasure = request.UnitOfMeasure.Trim(),
             PriceAmount = Money.Round(request.Price),
@@ -153,7 +153,7 @@ public sealed class ProductService
         {
             Id = Guid.NewGuid(), TenantId = _tenant.TenantId, CategoryId = request.CategoryId,
             TaxCategoryId = request.TaxCategoryId, Name = request.Name.Trim(), Sku = request.Sku.Trim(),
-            Barcode = string.IsNullOrWhiteSpace(request.Barcode) ? null : request.Barcode.Trim(),
+            Barcode = string.IsNullOrWhiteSpace(request.Barcode) ? NewInternalBarcode() : request.Barcode.Trim(),
             HsnSac = string.IsNullOrWhiteSpace(request.HsnSac) ? null : request.HsnSac.Trim(),
             UnitOfMeasure = request.UnitOfMeasure.Trim(), PriceAmount = Money.Round(request.Price),
             Currency = request.Currency.Trim().ToUpperInvariant(), IsStockTracked = request.IsStockTracked, IsActive = true,
@@ -181,7 +181,7 @@ public sealed class ProductService
         if (!taxExists) throw new NotFoundException("Tax category was not found for this tenant.");
 
         var sku = request.Sku.Trim();
-        var barcode = string.IsNullOrWhiteSpace(request.Barcode) ? null : request.Barcode.Trim();
+        var barcode = string.IsNullOrWhiteSpace(request.Barcode) ? product.Barcode ?? NewInternalBarcode() : request.Barcode.Trim();
         if (await _db.Products.AnyAsync(p => p.TenantId == _tenant.TenantId && p.Id != id && p.Sku == sku, cancellationToken))
         {
             throw new ConflictException("SKU already exists for this tenant.");
@@ -272,6 +272,9 @@ public sealed class ProductService
         if (unitMultiple > 999999999999999.999m) errors["unitMultiple"] = ["Unit multiple is too large."];
         if (price > 9999999999999999.99m) errors["price"] = ["Price is too large."];
     }
+
+    // A store-internal Code 128 value, not a GS1 retail product identifier.
+    private static string NewInternalBarcode() => $"PLT{Guid.NewGuid():N}"[..23].ToUpperInvariant();
 
     private AuditLog Audit(string action, string entityName, Guid entityId, object? before, object after) => new()
     {

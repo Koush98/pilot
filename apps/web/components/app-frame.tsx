@@ -35,6 +35,7 @@ const groups: NavigationGroup[] = [
     { label: "Stores", href: "/stores", matches: path => path === "/stores" },
     { label: "Worker settings", href: "/settings/workers", matches: path => path === "/settings/workers" },
     { label: "Bill", href: "/settings/bill", matches: path => path === "/settings/bill" },
+    { label: "Printer", href: "/settings/printer", matches: path => path === "/settings/printer" },
     { label: "Business", href: "/settings/business", matches: path => path === "/settings/business" },
     { label: "Category", href: "/settings/categories", matches: path => path === "/settings/categories" },
     { label: "Audits", href: "/settings/audits", matches: path => path === "/settings/audits" }

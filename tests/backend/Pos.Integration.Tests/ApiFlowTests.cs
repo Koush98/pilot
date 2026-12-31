@@ -30,6 +30,29 @@ public sealed class ApiFlowTests
     };
 
     [Fact]
+    public async Task Products_get_unique_internal_barcodes_when_missing_and_keep_supplied_codes()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        var milk = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/v1/products"))!.Items.Single(p => p.Sku == "MILK-1L");
+        CreateProductRequest Item(string sku, string? barcode) => new(milk.CategoryId, milk.TaxCategoryId, "Barcode test", sku, barcode, null, "pc", 25, "INR", true);
+        var oneResponse = await client.PostAsJsonAsync("/api/v1/products", Item("AUTO-ONE", null));
+        oneResponse.EnsureSuccessStatusCode();
+        var one = (await oneResponse.Content.ReadFromJsonAsync<ProductResponse>())!;
+        Assert.Matches("^PLT[0-9A-F]{20}$", one.Barcode!);
+        var bulkResponse = await client.PostAsJsonAsync("/api/v1/products/bulk", new[] { Item("AUTO-TWO", ""), Item("EXTERNAL", "8901234567890") });
+        bulkResponse.EnsureSuccessStatusCode();
+        var bulk = (await bulkResponse.Content.ReadFromJsonAsync<ProductResponse[]>())!;
+        Assert.Matches("^PLT[0-9A-F]{20}$", bulk[0].Barcode!);
+        Assert.NotEqual(one.Barcode, bulk[0].Barcode);
+        Assert.Equal("8901234567890", bulk[1].Barcode);
+        var exact = (await client.GetFromJsonAsync<PagedResponse<ProductResponse>>($"/api/v1/products?barcode={one.Barcode}"))!;
+        Assert.Equal(one.Id, Assert.Single(exact.Items).Id);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/products", Item("DUPLICATE", one.Barcode))).StatusCode);
+    }
+
+    [Fact]
     public async Task Purchase_batch_reports_each_result_and_retry_does_not_duplicate_stock()
     {
         await using var factory = new TestAppFactory();

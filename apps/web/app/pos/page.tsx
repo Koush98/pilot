@@ -1,7 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Camera, ScanBarcode, Search, X } from "lucide-react";
+import { BarcodeCamera } from "../../components/barcode-camera";
 import { BootstrapResponse, ProductFilterOptionsResponse, ProductResponse, SaleResponse, StockBalanceResponse, TaxCategoryResponse, TerminalContextResponse, createClient, login } from "../../lib/api";
 import { calculateCartTotals, formatMoney } from "../../lib/pos-calculations.mjs";
 import { Cart, CartLine, PaymentPanel, ReceiptView } from "../../components/checkout";
@@ -56,11 +57,17 @@ export default function PosPage() {
   const [recovering, setRecovering] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [barcodeMode, setBarcodeMode] = useState(false);
+  const [unknownBarcode, setUnknownBarcode] = useState("");
+  const [scanStatus, setScanStatus] = useState("");
+  const barcodeQueue = useRef<Promise<void>>(Promise.resolve());
   const [billOpen, setBillOpen] = useState(false);
   const pending = useRef<PendingSale | null>(null);
   const recoveryKey = useRef("");
   const [payments, setPayments] = useState([{ method: "Cash", amount: "" }]);
   const [checkoutError, setCheckoutError] = useState("");
+  useEffect(() => { if (!scanStatus) return; const timer = window.setTimeout(() => setScanStatus(""), 2500); return () => window.clearTimeout(timer); }, [scanStatus]);
   const totals = useMemo(() => calculateCartTotals(cart), [cart]);
   const total = totals.grandTotal;
   const paidNow = useMemo(() => {
@@ -132,7 +139,7 @@ export default function PosPage() {
     requestAnimationFrame(() => receiptPreview.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }, [receipt]);
 
-  function add(product: ProductResponse): boolean {
+  function add(product: ProductResponse, focusAfterAdd = true): boolean {
     if (busy || recovering) return false;
     const available = stockFor(product);
     if (product.isStockTracked && available <= 0) {
@@ -151,9 +158,25 @@ export default function PosPage() {
         : [...lines, { ...product, quantity: 1, discount: 0, listPrice: product.price, taxRate: tax?.rate ?? 0, taxBehavior: tax?.taxBehavior ?? "Inclusive" }];
     });
     if (product.isStockTracked && (cart.find(line => line.id === product.id)?.quantity ?? 0) >= available) return false;
-    if (!mobilePickerOpen) setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
+    if (focusAfterAdd && !mobilePickerOpen) setFocusQuantity(current => ({ id: product.id, token: current.token + 1 }));
     setSearchOpen(false); setReceipt(null);
     return true;
+  }
+
+  function queueBarcode(code: string) {
+    if (!client || !code.trim()) return;
+    const api = client;
+    const value = code.trim();
+    setUnknownBarcode("");
+    setScanStatus("");
+    barcodeQueue.current = barcodeQueue.current.then(async () => {
+      try {
+        const product = await api.productByBarcode(value);
+        if (!product) { setUnknownBarcode(value); setError(`Barcode ${value} was not found. Check it or add a new item.`); return; }
+        setUnknownBarcode("");
+        if (add(product, false)) setScanStatus(`${product.name} added to the bill.`);
+      } catch (e) { setError(e instanceof Error ? e.message : "Barcode lookup failed. Check your connection and try again."); }
+    });
   }
 
   async function scan(event: FormEvent) {
@@ -161,6 +184,12 @@ export default function PosPage() {
     if (!client || !query.trim()) return;
     try {
       const code = query.trim();
+      if (barcodeMode || /^\d{6,}$/.test(code) || /^PLT[0-9A-F]{20}$/i.test(code)) {
+        setQuery(""); setProducts([]); setMatchedSearchKey("");
+        queueBarcode(code);
+        requestAnimationFrame(() => (mobilePickerOpen ? mobileScanner.current : scanner.current)?.focus());
+        return;
+      }
       const currentKey = `${code.toLocaleLowerCase()}|${JSON.stringify(itemFilters)}`;
       const results = matchedSearchKey === currentKey ? products : await client.products(code, itemFilters);
       const normalized = code.toLocaleLowerCase();
@@ -283,7 +312,8 @@ export default function PosPage() {
   };
   return <main className={`pos${billOpen ? " bill-open" : ""}`}>
     <header className="pos-page-heading"><h1>Sell</h1><p>Press Enter to add top result · ↑ ↓ to move</p></header>
-    {error && <ErrorState className="pos-recovery-alert" message={error} onRetry={recovering ? (pending.current ? () => { void transmit(pending.current!, true); } : undefined) : client ? () => setError("") : () => window.location.reload()} retryLabel={recovering ? "Retry same bill" : client ? "Dismiss" : "Reload billing"} loading={busy || (recovering && (!client || !context))} />}
+    {error && <div className="pos-recovery-alert"><ErrorState message={error} onRetry={recovering ? (pending.current ? () => { void transmit(pending.current!, true); } : undefined) : client ? () => { setError(""); setUnknownBarcode(""); } : () => window.location.reload()} retryLabel={recovering ? "Retry same bill" : client ? "Dismiss" : "Reload billing"} loading={busy || (recovering && (!client || !context))} />{unknownBarcode && <a className="secondary-link" href={`/items?barcode=${encodeURIComponent(unknownBarcode)}`} target="_blank" rel="noopener noreferrer">Add item in a new tab</a>}</div>}
+    <span className="barcode-scan-status" role="status" aria-live="polite">{scanStatus}</span>
     <section className="pos-workspace">
       <section className="pos-left">
         <section className="bill-search-panel" aria-label="Find items">
@@ -293,7 +323,8 @@ export default function PosPage() {
               if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex(i => Math.min(i + 1, visibleProducts.length - 1)); }
               if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex(i => Math.max(i - 1, 0)); }
             }} aria-label="Scan barcode or search product" placeholder="Search name, brand, SKU or barcode" disabled={busy}/><button type="button" aria-label="Clear item search" onClick={() => { setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); scanner.current?.focus(); }}><X size={18}/></button></form>
-            <div className="search-hint"><span>Press Enter to add the top result</span><span>↑ ↓ to move</span></div>
+            <div className="barcode-scan-actions"><button type="button" aria-pressed={barcodeMode} onClick={() => { setBarcodeMode(value => !value); scanner.current?.focus(); }}><ScanBarcode size={16}/>{barcodeMode ? "Scanner mode on" : "USB scanner mode"}</button><button type="button" onClick={() => setCameraOpen(true)}><Camera size={16}/>Scan with camera</button></div>
+            <div className="search-hint"><span>{barcodeMode ? "Scan a barcode to add the exact item" : "Press Enter to add the top result"}</span><span>↑ ↓ to move</span></div>
             <div className="pos-item-filters" role="group" aria-label="Filter items by category, brand or stock">
               <label><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => { setSearchOpen(true); setItemFilters(current => ({ ...current, categoryId: e.target.value })); }}><option value="">Category</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{displayCategoryName(category.name)}</option>)}</select></label>
               <label><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => { setSearchOpen(true); setItemFilters(current => ({ ...current, brand: e.target.value })); }}><option value="">Brand</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
@@ -327,11 +358,13 @@ export default function PosPage() {
       <section className="mobile-picker-sheet">
         <header><div><strong>Add items</strong><span>Search and select items for this bill</span></div><button type="button" aria-label="Close item search" onClick={() => setMobilePickerOpen(false)}><X size={20}/></button></header>
         <form className="scan-box mobile-picker-search" onSubmit={scan}><Search size={19}/><input ref={mobileScanner} value={query} onChange={e => { setQuery(e.target.value); setMatchedSearchKey(""); setHighlightedIndex(0); }} aria-label="Search bill items" placeholder="Search name, brand, SKU or barcode" disabled={busy}/><button type="button" aria-label="Clear item search" onClick={() => { setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); mobileScanner.current?.focus(); }}><X size={18}/></button></form>
+        <div className="barcode-scan-actions"><button type="button" aria-pressed={barcodeMode} onClick={() => { setBarcodeMode(value => !value); mobileScanner.current?.focus(); }}><ScanBarcode size={16}/>{barcodeMode ? "Scanner mode on" : "USB scanner mode"}</button><button type="button" onClick={() => setCameraOpen(true)}><Camera size={16}/>Scan with camera</button></div>
         <div className="mobile-picker-filters"><label><select aria-label="Filter by category" value={itemFilters.categoryId} onChange={e => setItemFilters(current => ({ ...current, categoryId: e.target.value }))}><option value="">All categories</option>{productFilters.categories.map(category => <option key={category.id} value={category.id}>{displayCategoryName(category.name)}</option>)}</select></label><label><select aria-label="Filter by brand" value={itemFilters.brand} onChange={e => setItemFilters(current => ({ ...current, brand: e.target.value }))}><option value="">All brands</option>{productFilters.brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label><button type="button" className={inStockOnly ? "active" : ""} aria-pressed={inStockOnly} onClick={() => setInStockOnly(value => !value)}>In stock</button></div>
         <div className="mobile-picker-results">{visibleProducts.map(product => { const quantity = cart.find(line => line.id === product.id)?.quantity ?? 0; return <div className="mobile-picker-result" key={product.id}>{productTile(product, visibleProducts.indexOf(product))}{quantity > 0 && <span className="mobile-picker-added" aria-label={`${quantity} added`}>Added · {quantity}</span>}</div>; })}{matchedSearchKey === searchKey && visibleProducts.length === 0 && <p className="item-search-empty">{inStockOnly ? "No matching items in stock." : query.trim() || searchIsActive ? "No matching items. Try another search or category." : "No items yet. Add items from Items to start billing."}</p>}</div>
         <button type="button" className="mobile-picker-done" onClick={donePicking}>Done · {itemCount} {itemCount === 1 ? "item" : "items"} · {formatMoney(total)}</button>
       </section>
     </div>}
+    {cameraOpen && <BarcodeCamera onClose={() => setCameraOpen(false)} onDetected={value => { setCameraOpen(false); queueBarcode(value); }}/>}
     {!receipt && <div className="mobile-pay-bar">
       <div className="mobile-bill-total"><span>{itemCount} {itemCount === 1 ? "item" : "items"}</span><strong>{formatMoney(total)}</strong></div>
       <Button variant="primary" onClick={() => setBillOpen(true)} disabled={busy || recovering} aria-expanded={billOpen} aria-controls="mobile-bill-sheet">View Bill <span aria-hidden="true">→</span></Button>

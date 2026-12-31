@@ -83,7 +83,7 @@ export function ProductImport({ open, onClose, client, taxes, businessType, onCa
           {rows.slice(0, 8).map((row, index) => <tr key={index}><td>{row.name}</td><td>{row.category || "General"}</td><td>{row.unitOfMeasure}</td><td>{row.price.toFixed(2)}</td><td>{row.sku || <span className="item-sku-auto">Auto-generated</span>}</td><td>{row.barcode || "—"}</td></tr>)}
         </tbody></table></div>
         {rows.length > 8 && <small className="item-import-more">Showing first 8 rows; {rows.length - 8} more will be imported.</small>}
-        <p className="item-import-note">Leave SKU blank to generate one automatically. Barcode is optional; it can be supplied when the item already has a barcode.</p>
+        <p className="item-import-note">Leave SKU blank to generate one automatically. If a barcode is blank, Pilot generates a store barcode for that item.</p>
       </div>}
       <button className="primary-link" disabled={!client || busy || uncertain || !rows.length || !taxes.length} onClick={() => void save()}>{busy ? "Adding…" : `Add ${rows.length || ""} items`}</button>
       {uncertain && <button type="button" className="secondary-link" onClick={() => { setUncertain(false); setRows([]); setMessage(""); onImported(); }}>I checked the item list</button>}
