@@ -145,6 +145,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
         const salesFilters = page.getByRole("dialog", { name: "Filter sales", exact: true });
         await expect(salesFilters.getByLabel("From date", { exact: true })).toBeVisible();
         await expect(salesFilters.getByLabel("To date", { exact: true })).toBeVisible();
+        await salesFilters.getByRole("button", { name: "Close Filter sales", exact: true }).click();
       } else {
         await expect(page.getByLabel("From date", { exact: true })).toBeVisible();
         await expect(page.getByLabel("To date", { exact: true })).toBeVisible();
@@ -209,10 +210,12 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   await page.screenshot({ path: resolve(screenshots, "pos-customer-dialog-390x844.png") });
   await customerDialog.getByRole("button", { name: "Close add customer", exact: true }).click();
   await page.getByRole("button", { name: "Open navigation menu", exact: true }).click();
-  const mobileMenu = page.locator("#pilot-mobile-more");
+  const mobileMenu = page.getByRole("navigation", { name: "Pilot sections" });
   await expect(mobileMenu).toBeVisible();
+  const operations = mobileMenu.getByRole("button", { name: "Operations", exact: true });
+  if (await operations.getAttribute("aria-expanded") !== "true") await operations.click();
   const menuLinkBox = await mobileMenu.getByRole("link", { name: "Items", exact: true }).boundingBox();
   expect(menuLinkBox).not.toBeNull();
-  const menuTopmost = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest("#pilot-mobile-more")), { x: menuLinkBox!.x + menuLinkBox!.width / 2, y: menuLinkBox!.y + menuLinkBox!.height / 2 });
+  const menuTopmost = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest("#pilot-sidebar-navigation")), { x: menuLinkBox!.x + menuLinkBox!.width / 2, y: menuLinkBox!.y + menuLinkBox!.height / 2 });
   expect(menuTopmost).toBeTruthy();
 });
