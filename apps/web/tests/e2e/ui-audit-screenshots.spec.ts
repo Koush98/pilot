@@ -57,6 +57,7 @@ test("capture requested billing, items and reports viewport references", async (
       await page.goto(route);
       if (route === "/items") await expect(page.locator(".item-loading-state")).toBeHidden();
       if (route === "/reports") {
+        await page.getByRole("navigation", { name: "Report type" }).getByRole("button", { name: /Sales/ }).click();
         await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
         await page.waitForTimeout(500);
       }

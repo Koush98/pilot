@@ -70,9 +70,12 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   const desktopNav = page.getByRole("navigation", { name: "Pilot sections" });
-  await expect(desktopNav.getByRole("group", { name: "Workspace" })).toBeVisible();
-  await expect(desktopNav.getByRole("group", { name: "Operations" })).toBeVisible();
-  await expect(desktopNav.getByRole("group", { name: "Preferences" })).toBeVisible();
+  for (const group of ["Workspace", "Operations", "Preferences"]) {
+    const toggle = desktopNav.getByRole("button", { name: new RegExp(group) });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
+  await desktopNav.getByRole("button", { name: /Operations/ }).click();
   await expect(desktopNav.getByRole("link", { name: "Sales history" })).toBeVisible();
   for (const removed of ["Accounts & GST", "Payments", "Cash drawer", "People", "Liquor"]) {
     await expect(desktopNav.getByRole("link", { name: removed, exact: true })).toHaveCount(0);

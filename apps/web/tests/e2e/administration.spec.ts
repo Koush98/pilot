@@ -85,6 +85,7 @@ test("administration persists users and roles, reviews audit and immediately rev
     expect(denied.status()).toBe(403);
   } finally { await colleagueContext.close(); }
   await page.getByRole("tab", { name: "Users", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Search users").fill(email);
   await page.getByRole("button", { name: "Apply filters", exact: true }).click();
   await page.getByRole("button", { name: `Edit ${userName} revised`, exact: true }).click();
