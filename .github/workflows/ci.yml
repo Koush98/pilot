@@ -249,10 +249,25 @@ jobs:
           cp -a apps/web/.next/standalone/. package/web/
           cp -a apps/web/.next/static package/web/.next/static
           if [[ -d apps/web/public ]]; then cp -a apps/web/public package/web/public; fi
+          cp -a apps/marketing package/marketing
+          cp -a deploy/linux package/ops
           cp docs/DEPLOYMENT.md package/DEPLOYMENT.md
           jq -n --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg repository "$GITHUB_REPOSITORY" '{commit:$commit,runId:$run,repository:$repository}' > package/manifest.json
           tar -czf pilot-linux-x64.tar.gz -C package .
           sha256sum pilot-linux-x64.tar.gz > pilot-linux-x64.tar.gz.sha256
+      - name: Rehearse artifact staging and rollback preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash deploy/linux/stage-release.sh pilot-linux-x64.tar.gz "$GITHUB_SHA" "$RUNNER_TEMP/pilot/releases"
+          test ! -e "$RUNNER_TEMP/pilot/current"
+          ln -s "$RUNNER_TEMP/pilot/releases/$GITHUB_SHA" "$RUNNER_TEMP/pilot/current"
+          old=0000000000000000000000000000000000000000
+          cp -a "$RUNNER_TEMP/pilot/releases/$GITHUB_SHA" "$RUNNER_TEMP/pilot/releases/$old"
+          jq --arg old "$old" '.commit=$old' "$RUNNER_TEMP/pilot/releases/$old/manifest.json" > "$RUNNER_TEMP/old.json"
+          mv "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/pilot/releases/$old/manifest.json"
+          bash deploy/linux/rollback-preflight.sh "$RUNNER_TEMP/pilot" "$GITHUB_SHA" "$old"
+          test "$(readlink "$RUNNER_TEMP/pilot/current")" = "$RUNNER_TEMP/pilot/releases/$GITHUB_SHA"
       - name: Upload tested Linux handoff
         uses: actions/upload-artifact@v4
         with:
