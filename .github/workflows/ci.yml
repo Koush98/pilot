@@ -194,21 +194,23 @@ jobs:
           done
           cat /tmp/pilot-api.log
           exit 1
-      - name: Select PostgreSQL 16 backup clients
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! -x /usr/lib/postgresql/16/bin/pg_dump ]]; then
-            sudo apt-get update
-            sudo apt-get install -y postgresql-client-16
-          fi
-          /usr/lib/postgresql/16/bin/pg_dump --version
-          /usr/lib/postgresql/16/bin/pg_restore --version
-          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - name: Rehearse backup and restore of migrated database
         shell: bash
+        env:
+          PG_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
+          # Run the actual scripts using the database image's matching clients.
+          # This is the disposable CI service, not a production database.
+          test -n "$PG_CONTAINER_ID"
+          docker exec "$PG_CONTAINER_ID" mkdir -p /tmp/pilot-ci-restore
+          docker cp deploy/linux/backup-postgres.sh "$PG_CONTAINER_ID:/tmp/pilot-ci-restore/backup-postgres.sh"
+          docker cp deploy/linux/restore-rehearsal.sh "$PG_CONTAINER_ID:/tmp/pilot-ci-restore/restore-rehearsal.sh"
+          docker exec -i "$PG_CONTAINER_ID" bash -s <<'REHEARSAL'
+          set -euo pipefail
+          export RUNNER_TEMP=/tmp/pilot-ci-restore
+          pg_dump --version
+          pg_restore --version
           export PGPASSWORD=postgres
           export PGSERVICEFILE="$RUNNER_TEMP/pilot-services.conf"
           cat > "$PGSERVICEFILE" <<'SERVICES'
@@ -244,17 +246,18 @@ jobs:
           SQL
           }
           source="$(fingerprint 'service=ci_source')"
-          backup="$(bash deploy/linux/backup-postgres.sh)"
-          result="$(bash deploy/linux/restore-rehearsal.sh "$backup")"
+          backup="$(bash "$RUNNER_TEMP/backup-postgres.sh")"
+          result="$(bash "$RUNNER_TEMP/restore-rehearsal.sh" "$backup")"
           printf '%s\n' "$result"
           restored_db="$(sed -n 's/^Rehearsal passed: database=\([^ ]*\).*/\1/p' <<< "$result")"
           [[ "$restored_db" =~ ^pilot_restore_[a-z0-9_]+$ ]]
           [[ "$(fingerprint "service=ci_restore dbname=$restored_db")" == "$source" ]]
           printf 'corrupt' >> "$backup"
-          if bash deploy/linux/restore-rehearsal.sh "$backup"; then
+          if bash "$RUNNER_TEMP/restore-rehearsal.sh" "$backup"; then
             echo 'Corrupted backup was accepted' >&2
             exit 1
           fi
+          REHEARSAL
       - name: Assemble versioned handoff package
         shell: bash
         run: |
