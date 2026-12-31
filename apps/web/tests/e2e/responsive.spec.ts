@@ -72,10 +72,11 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   const desktopNav = page.getByRole("navigation", { name: "Pilot sections" });
   for (const group of ["Operations", "Management", "Reports", "Settings"]) {
     const toggle = desktopNav.getByRole("button", { name: new RegExp(group) });
-    await toggle.click();
+    if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
   }
-  await desktopNav.getByRole("button", { name: /Operations/ }).click();
+  const operationsToggle = desktopNav.getByRole("button", { name: /Operations/ });
+  if (await operationsToggle.getAttribute("aria-expanded") !== "true") await operationsToggle.click();
   await expect(desktopNav.getByRole("link", { name: "Items", exact: true })).toBeVisible();
   for (const removed of ["Accounts & GST", "Payments", "Cash drawer", "People", "Liquor"]) {
     await expect(desktopNav.getByRole("link", { name: removed, exact: true })).toHaveCount(0);
