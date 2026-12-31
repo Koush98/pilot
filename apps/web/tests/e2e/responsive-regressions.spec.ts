@@ -123,7 +123,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(viewport.width);
       await categoryFilter.click();
       const filterSheet = page.getByRole("dialog", { name: "Filter items" });
-      const categorySelect = filterSheet.getByLabel("Category", { exact: true });
+      const categorySelect = filterSheet.getByLabel("Filter by Category", { exact: true });
       expect(await categorySelect.locator("option").count()).toBeGreaterThan(1);
       await categorySelect.selectOption({ index: 1 });
       await filterSheet.getByRole("button", { name: /Show .* items/ }).click();
