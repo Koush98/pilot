@@ -1394,3 +1394,7 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .pos .current-bill-panel .sale-checkout-save { min-height: 44px !important; height: 44px; }
   .pos .current-bill-panel .sale-checkout-meta button { min-height: 40px !important; }
 }
+
+@media (min-width: 721px) and (max-width: 1023px) and (max-height: 520px) and (orientation: landscape) {
+  .pos .current-bill-panel .bill-foot { transform: translateY(-8px); }
+}
