@@ -33,6 +33,7 @@ export default function RegisterPage() {
     <label>GST state code<input name="stateCode" inputMode="numeric" pattern="[0-9]{2}" maxLength={2} placeholder="e.g. 19" required/><small>Two-digit state code for the shop location.</small></label>
     <label>Password<input name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" required/><small>Use at least 12 characters.</small></label>
     {error && <p role="alert" className="sync-error">{error}</p>}
+    <p className="auth-help">Read our <Link href="/privacy">privacy information</Link>, <Link href="/terms">service information</Link> and <Link href="/refunds">refund and cancellation information</Link> before registering.</p>
     <button className="primary-link" disabled={busy}><UserPlus size={18}/>{busy ? "Creating account..." : "Create shop account"}</button>
     </form>}
     <p className="auth-switch">Already registered? <Link href="/login">Sign in</Link></p>
