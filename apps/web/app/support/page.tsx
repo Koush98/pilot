@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent } from "react";
 import { ArrowLeft, Building2, Mail, MessageSquareText, Send } from "lucide-react";
 
-const supportEmail = "info@mypilot.in";
+const supportEmail = "support@mypilot.in";
 
 export default function SupportPage() {
   function submit(event: FormEvent<HTMLFormElement>) {
