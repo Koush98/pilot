@@ -1,5 +1,6 @@
 [Unit]
 Description=Check Pilot services, database backup, disk and certificate
+OnFailure=pilot-health-alert.service
 
 [Service]
 Type=oneshot

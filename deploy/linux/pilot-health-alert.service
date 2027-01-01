@@ -1,0 +1,6 @@
+[Unit]
+Description=Email the Pilot owner about a failed health check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pilot-health-alert

@@ -14,4 +14,5 @@ latest=$(find /var/backups/pilot/postgres -maxdepth 1 -type f -name 'pilot-*.dum
 [[ -n "$latest" ]] || problem 'No scheduled database backup found in the past 36 hours'
 openssl x509 -checkend 1209600 -noout -in /etc/letsencrypt/live/mypilot.in/fullchain.pem >/dev/null 2>&1 || problem 'TLS certificate expires within 14 days or could not be read'
 if (( failed )); then exit 1; fi
+rm -f /run/pilot-health-alert.sent
 printf 'Pilot local health checks passed.\n'
