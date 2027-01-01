@@ -1,0 +1,6 @@
+[Unit]
+Description=Check Pilot services, database backup, disk and certificate
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pilot-health-check

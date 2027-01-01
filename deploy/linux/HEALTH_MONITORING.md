@@ -1,0 +1,5 @@
+# Pilot health monitoring
+
+`pilot-health-check.timer` runs `pilot-health-check.service` every five minutes. Install `pilot-health-check.sh` as `/usr/local/sbin/pilot-health-check` and the unit files in `/etc/systemd/system/`, then run `systemctl daemon-reload` and `systemctl enable --now pilot-health-check.timer`. The service writes its result to the system journal. It checks the API and web services, API readiness, scheduled backup freshness, disk use and certificate expiry.
+
+Inspect with `systemctl status pilot-health-check.timer` and `journalctl -u pilot-health-check.service`. A backup file being fresh does not prove it can be restored, and a local check cannot report a complete VPS outage. The GitHub Actions `Pilot uptime checks` workflow independently checks the public website and app readiness about every ten minutes. Configure GitHub Actions failure notifications for the repository owner and periodically verify they are delivered; workflows are not a guaranteed paging service. Use an independent uptime alerting provider when a stronger alerting channel is available.
