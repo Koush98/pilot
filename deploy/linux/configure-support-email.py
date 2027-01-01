@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 """Configure Pilot SMTP locally without printing or storing plaintext credentials."""
 import getpass
+import http.client
 import json
 import os
 import smtplib
 import ssl
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 
 ADDRESS = "support@mypilot.in"
 HOST = "smtpout.secureserver.net"
 PORT = 587  # STARTTLS, verified against the provider from this VPS.
-BASE = "http://127.0.0.1:5088/api/v1/platform-admin/email"
+PATH = "/api/v1/platform-admin/email"
 
 
 def main():
@@ -30,10 +29,17 @@ def main():
 
     def api(method, payload=None):
         body = json.dumps(payload).encode("utf-8") if payload is not None else None
-        request = urllib.request.Request(BASE, data=body, method=method,
-            headers={"X-Platform-Admin-Key": key, "Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=20) as response:
+        # A direct loopback connection avoids proxy settings and automatic redirects
+        # sending the owner key or mailbox password to an unintended host.
+        connection = http.client.HTTPConnection("127.0.0.1", 5088, timeout=20)
+        try:
+            connection.request(method, PATH, body, {"X-Platform-Admin-Key": key, "Content-Type": "application/json"})
+            response = connection.getresponse()
+            if not 200 <= response.status < 300:
+                raise RuntimeError("The Pilot API did not accept the email settings.")
             return json.load(response)
+        finally:
+            connection.close()
 
     current = api("GET")
     if current.get("hasPassword"):
@@ -67,7 +73,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (RuntimeError, OSError, ValueError, KeyError, smtplib.SMTPException, urllib.error.URLError):
+    except (RuntimeError, OSError, ValueError, KeyError, smtplib.SMTPException, http.client.HTTPException):
         # Provider and HTTP error bodies may contain sensitive data; do not echo them.
         print("Email setup failed. No password was displayed; check the mailbox credential and server logs.", file=sys.stderr)
         sys.exit(1)
