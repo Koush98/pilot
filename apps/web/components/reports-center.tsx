@@ -296,7 +296,7 @@ export function ReportsCenter({ initialReport }: { initialReport?: ReportTab }) 
       </button>)}
     </nav>}
     <Dialog modal={false} open={reportOpen} onClose={() => setReportOpen(false)} title={tab} className={`report-detail-dialog${mobileFiltersOpen ? " mobile-filter-open" : ""}`}>
-      <div className="report-detail-actions"><span>{loading ? "Loading report…" : `${tab} report`}</span><div className="toolbar"><Button className="mobile-report-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</Button><Button onClick={() => void refresh()} disabled={loading}><RefreshCw size={16}/>{loading ? "Loading…" : "Refresh"}</Button><Button variant="primary" onClick={() => void downloadCsv()} disabled={loading}><Download size={16}/>Export CSV</Button></div></div>
+      <div className="report-detail-actions"><span>{loading ? "Loading report…" : `${tab} report`}</span><div className="toolbar"><Button className="mobile-report-filter-trigger" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filters</Button><Button onClick={() => void refresh()} disabled={loading}><RefreshCw size={16}/>{loading ? "Loading…" : "Refresh"}</Button><Button variant="primary" onClick={() => void downloadCsv()} disabled={loading || !client}><Download size={16}/>Export CSV</Button></div></div>
     {mobileFiltersOpen && <button type="button" className="mobile-report-filter-backdrop" aria-label="Close report filters" onClick={() => setMobileFiltersOpen(false)}/>}
     <section className="report-filter-panel" aria-label={`${tab} report filters`}>
       <div className="report-filter-heading">
