@@ -25,7 +25,7 @@ test("breakage retries a lost response without deducting stock twice", async ({ 
       const followsSettings = await navigation.getByRole("button", { name: "Settings", exact: true }).evaluate((settings, subscription) =>
         !!(settings.compareDocumentPosition(subscription as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await navigation.getByRole("link", { name: "Subscription", exact: true }).elementHandle());
       expect(followsSettings).toBeTruthy();
-      if (width === 390) await page.getByRole("button", { name: "Close navigation menu" }).first().click();
+      if (width === 390) await page.locator(".pilot-drawer-close").click();
     }
     if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/breakage-${width}.png`, fullPage: true });
   }
