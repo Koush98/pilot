@@ -101,6 +101,7 @@ builder.Services.AddScoped<LiquorService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PayrollService>();
 builder.Services.AddScoped<WorkerReportService>();
 builder.Services.AddScoped<CompleteSaleService>();
@@ -470,6 +471,7 @@ stores.MapGet("/workers", [Authorize(Policy = nameof(Permission.ManageEmployees)
 stores.MapPost("", async (StoreService service, StoreCreateRequest request, CancellationToken ct) => Results.Ok(await service.CreateAsync(request, ct)));
 stores.MapPut("/{id:guid}", async (StoreService service, Guid id, StoreUpdateRequest request, CancellationToken ct) => Results.Ok(await service.UpdateAsync(id, request, ct)));
 people.MapGet("/me", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.MeAsync(ct)));
+people.MapPost("/me/attendance-profile", [Authorize(Policy = nameof(Permission.ManageEmployees))] async (AttendanceService service, EnableSelfAttendanceRequest request, CancellationToken ct) => Results.Ok(await service.EnableSelfAsync(request, ct)));
 people.MapPost("/me/attendance/check-in", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckInAsync(ct)));
 people.MapPost("/me/attendance/check-out", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.CheckOutAsync(ct)));
 people.MapPost("/me/attendance/break-in", async (AttendanceService service, CancellationToken ct) => Results.Ok(await service.BreakInAsync(ct)));

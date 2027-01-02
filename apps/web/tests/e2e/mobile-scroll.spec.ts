@@ -38,7 +38,7 @@ test("phone item form and short-screen billing remain scrollable", async ({ page
   const picker = page.getByRole("dialog", { name: "Search items to add to bill" });
   await picker.getByLabel("Search bill items").fill("MILK-1L");
   await picker.getByRole("button", { name: /Milk/ }).first().click();
-  await picker.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(picker).toHaveCount(0);
   const bill = page.locator(".current-bill-panel");
   await bill.hover(); await page.mouse.wheel(0, 1000);
   await expect(page.getByRole("button", { name: "Save bill", exact: true })).toBeInViewport();

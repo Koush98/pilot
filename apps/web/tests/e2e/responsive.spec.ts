@@ -128,7 +128,7 @@ test("public and shop pages stay inside phone, tablet and desktop viewports", as
   await picker.getByLabel("Search bill items").fill("MILK-1L");
   await expect(picker.getByRole("button", { name: /Milk/ }).first()).toBeVisible();
   await picker.getByRole("button", { name: /Milk/ }).first().click();
-  await picker.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(picker).toHaveCount(0);
   const quantity = page.getByRole("spinbutton", { name: "Quantity Milk 1L" });
   await quantity.press("Enter");
   const price = page.getByRole("textbox", { name: "Price Milk 1L" });

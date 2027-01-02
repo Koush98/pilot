@@ -30,7 +30,7 @@ test("capture requested billing, items and reports viewport references", async (
       const product = picker.locator(".product-tile").filter({ hasText: "Milk" }).first();
       await expect(product).toBeVisible();
       await product.click();
-      await picker.getByRole("button", { name: /Done · 1 item/ }).click();
+      await expect(picker).toHaveCount(0);
     } else {
       const search = page.getByLabel("Scan barcode or search product");
       await search.fill("MILK-1L");

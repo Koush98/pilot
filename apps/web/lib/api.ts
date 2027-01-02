@@ -16,7 +16,7 @@ export type EmployeeFields = { code: string; displayName: string; locationId: st
 export type Employee = EmployeeFields & { id: string; locationName: string; username: string | null; roleIds: string[]; version: number };
 export type Store = { id: string; name: string; address: string | null; contact: string | null; version: number; workerCount: number };
 export type StoreWorker = { id: string; name: string; locationId: string; locationName: string };
-export type AttendanceRow = { employeeId: string; locationId: string; code: string; employeeName: string; locationName: string; businessDate: string; status: string | null; checkIn: string | null; checkOut: string | null; breakIn: string | null; breakOut: string | null; note: string; version: number | null };
+export type AttendanceRow = { employeeId: string; locationId: string; code: string; employeeName: string; locationName: string; businessDate: string; status: string | null; checkIn: string | null; checkOut: string | null; breakIn: string | null; breakOut: string | null; note: string; version: number | null; completedBreakSeconds: number; workedSeconds: number | null };
 export type WorkerSelf = { employee: Employee; attendance: AttendanceRow };
 export type WorkerReportRow = { employeeId: string; code: string; worker: string; jobTitle: string; locationId: string; location: string; presentDays: number; halfDays: number; absentDays: number; leaveDays: number; holidayDays: number; unmarkedDays: number; completedShifts: number; workedMinutes: number; monthlySalary: number };
 export type PaySlip = { id: string; employeeId: string; code: string; employeeName: string; jobTitle: string; locationId: string; locationName: string; periodStart: string; periodEnd: string; monthlySalary: number; grossPay: number; presentDays: number; halfDays: number; absentDays: number; leaveDays: number; holidayDays: number; unmarkedDays: number; deduction: number; netPay: number; generatedAtUtc: string };
@@ -283,6 +283,7 @@ export function createClient(token: string) {
     workerReport: (from: string, to: string, locationId?: string) => request<WorkerReportRow[]>(`/api/v1/reports/workers?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${locationId ? `&locationId=${encodeURIComponent(locationId)}` : ""}`, {}, token),
     saveAttendance: (body: unknown) => request<AttendanceRow>("/api/v1/people/attendance", { method: "PUT", body: JSON.stringify(body) }, token),
     workerMe: () => request<WorkerSelf>("/api/v1/people/me", {}, token),
+    enableSelfAttendance: (locationId: string) => request<WorkerSelf>("/api/v1/people/me/attendance-profile", { method: "POST", body: JSON.stringify({ locationId }) }, token),
     checkIn: () => request<AttendanceRow>("/api/v1/people/me/attendance/check-in", { method: "POST" }, token),
     checkOut: () => request<AttendanceRow>("/api/v1/people/me/attendance/check-out", { method: "POST" }, token),
     breakIn: () => request<AttendanceRow>("/api/v1/people/me/attendance/break-in", { method: "POST" }, token),

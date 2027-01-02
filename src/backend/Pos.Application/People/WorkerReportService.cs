@@ -27,9 +27,8 @@ public sealed class WorkerReportService(CommerceDbContext db, ITenantContext ten
             var rows = attendance.Where(row => row.EmployeeId == worker.Id).ToArray();
             var minutes = rows.Where(row => row.CheckIn.HasValue && row.CheckOut.HasValue).Sum(row =>
             {
-                var total = (int)(row.CheckOut!.Value - row.CheckIn!.Value).TotalMinutes;
-                var pause = row.BreakIn.HasValue && row.BreakOut.HasValue ? (int)(row.BreakOut.Value - row.BreakIn.Value).TotalMinutes : 0;
-                return Math.Max(0, total - pause);
+                var totalSeconds = (int)(row.CheckOut!.Value - row.CheckIn!.Value).TotalSeconds;
+                return Math.Max(0, totalSeconds - row.CompletedBreakSeconds) / 60;
             });
             return new WorkerReportRow(worker.Id, worker.Code, worker.DisplayName, worker.JobTitle, worker.LocationId, worker.Location,
                 rows.Count(x => x.Status == AttendanceStatus.Present), rows.Count(x => x.Status == AttendanceStatus.HalfDay), rows.Count(x => x.Status == AttendanceStatus.Absent),

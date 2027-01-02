@@ -27,7 +27,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
   const seedPicker = page.getByRole("dialog", { name: "Search items to add to bill" });
   await seedPicker.getByLabel("Search bill items").fill("MILK-1L");
   await seedPicker.getByRole("button", { name: /Milk/ }).first().click();
-  await seedPicker.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(seedPicker).toHaveCount(0);
   await page.getByRole("spinbutton", { name: "Quantity Milk 1L", exact: true }).press("Enter");
   await page.getByRole("textbox", { name: "Price Milk 1L", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Save bill", exact: true }).click();
@@ -51,7 +51,7 @@ test("responsive billing, catalogue, sales, reports and dashboard regressions", 
       const milk = picker.locator(".product-tile").filter({ hasText: "Milk" }).first();
       await expect(milk).toBeVisible();
       await milk.click();
-      await picker.getByRole("button", { name: /Done · 1 item/ }).click();
+      await expect(picker).toHaveCount(0);
     } else {
       const search = page.getByLabel("Scan barcode or search product");
       await search.fill("MILK-1L");

@@ -41,7 +41,7 @@ test("camera reads a barcode into the item form using a simulated video device",
     const picker = page.getByRole("dialog", { name: "Search items to add to bill" });
     await picker.getByRole("button", { name: "Scan with camera" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Milk 1L added to the bill" })).toBeVisible({ timeout: 30000 });
-    await expect(picker.getByRole("button", { name: /Done · 1 item/ })).toBeVisible();
+    await expect(picker).toHaveCount(0);
     await context.close();
   } finally {
     await browser.close();

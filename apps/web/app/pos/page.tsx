@@ -196,7 +196,7 @@ export default function PosPage() {
         if (product) cachedProducts.current.set(product.id, product);
         if (!product) { setUnknownBarcode(value); setError(`Barcode ${value} was not found. Check it or add a new item.`); return; }
         setUnknownBarcode("");
-        if (add(product, false)) setScanStatus(`${product.name} added to the bill.`);
+        if (add(product, false)) { setScanStatus(`${product.name} added to the bill.`); if (mobilePickerOpen && !barcodeMode) { mobileScanner.current?.blur(); setMobilePickerOpen(false); } }
       } catch (e) { setError(e instanceof Error ? e.message : "Barcode lookup failed. Check your connection and try again."); }
     });
   }
@@ -219,7 +219,7 @@ export default function PosPage() {
         .some(value => value.trim().toLocaleLowerCase() === normalized));
       const selectable = results.filter(item => !inStockOnly || !item.isStockTracked || (currentStock.get(item.id) ?? 0) > 0).slice(0, 5);
       const match = exact.length === 1 && selectable.some(item => item.id === exact[0].id) ? exact[0] : selectable[highlightedIndex] ?? selectable[0];
-      if (match) { add(match); setQuery(""); setProducts([]); setMatchedSearchKey(""); }
+      if (match && add(match)) { setQuery(""); setProducts([]); setMatchedSearchKey(""); if (mobilePickerOpen) { mobileScanner.current?.blur(); setMobilePickerOpen(false); } }
       else setError("No items match. Try the item name, brand, type, size, SKU, or barcode.");
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed"); }
   }
@@ -389,7 +389,7 @@ export default function PosPage() {
 
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const stockFor = (product: ProductResponse) => currentStock.get(product.id) ?? 0;
-  const selectProduct = (product: ProductResponse) => { if (!add(product)) return; setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); const next = [product.id, ...recentIds.filter(id => id !== product.id)].slice(0, 5); setRecentIds(next); if (context) localStorage.setItem(`pilot-recent-items:${context.tenantId}`, JSON.stringify(next)); };
+  const selectProduct = (product: ProductResponse) => { if (!add(product)) return; setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); if (mobilePickerOpen) { mobileScanner.current?.blur(); setMobilePickerOpen(false); } const next = [product.id, ...recentIds.filter(id => id !== product.id)].slice(0, 5); setRecentIds(next); if (context) { try { localStorage.setItem(`pilot-recent-items:${context.tenantId}`, JSON.stringify(next)); } catch { /* Recent items are optional. */ } } };
   const donePicking = () => { setMobilePickerOpen(false); setQuery(""); setMatchedSearchKey(""); setHighlightedIndex(0); };
   const productTile = (product: ProductResponse, index: number) => {
     const stock = stockFor(product);

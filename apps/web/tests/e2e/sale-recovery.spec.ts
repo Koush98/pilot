@@ -9,7 +9,7 @@ test("an interrupted checkout can be retried after reload without creating anoth
   await expect(page).toHaveURL(/\/pos$/);
   await page.getByRole("button", { name: /Search items to add to bill/ }).click();
   await page.getByRole("button", { name: /Milk 1L/ }).click();
-  await page.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(page.getByRole("dialog", { name: "Search items to add to bill" })).toHaveCount(0);
   let original = "";
   let savedSaleId = "";
   await page.route("**/api/v1/sales/complete", async route => {
@@ -49,7 +49,7 @@ test("checkout does not send a sale when recovery storage is unavailable", async
   await expect(page).toHaveURL(/\/pos$/);
   await page.getByRole("button", { name: /Search items to add to bill/ }).click();
   await page.getByRole("button", { name: /Milk 1L/ }).click();
-  await page.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(page.getByRole("dialog", { name: "Search items to add to bill" })).toHaveCount(0);
   let salesSent = 0;
   page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/api/v1/sales/complete")) salesSent++; });
   await page.getByRole("button", { name: "Save bill", exact: true }).click();
@@ -71,7 +71,7 @@ test("mobile billing keeps item controls and payment reachable on small phones",
   const itemBox = await item.boundingBox();
   expect(itemBox!.width).toBeGreaterThan(240);
   await item.click();
-  await picker.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(picker).toHaveCount(0);
   const plus = page.getByRole("button", { name: "Increase quantity Milk 1L" });
   const box = await plus.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -93,7 +93,7 @@ test("a rate-limited checkout retains its transaction for retry", async ({ page 
   await expect(page).toHaveURL(/\/pos$/);
   await page.getByRole("button", { name: /Search items to add to bill/ }).click();
   await page.getByRole("button", { name: /Milk 1L/ }).click();
-  await page.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(page.getByRole("dialog", { name: "Search items to add to bill" })).toHaveCount(0);
   let original = "";
   await page.route("**/api/v1/sales/complete", async route => {
     original = route.request().postData()!;
@@ -118,7 +118,7 @@ test("offline cash bill is durable and receives its invoice only after reconnect
   await page.getByRole("button", { name: /Search items to add to bill/ }).click();
   await expect(page.getByRole("button", { name: /Milk 1L/ })).toBeVisible();
   await page.getByRole("button", { name: /Milk 1L/ }).click();
-  await page.getByRole("button", { name: /Done · 1 item/ }).click();
+  await expect(page.getByRole("dialog", { name: "Search items to add to bill" })).toHaveCount(0);
   await context.setOffline(true);
   await expect(page.getByRole("status").filter({hasText:"Offline:"})).toBeVisible();
   await page.getByRole("button", { name: "Save bill", exact: true }).click();

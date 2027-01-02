@@ -1465,3 +1465,27 @@ dialog.ui-dialog[open] > .ui-dialog-body { flex: 1 1 auto; min-height: 0; max-he
   .purchase-pos-bill { min-height: 0; overflow-y: auto; overscroll-behavior-y: auto; -webkit-overflow-scrolling: touch; }
   .purchase-pos-bill .purchase-pos-lines { flex: 0 0 auto; min-height: 90px; max-height: none; overflow: visible; }
 }
+
+.table-swipe-hint { display: none; margin: 0; color: #61718a; font-size: 12px; }
+.attendance-setup { display: grid; justify-items: start; gap: 10px; }
+.attendance-setup h2, .attendance-setup p { margin: 0; }
+.attendance-setup p, .attendance-access-note { color: #5e6f86; font-size: 13px; line-height: 1.45; }
+.attendance-setup label { display: grid; gap: 5px; width: min(100%, 300px); font-size: 13px; font-weight: 650; }
+.attendance-setup select { width: 100%; min-height: 44px; padding: 8px; border: 1px solid #ccd7e6; border-radius: 8px; background: white; font-size: 16px; }
+.attendance-save-break { margin-top: 5px; min-height: 34px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+.attendance-clock-row { grid-template-columns: repeat(4, minmax(90px, 1fr)) auto; }
+@media screen and (max-width: 720px) {
+  .table-swipe-hint { display: block; }
+  .attendance-clock-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .attendance-table, .payslip-table, .worker-report-table, .worker-register .party-register-sheet,
+  .report-vertical-scroll, .report-detail-dialog .table-scroll, .a4-invoice-table-wrap {
+    box-sizing: border-box; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
+  }
+  .attendance-table table, .payslip-table table, .worker-report-table table { min-width: 900px; }
+  .worker-register .party-register-sheet { overflow: auto; border: 1px solid #dbe4f0; background: #fff; }
+  .worker-register .party-register-sheet table { display: table; min-width: 980px !important; }
+  .worker-register .party-register-sheet thead { display: table-header-group; }
+  .worker-register .party-register-sheet tbody { display: table-row-group; }
+  .worker-register .party-register-sheet tbody tr { display: table-row; padding: 0; border: 0; }
+  .worker-register .party-register-sheet tbody td { display: table-cell !important; padding: 8px 10px; border-bottom: 1px solid #e7edf5; white-space: nowrap; }
+}
