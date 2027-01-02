@@ -80,6 +80,7 @@ test("cash checkout persists invoice, history and stock deduction", async ({ pag
   const receipt = page.getByRole("region", { name: "Receipt preview", exact: true });
   await expect(receipt).toBeVisible();
   await expect(receipt).toContainText(`${(milk.price + 1).toFixed(2)}`);
+  await expect(receipt).toContainText("CGST 2.50% · SGST 2.50%");
   await expect(receipt.getByRole("button", { name: "Share", exact: true })).toBeVisible();
   await expect(receipt.getByRole("button", { name: "Print", exact: true })).toBeVisible();
   const invoice = (await receipt.innerText()).match(/KAL-01-\d{6}-\d+/)?.[0];

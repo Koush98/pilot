@@ -117,7 +117,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
       <div className="pilot-drawer-heading"><Link href="/" className="pilot-drawer-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><strong>Pilot POS</strong></Link><button type="button" className="pilot-drawer-close" aria-label="Close navigation menu" onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}><X size={19}/></button></div>
       <Link href="/" className="pilot-brand" aria-label="Pilot POS home"><span className="pilot-mark">P</span><span><strong>Pilot POS</strong></span></Link>
       <nav ref={sidebarNav} id="pilot-sidebar-navigation" className="pilot-sidebar-nav" aria-label="Pilot sections">
-        <div className="pilot-nav-group">{primaryLinks.filter(link => permissions === null || !permissionFor(link) || permissions.includes(permissionFor(link)!)).map(renderLink)}</div>
+        <div className="pilot-nav-group">{primaryLinks.filter(link => link.href === "/").map(renderLink)}</div>
         {visibleGroups.map(group => {
           const Icon = group.icon; const isOpen = expanded === group.label; const containsActive = group.links.some(link => link.matches(currentRoute));
           return <section className={`pilot-nav-group group-${group.label.toLowerCase()}${containsActive ? " has-active" : ""}`} key={group.label}>
@@ -125,6 +125,7 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
             {isOpen && <div className="pilot-nav-children">{group.links.map(renderLink)}</div>}
           </section>;
         })}
+        {(permissions === null || permissions.includes("ManageSettings")) && <div className="pilot-nav-group">{primaryLinks.filter(link => link.href === "/subscription").map(renderLink)}</div>}
       </nav>
       <div className="pilot-sidebar-footer"><div className="pilot-sidebar-note"><span className="pilot-workspace-dot"/><span className="pilot-sidebar-note-copy"><strong>Cloud workspace</strong><small>Daily sales and inventory</small></span></div><button type="button" className="pilot-signout" onClick={logout}><LogOut size={17}/><span>Sign out</span></button></div>
     </aside>

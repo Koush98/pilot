@@ -4,7 +4,7 @@ namespace Pos.Application.Inventory;
 
 public sealed record StockBalanceResponse(Guid WarehouseId, string WarehouseName, Guid ProductId, string ProductName, string Sku, string Brand, string CategoryName, string ItemType, string UnitOfMeasure, decimal QuantityOnHand, Guid CategoryId);
 public sealed record OpeningStockRequest(Guid LocationId, Guid WarehouseId, Guid ProductId, decimal Quantity, decimal? UnitCost);
-public sealed record StockAdjustmentRequest(Guid LocationId, Guid WarehouseId, Guid ProductId, decimal Quantity, decimal? UnitCost, InventoryTransactionType Type, string? Reason);
+public sealed record StockAdjustmentRequest(Guid LocationId, Guid WarehouseId, Guid ProductId, decimal Quantity, decimal? UnitCost, InventoryTransactionType Type, string? Reason, Guid? ClientGeneratedId = null);
 public sealed record InventoryTransactionResponse(Guid Id, Guid LocationId, Guid WarehouseId, Guid ProductId, InventoryTransactionType Type, decimal QuantityDelta, decimal? UnitCost);
 
 public sealed record InventoryWarehouseResponse(Guid Id, Guid LocationId, string LocationName, string Name, string Code);

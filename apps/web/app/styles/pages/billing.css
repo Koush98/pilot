@@ -2388,3 +2388,18 @@
   .pos .current-bill-panel .bill-foot .payment-panel .split-payment svg { width: 12px; height: 12px; }
   .pos .current-bill-panel .bill-foot .payment-panel .bill-save { padding-inline: 5px; font-size: 10px; }
 }
+.a4-invoice-header { grid-template-columns: minmax(0, 1fr) auto; border: 1px solid #d8e1e9; border-bottom: 3px solid #1e5276; border-radius: 4px; background: #fff; color: #172638; box-shadow: none; }
+.current-bill-panel .a4-invoice-header { grid-template-columns: minmax(0, 1fr) auto; }
+.a4-invoice-brand h2 { color: #172638; overflow-wrap: anywhere; }
+.a4-invoice-brand p, .a4-invoice-brand small, .a4-invoice-meta time { color: #536679; overflow-wrap: anywhere; }
+.a4-invoice-meta > strong { background: #eaf2f7; color: #173f59; }
+.a4-invoice-items td:nth-child(2) { overflow-wrap: anywhere; }
+.a4-scroll-hint { display: none; margin: 0; color: #536679; font-size: 11px; }
+@media screen { .current-bill-panel .a4-scroll-hint { display: block; } }
+@media screen and (max-width: 600px) {
+  .a4-invoice-header, .current-bill-panel .a4-invoice-header { grid-template-columns: minmax(0, 1fr); }
+  .a4-invoice-meta { grid-column: auto; justify-items: start; text-align: left; }
+  .a4-invoice-items { min-width: 540px; }
+  .receipt-actions { flex-wrap: wrap; }
+  .a4-scroll-hint { display: block; }
+}

@@ -239,6 +239,23 @@ public sealed class InventoryService
         Validate(request);
         // All stock-decreasing writers must participate in PostgreSQL's serializable conflict detection.
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        if (request.ClientGeneratedId is Guid commandId)
+        {
+            if (commandId == Guid.Empty) throw new ConflictException("Adjustment request ID is invalid.");
+            await TransactionLocks.LockAsync(_db, $"stock-adjustment:{_tenant.TenantId}:{commandId}", cancellationToken);
+            var matches = await _db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId && x.SourceDocumentId == commandId).Take(2).ToArrayAsync(cancellationToken);
+            if (matches.Length > 1) throw new ConflictException("Adjustment request ID was already used by another operation.");
+            var previous = matches.SingleOrDefault();
+            if (previous is not null)
+            {
+                var reason = string.IsNullOrWhiteSpace(request.Reason) ? "ManualAdjustment" : request.Reason.Trim();
+                var expectedDelta = request.Type == InventoryTransactionType.AdjustmentIncrease ? request.Quantity : -request.Quantity;
+                if (previous.LocationId != request.LocationId || previous.WarehouseId != request.WarehouseId || previous.ProductId != request.ProductId || previous.Type != request.Type || previous.QuantityDelta != expectedDelta || previous.UnitCost != request.UnitCost || previous.SourceDocumentType != reason)
+                    throw new ConflictException("Adjustment request ID was already used with different details.");
+                await transaction.CommitAsync(cancellationToken);
+                return new InventoryTransactionResponse(previous.Id, previous.LocationId, previous.WarehouseId, previous.ProductId, previous.Type, previous.QuantityDelta, previous.UnitCost);
+            }
+        }
         await ValidateBottleQuantityAsync(request.ProductId, request.Quantity, cancellationToken);
         await TransactionLocks.StockAsync(_db, _tenant.TenantId, request.WarehouseId, request.ProductId, cancellationToken);
         var location = await _db.Locations.SingleOrDefaultAsync(l => l.TenantId == _tenant.TenantId && l.Id == request.LocationId, cancellationToken)
@@ -270,7 +287,7 @@ public sealed class InventoryService
             QuantityDelta = delta,
             UnitCost = request.UnitCost,
             SourceDocumentType = string.IsNullOrWhiteSpace(request.Reason) ? "ManualAdjustment" : request.Reason.Trim(),
-            SourceDocumentId = Guid.NewGuid(),
+            SourceDocumentId = request.ClientGeneratedId ?? Guid.NewGuid(),
             OccurredAtUtc = DateTimeOffset.UtcNow,
             CreatedByUserId = _tenant.UserId
         };
@@ -297,6 +314,7 @@ public sealed class InventoryService
     private static void Validate(StockAdjustmentRequest request)
     {
         var errors = new Dictionary<string, string[]>();
+        if (request.Reason?.Trim().Length > 80) errors["reason"] = ["Reason must be 80 characters or fewer."];
         if (request.Quantity <= 0) errors["quantity"] = ["Adjustment quantity must be greater than zero."];
         if (request.Quantity != decimal.Round(request.Quantity, 3)) errors["quantity"] = ["Quantities support at most three decimal places."];
         if (request.UnitCost < 0) errors["unitCost"] = ["Unit cost cannot be negative."];

@@ -360,6 +360,32 @@ public sealed class PostgresRetailFlowTests
     }
 
     [Fact]
+    public async Task Retried_breakage_is_recorded_once_and_changed_retry_is_rejected()
+    {
+        await using var factory = await PostgresTestAppFactory.CreateAsync();
+        using var client = await AuthenticatedClientAsync(factory);
+        var boot = (await client.GetFromJsonAsync<BootstrapResponse>("/api/v1/tenancy/bootstrap", JsonOptions))!;
+        var product = await CreateProductWithStockAsync(client, boot, "DAMAGE-RETRY", 10, 5);
+        var request = new StockAdjustmentRequest(boot.LocationId, boot.WarehouseId, product.Id, 2, null, InventoryTransactionType.Damage, "Broken", Guid.NewGuid());
+        var first = await client.PostAsJsonAsync("/api/v1/inventory/adjustments", request, JsonOptions);
+        var retry = await client.PostAsJsonAsync("/api/v1/inventory/adjustments", request, JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        Assert.Equal((await first.Content.ReadFromJsonAsync<InventoryTransactionResponse>(JsonOptions))!.Id,
+            (await retry.Content.ReadFromJsonAsync<InventoryTransactionResponse>(JsonOptions))!.Id);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/inventory/adjustments", request with { Quantity = 1 }, JsonOptions)).StatusCode);
+        var concurrent = request with { ClientGeneratedId = Guid.NewGuid(), Quantity = 1 };
+        var simultaneous = await Task.WhenAll(
+            client.PostAsJsonAsync("/api/v1/inventory/adjustments", concurrent, JsonOptions),
+            client.PostAsJsonAsync("/api/v1/inventory/adjustments", concurrent, JsonOptions));
+        Assert.All(simultaneous, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        Assert.Equal(2m, await db.InventoryTransactions.Where(t => t.ProductId == product.Id).SumAsync(t => t.QuantityDelta));
+        Assert.Equal(2, await db.InventoryTransactions.CountAsync(t => t.ProductId == product.Id && t.Type == InventoryTransactionType.Damage));
+    }
+
+    [Fact]
     public async Task Concurrent_stock_decrease_and_checkout_cannot_both_consume_final_unit()
     {
         await using var factory = await PostgresTestAppFactory.CreateAsync();

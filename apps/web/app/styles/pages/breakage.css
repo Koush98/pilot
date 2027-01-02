@@ -1,0 +1,17 @@
+.breakage-page { max-width: 1200px; }
+.breakage-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.breakage-card, .breakage-pending { min-width: 0; padding: 20px; border: 1px solid #e1e6ed; border-radius: 14px; background: #fff; }
+.breakage-card h2, .breakage-pending h2 { margin: 0 0 6px; font-size: 18px; }
+.breakage-card > p, .breakage-pending p { color: #5f6d7e; font-size: 14px; }
+.breakage-card fieldset { display: grid; gap: 14px; min-width: 0; margin: 18px 0 0; padding: 0; border: 0; }
+.breakage-card label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; }
+.breakage-card input, .breakage-card select { width: 100%; min-width: 0; min-height: 44px; padding: 10px; border: 1px solid #cfd8e3; border-radius: 8px; background: #fff; color: #172638; font-size: 16px; }
+.breakage-card button, .breakage-pending button { min-height: 44px; justify-content: center; }
+.breakage-available { margin: -3px 0 0; color: #526273; font-size: 13px; }
+.breakage-message { margin: 0 0 16px; padding: 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.breakage-message.error { background: #fff0ee; color: #9b241d; }.breakage-message.success { background: #edf9f1; color: #176137; }
+.breakage-pending { margin-bottom: 18px; border-color: #e3b75b; background: #fffaf0; }
+.breakage-history { display: grid; gap: 0; margin: 16px 0 0; padding: 0; list-style: none; }
+.breakage-history li { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid #e6ebf0; font-size: 13px; }
+.breakage-history li > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }.breakage-history span, .breakage-history small { color: #657386; }
+@media (max-width: 720px) { .breakage-grid { grid-template-columns: minmax(0, 1fr); }.breakage-card, .breakage-pending { padding: 16px; }.breakage-card button { width: 100%; } }
