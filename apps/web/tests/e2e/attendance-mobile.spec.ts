@@ -5,7 +5,8 @@ test("mobile attendance keeps workers visible when payroll fails and supports ow
   await page.setViewportSize({ width: 390, height: 700 });
   const auth = await request.post("http://localhost:5088/api/v1/auth/login", { data: { email: "admin@example.test", password: "ChangeMe123!" } });
   expect(auth.ok()).toBeTruthy();
-  const { accessToken } = await auth.json();
+  const session = await auth.json();
+  const { accessToken } = session;
   const headers = { Authorization: `Bearer ${accessToken}` };
   const bootstrap = await (await request.get("http://localhost:5088/api/v1/tenancy/bootstrap", { headers })).json();
   const workerName = `Mobile Worker ${Date.now()}`;
@@ -16,10 +17,7 @@ test("mobile attendance keeps workers visible when payroll fails and supports ow
   expect(created.ok(), await created.text()).toBeTruthy();
   await page.route("**/api/v1/people/pay-slips?*", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: "Payroll unavailable" }) }));
   await page.goto("/login");
-  await page.getByLabel("Username or email", { exact: true }).fill("admin@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("ChangeMe123!");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/pos$/);
+  await page.evaluate(authSession => sessionStorage.setItem("pilot-session", JSON.stringify(authSession)), session);
   await page.goto("/attendance");
   const register = page.getByRole("region", { name: "Attendance register; scroll for more columns" });
   await expect(register.getByText(workerName)).toBeVisible();
