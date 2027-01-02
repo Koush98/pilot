@@ -54,13 +54,13 @@ export function CardList<T>({ items, render, getKey, label, className = "" }: { 
   </div>;
 }
 
-type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; footer?: ReactNode; describedBy?: string; modal?: boolean };
+type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; footer?: ReactNode; describedBy?: string; modal?: boolean; closeDisabled?: boolean };
 
-export function Dialog({ open, onClose, title, children, className = "", footer, describedBy, modal = true }: DialogProps) {
+export function Dialog({ open, onClose, title, children, className = "", footer, describedBy, modal = true, closeDisabled = false }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeNotified = useRef(false);
   const titleId = useId();
-  const requestClose = () => { if (closeNotified.current) return; closeNotified.current = true; onClose(); };
+  const requestClose = () => { if (closeDisabled || closeNotified.current) return; closeNotified.current = true; onClose(); };
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -68,7 +68,7 @@ export function Dialog({ open, onClose, title, children, className = "", footer,
     if (!open && element.open) element.close();
   }, [open, modal]);
   return <dialog ref={dialog} className={`ui-dialog ${className}`.trim()} aria-labelledby={titleId} aria-describedby={describedBy} onClick={event => { if (event.target === dialog.current) requestClose(); }} onCancel={event => { event.preventDefault(); requestClose(); }} onClose={() => { if (open) requestClose(); }}>
-    <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2><Button variant="quiet" className="icon-button" aria-label={`Close ${title}`} onClick={requestClose}>×</Button></header>
+    <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2><Button variant="quiet" className="icon-button" aria-label={`Close ${title}`} onClick={requestClose} disabled={closeDisabled}>×</Button></header>
     <div className="ui-dialog-body">{children}</div>
     {footer && <footer className="ui-dialog-footer">{footer}</footer>}
   </dialog>;

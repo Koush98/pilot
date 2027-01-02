@@ -30,6 +30,10 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
   const [pickerOptions, setPickerOptions] = useState<ProductFilterOptionsResponse>({ categories: [], brands: [], units: [] });
   const [selectedPurchase, setSelectedPurchase] = useState<PurchaseDetail | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const [detailNotice, setDetailNotice] = useState("");
+  const detailRequest = useRef(0);
   const [purchasePayments, setPurchasePayments] = useState<SupplierPaymentSummary[]>([]);
   const [detailBusy, setDetailBusy] = useState(false);
   const [returnReason, setReturnReason] = useState("");
@@ -143,27 +147,34 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
   }
   async function viewPurchase(id: string) {
     if (!client) return;
-    setDetailBusy(true); setMessage("");
+    const request = ++detailRequest.current;
+    setDetailId(id); setDetailBusy(true); setDetailError("");
     try {
       const [detail, payments] = await Promise.all([client.purchase(id), client.supplierPayments()]);
+      if (request !== detailRequest.current) return;
       setSelectedPurchase(detail);
       setPurchasePayments(payments.filter(payment => payment.invoiceNumber.trim().toLowerCase() === detail.invoiceNumber.trim().toLowerCase() && payment.supplierName.trim().toLowerCase() === detail.supplierName.trim().toLowerCase()));
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load purchase details."); }
-    finally { setDetailBusy(false); }
+    } catch (e) { if (request === detailRequest.current) setDetailError(e instanceof Error ? e.message : "Could not load purchase details."); }
+    finally { if (request === detailRequest.current) setDetailBusy(false); }
+  }
+  function closePurchaseDetails() {
+    if (returnBusy) return;
+    detailRequest.current++; setDetailId(null); setSelectedPurchase(null); setPurchasePayments([]); setDetailError(""); setDetailNotice(""); setDetailBusy(false);
+    setReturnReason(""); setReturnQuantities({}); setReturnTaxable("0"); setReturnCgst("0"); setReturnSgst("0"); setReturnIgst("0");
   }
   async function submitPurchaseReturn() {
     if (!client || !selectedPurchase) return;
     const lines = selectedPurchase.lines.map(line => ({ productId: line.productId, quantity: Number(returnQuantities[line.productId] || 0) })).filter(line => line.quantity > 0);
-    if (!returnReason.trim() || !lines.length) { setMessage("Enter a return reason and at least one return quantity."); return; }
-    setReturnBusy(true); setMessage("");
-    try { const result = await client.returnPurchase({ clientGeneratedId: crypto.randomUUID(), purchaseReceiptId: selectedPurchase.id, reason: returnReason.trim(), lines, taxableAmount: Number(returnTaxable), cgstAmount: Number(returnCgst), sgstAmount: Number(returnSgst), igstAmount: Number(returnIgst) }); await refresh(); await viewPurchase(selectedPurchase.id); setMessage(`Supplier credit note recorded: ${formatPurchaseMoney(result.total)}. Returned stock has been deducted.`); onReceived(); }
-    catch (e) { setMessage(e instanceof Error ? e.message : "Could not record purchase return."); }
+    if (!returnReason.trim() || !lines.length) { setDetailError("Enter a return reason and at least one return quantity."); return; }
+    setReturnBusy(true); setDetailError(""); setDetailNotice("");
+    try { const result = await client.returnPurchase({ clientGeneratedId: crypto.randomUUID(), purchaseReceiptId: selectedPurchase.id, reason: returnReason.trim(), lines, taxableAmount: Number(returnTaxable), cgstAmount: Number(returnCgst), sgstAmount: Number(returnSgst), igstAmount: Number(returnIgst) }); setReturnReason(""); setReturnQuantities({}); setReturnTaxable("0"); setReturnCgst("0"); setReturnSgst("0"); setReturnIgst("0"); setDetailNotice(`Supplier credit note recorded: ${formatPurchaseMoney(result.total)}. Returned stock has been deducted.`); await refresh(); await viewPurchase(selectedPurchase.id); onReceived(); }
+    catch (e) { setDetailError(`${e instanceof Error ? e.message : "Could not confirm the purchase return."} Check return history before trying again.`); }
     finally { setReturnBusy(false); }
   }
   async function downloadInvoice(id: string) {
     if (!client) return;
     try { const blob = await client.purchaseInvoice(id); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `pilot-purchase-${id}.pdf`; link.click(); URL.revokeObjectURL(url); }
-    catch (e) { setMessage(e instanceof Error ? e.message : "Could not download invoice PDF."); }
+    catch (e) { const error = e instanceof Error ? e.message : "Could not download invoice PDF."; if (detailId === id) setDetailError(error); else setMessage(error); }
   }
   async function createSupplier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -257,17 +268,22 @@ export function PurchaseManager({ client, context, products, open, onClose, onRe
         <span><strong>{item.supplierName}</strong><small>{item.invoiceDate} · Invoice {item.invoiceNumber}</small><small>Total {formatPurchaseMoney(item.grandTotal)} · Paid {formatPurchaseMoney(item.paidAmount)} · Returned {formatPurchaseMoney(item.returnedAmount)} · Due {formatPurchaseMoney(Math.max(0, item.grandTotal - item.paidAmount - item.returnedAmount))}</small></span>
         <div className="purchase-register-actions"><button type="button" className="secondary-link" disabled={detailBusy} onClick={() => void viewPurchase(item.id)}>View details</button>{item.invoiceAttachmentName && <button type="button" className="secondary-link" onClick={() => void downloadInvoice(item.id)}>Download PDF</button>}</div>
       </article>)}{!filteredHistory.length && <p className="purchase-history-empty">No purchases match these filters.</p>}</div>
-      {selectedPurchase && <section className="purchase-detail-panel" aria-label={`Purchase invoice ${selectedPurchase.invoiceNumber} details`}>
-        <div className="purchase-detail-heading"><div><p className="eyebrow">PURCHASE INVOICE</p><h3>{selectedPurchase.invoiceNumber}</h3><p>{selectedPurchase.supplierName} · {selectedPurchase.invoiceDate}</p></div><button type="button" className="secondary-link" onClick={() => setSelectedPurchase(null)}>Close details</button></div>
-        <div className="purchase-detail-meta"><span>Supplier GSTIN<strong>{selectedPurchase.supplierGstin || "Not provided"}</strong></span><span>ITC eligibility<strong>{selectedPurchase.inputTaxCreditEligible ? "Eligible (as recorded)" : "Not eligible"}</strong></span><span>Location<strong>{selectedPurchase.locationId.slice(0, 8)}…</strong></span><span>Store<strong>{selectedPurchase.warehouseId.slice(0, 8)}…</strong></span></div>
-        <h4>Received items</h4><div className="purchase-detail-lines">{selectedPurchase.lines.map(line => { const product = products.find(p => p.id === line.productId); return <article key={line.productId}><span><strong>{product?.name || "Product no longer in current catalogue"}</strong><small>{product?.sku || line.productId.slice(0, 8)} · {line.quantity} × {formatPurchaseMoney(line.unitCost)}</small><small>Brand: {product?.brand || "—"} · Category: {product ? categoryNames[product.categoryId] || "—" : "—"} · Type: {product?.type || "—"} · Unit: {product?.unitOfMeasure || "—"}</small></span><strong>{formatPurchaseMoney(line.quantity * line.unitCost)}</strong></article>; })}</div>
+    </details>
+    <Dialog open={detailId !== null} onClose={closePurchaseDetails} closeDisabled={returnBusy} title={`Purchase details${selectedPurchase ? ` · ${selectedPurchase.invoiceNumber}` : ""}`} className="purchase-details-dialog">
+      {detailBusy && <p role="status">Loading purchase details…</p>}
+      {detailError && <div className="purchase-detail-message" role="alert"><span>{detailError}</span>{!selectedPurchase && detailId && <button type="button" className="secondary-link" onClick={() => void viewPurchase(detailId)}>Try again</button>}</div>}
+      {detailNotice && <p className="purchase-detail-message success" role="status">{detailNotice}</p>}
+      {selectedPurchase && !detailBusy && <section className="purchase-detail-panel" aria-label={`Purchase invoice ${selectedPurchase.invoiceNumber} details`}>
+        <div className="purchase-detail-heading"><div><p className="eyebrow">PURCHASE INVOICE</p><h3>{selectedPurchase.invoiceNumber}</h3><p>{selectedPurchase.supplierName} · {selectedPurchase.invoiceDate}</p></div></div>
+        <div className="purchase-detail-meta"><span>Supplier GSTIN<strong>{selectedPurchase.supplierGstin || "Not provided"}</strong></span><span>ITC eligibility<strong>{selectedPurchase.inputTaxCreditEligible ? "Eligible (as recorded)" : "Not eligible"}</strong></span><span>Location<strong>{warehouses.find(w => w.id === selectedPurchase.warehouseId)?.locationName || "Not available"}</strong></span><span>Warehouse<strong>{warehouses.find(w => w.id === selectedPurchase.warehouseId)?.name || "Not available"}</strong></span></div>
+        <h4>Received items</h4><div className="purchase-detail-lines">{selectedPurchase.lines.map(line => { const product = products.find(p => p.id === line.productId); return <article key={line.productId}><span><strong>{product?.name || line.productName || "Item"}</strong><small>{product?.sku || line.productId.slice(0, 8)} · {line.quantity} × {formatPurchaseMoney(line.unitCost)}</small><small>Brand: {product?.brand || "—"} · Category: {product ? categoryNames[product.categoryId] || "—" : "—"} · Type: {product?.type || "—"} · Unit: {product?.unitOfMeasure || "—"}</small></span><strong>{formatPurchaseMoney(line.quantity * line.unitCost)}</strong></article>; })}</div>
         <div className="purchase-detail-totals"><span>Taxable value<strong>{formatPurchaseMoney(selectedPurchase.taxableAmount)}</strong></span><span>CGST<strong>{formatPurchaseMoney(selectedPurchase.cgstAmount)}</strong></span><span>SGST<strong>{formatPurchaseMoney(selectedPurchase.sgstAmount)}</strong></span><span>IGST<strong>{formatPurchaseMoney(selectedPurchase.igstAmount)}</strong></span><span>Invoice total<strong>{formatPurchaseMoney(selectedPurchase.grandTotal)}</strong></span><span>Paid<strong>{formatPurchaseMoney(selectedPurchase.paidAmount)}</strong></span><span>Supplier credit notes<strong>{formatPurchaseMoney(selectedPurchase.returnedAmount)}</strong></span><span>Outstanding<strong>{formatPurchaseMoney(Math.max(0, selectedPurchase.grandTotal - selectedPurchase.paidAmount - selectedPurchase.returnedAmount))}</strong></span></div>
         <div className="purchase-detail-heading"><h4>Payment history</h4><span>{purchasePayments.length} entries</span></div>
         {purchasePayments.length ? purchasePayments.map(payment => <article className="purchase-detail-payment" key={payment.id}><span>{new Date(payment.paidAtUtc).toLocaleString("en-IN")} · {payment.method === "CreditNote" ? "Supplier credit note" : payment.method}{payment.reference ? ` · ${payment.reference}` : ""}</span><strong>{formatPurchaseMoney(Math.abs(payment.amount))}</strong></article>) : <p className="purchase-history-empty">No separate payment entries found for this invoice.</p>}
         <div className="purchase-return-history"><h4>Return history ({selectedPurchase.returns.length})</h4>{selectedPurchase.returns.length ? selectedPurchase.returns.map(item => <article key={item.id}><div><strong>{item.reason}</strong><small>{new Date(item.createdAtUtc).toLocaleString("en-IN")} · {item.lines.map(line => `${products.find(p => p.id === line.productId)?.name || "Item"} × ${line.quantity}`).join(", ")}</small></div><strong>{formatPurchaseMoney(item.total)}</strong></article>) : <p className="purchase-history-empty">No returns recorded for this invoice.</p>}</div><div className="purchase-return-form"><h4>Record supplier return</h4><p>Only return items still available in this receiving warehouse. Enter tax values exactly as shown on the supplier credit note; the system will not guess tax rates.</p>{selectedPurchase.lines.map(line => { const returned = selectedPurchase.returnedLines.find(x => x.productId === line.productId)?.quantity || 0; const remaining = Math.max(0, line.quantity - returned); const product = products.find(p => p.id === line.productId); return <label key={line.productId}><span>{product?.name || "Item"} <small>Remaining returnable: {remaining}</small></span><input type="number" min="0" max={remaining} step="0.001" disabled={remaining <= 0 || returnBusy} value={returnQuantities[line.productId] || ""} onChange={e => setReturnQuantities(x => ({ ...x, [line.productId]: e.target.value }))}/></label>; })}<div className="purchase-return-tax-grid"><label>Credit note taxable<input type="number" min="0" step="0.01" value={returnTaxable} onChange={e => setReturnTaxable(e.target.value)} /></label><label>CGST<input type="number" min="0" step="0.01" value={returnCgst} onChange={e => setReturnCgst(e.target.value)} /></label><label>SGST<input type="number" min="0" step="0.01" value={returnSgst} onChange={e => setReturnSgst(e.target.value)} /></label><label>IGST<input type="number" min="0" step="0.01" value={returnIgst} onChange={e => setReturnIgst(e.target.value)} /></label></div><label>Reason<input maxLength={150} value={returnReason} disabled={returnBusy} onChange={e => setReturnReason(e.target.value)} placeholder="Damaged, wrong item, excess supply…"/></label><button type="button" className="primary-link" disabled={returnBusy || !returnReason.trim() || Number(returnTaxable) + Number(returnCgst) + Number(returnSgst) + Number(returnIgst) <= 0 || !selectedPurchase.lines.some(line => Number(returnQuantities[line.productId]) > 0)} onClick={() => void submitPurchaseReturn()}>{returnBusy ? "Recording return…" : "Record return & supplier credit"}</button></div>
         <div className="purchase-detail-footer"><span>Recorded {new Date(selectedPurchase.createdAtUtc).toLocaleString("en-IN")}</span>{history.find(item => item.id === selectedPurchase.id)?.invoiceAttachmentName && <button type="button" className="secondary-link" onClick={() => void downloadInvoice(selectedPurchase.id)}>Download attached invoice PDF</button>}</div>
       </section>}
-    </details>
+    </Dialog>
     </section></div>}
     <Dialog open={presentation === "page" && supplierDialogOpen} onClose={() => setSupplierDialogOpen(false)} title="Add supplier" className="purchase-supplier-dialog" footer={<><Button onClick={() => setSupplierDialogOpen(false)} disabled={supplierSaving}>Cancel</Button><Button variant="primary" type="submit" form="purchase-supplier-form" disabled={supplierSaving || !supplierNameDraft.trim()}>{supplierSaving ? "Saving…" : "Save supplier"}</Button></>}>
       <form id="purchase-supplier-form" className="purchase-supplier-fields" onSubmit={event => void createSupplier(event)}>

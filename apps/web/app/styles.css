@@ -1422,6 +1422,24 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
 .printer-settings select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; }
 .printer-settings button { min-height: 44px; }
 
+.purchase-details-dialog { width: min(760px, calc(100vw - 32px)); max-height: min(90dvh, 920px); }
+.purchase-details-dialog .ui-dialog-header { border-bottom: 1px solid #e0e7f0; }
+.purchase-details-dialog .ui-dialog-header h2 { min-width: 0; overflow-wrap: anywhere; font-size: 18px; }
+.purchase-details-dialog .ui-dialog-header .icon-button { flex: 0 0 44px; width: 44px; min-height: 44px; border: 1px solid #dbe4ef; border-radius: 10px; background: #fff; font-size: 24px; }
+.purchase-details-dialog .ui-dialog-body { padding: 16px; }
+.purchase-details-dialog .purchase-detail-panel { margin: 0; padding: 0; border: 0; }
+.purchase-details-dialog .purchase-detail-message { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 12px; border-radius: 8px; background: #fff1ef; color: #92251f; overflow-wrap: anywhere; }
+.purchase-details-dialog .purchase-detail-message.success { background: #edf9f1; color: #176137; }
+.purchase-details-dialog .purchase-detail-lines article > span { min-width: 0; overflow-wrap: anywhere; }
+.purchase-details-dialog .purchase-return-form :is(input, button) { min-height: 44px; }
+@media screen and (max-width: 720px) {
+  .purchase-details-dialog { position: fixed; inset: 0; box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .purchase-details-dialog .ui-dialog-header { padding: max(12px, env(safe-area-inset-top, 0px)) 14px 12px; }
+  .purchase-details-dialog .ui-dialog-body { padding: 14px 14px max(18px, env(safe-area-inset-bottom, 0px)); }
+  .purchase-details-dialog .purchase-detail-meta, .purchase-details-dialog .purchase-detail-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .purchase-details-dialog .purchase-return-form input { font-size: 16px; }
+}
+
 /* Dialogs share one scrollable body and keep their actions in view. */
 dialog.ui-dialog[open] { display: flex; flex-direction: column; }
 dialog.ui-dialog[open] > .ui-dialog-header,
