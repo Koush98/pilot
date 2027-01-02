@@ -7,6 +7,7 @@ import { formatMoney } from "../lib/pos-calculations.mjs";
 import { ReceiptView } from "./checkout";
 import { RetailCorrections } from "./retail-corrections";
 import { Sheet } from "./ui";
+import { lockBodyScroll } from "../lib/body-scroll-lock";
 
 export function SaleHistory({ client }: { client: ReturnType<typeof createClient> | null }) {
   const [result, setResult] = useState<PagedResponse<SaleResponse> | null>(null);
@@ -37,13 +38,12 @@ export function SaleHistory({ client }: { client: ReturnType<typeof createClient
   }, [client, query, page]);
   useEffect(() => {
     if (!selected) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlock = lockBodyScroll();
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setSelected(null); };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      unlock();
     };
   }, [selected]);
   function search(event: FormEvent<HTMLFormElement>) {

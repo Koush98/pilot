@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Activity, BarChart3, Boxes, BriefcaseBusiness, ChevronDown, FileBarChart, Home, LogOut, Menu, MoreHorizontal, Package, PackagePlus, ReceiptText, Settings2, ShoppingBag, Users, UserRound, WalletCards, X } from "lucide-react";
 import { TerminalContextResponse, createClient, login, logout } from "../lib/api";
+import { lockBodyScroll } from "../lib/body-scroll-lock";
 
 type NavigationLink = { label: string; href: string; matches: (path: string) => boolean };
 type NavigationGroup = { label: string; icon: typeof Boxes; links: NavigationLink[] };
@@ -74,12 +75,17 @@ export function AppFrame({ children }: Readonly<{ children: React.ReactNode }>) 
   useEffect(() => {
     if (!drawerOpen) return;
     const mobile = window.matchMedia("(max-width: 1023px)");
-    const previousOverflow = document.body.style.overflow;
-    if (mobile.matches) document.body.style.overflow = "hidden";
+    let unlock: (() => void) | null = null;
+    const syncScrollLock = () => {
+      if (mobile.matches && !unlock) unlock = lockBodyScroll();
+      else if (!mobile.matches && unlock) { unlock(); unlock = null; }
+    };
+    syncScrollLock();
+    mobile.addEventListener("change", syncScrollLock);
     if (sidebarNav.current) sidebarNav.current.scrollTop = 0;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") { setDrawerOpen(false); menuButton.current?.focus(); } };
     window.addEventListener("keydown", closeOnEscape);
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", closeOnEscape); };
+    return () => { unlock?.(); mobile.removeEventListener("change", syncScrollLock); window.removeEventListener("keydown", closeOnEscape); };
   }, [drawerOpen]);
 
   if (publicPage) return <div className="app-frame public-frame"><div className="app-main" id="main-content" tabIndex={-1}>{children}</div></div>;

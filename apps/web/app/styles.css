@@ -1421,3 +1421,29 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
 .printer-settings label { display: grid; gap: 6px; width: min(100%, 300px); font-weight: 700; }
 .printer-settings select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; }
 .printer-settings button { min-height: 44px; }
+
+/* Dialogs share one scrollable body and keep their actions in view. */
+dialog.ui-dialog[open] { display: flex; flex-direction: column; }
+dialog.ui-dialog[open] > .ui-dialog-header,
+dialog.ui-dialog[open] > .ui-dialog-footer { flex: 0 0 auto; }
+dialog.ui-dialog[open] > .ui-dialog-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+
+@media screen and (max-width: 760px) {
+  .product-editor.item-editor:has(> .item-editor-footer) { box-sizing: border-box; overflow: hidden; }
+  .product-editor.item-editor:has(> .item-editor-footer) > .item-form { flex: 1 1 auto; min-height: 0; padding: 14px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .product-editor.item-editor > .item-editor-footer { position: relative; z-index: 3; bottom: auto; flex: 0 0 auto; margin: 0; padding: 10px 14px max(10px, env(safe-area-inset-bottom, 0px)); background: #fff; }
+  .product-editor.item-editor > .item-editor-footer button { flex: 1 1 0; min-width: 0; justify-content: center; }
+  .pos .current-bill-panel .bill-cart-wrap,
+  .purchase-pos-bill .purchase-pos-lines,
+  .pos .mobile-picker-results,
+  .purchase-pos-search-modal .purchase-pos-results { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+}
+
+/* A short viewport or open keyboard must not trap the checkout controls. */
+@media screen and (max-width: 720px) and (max-height: 650px) {
+  .pos .current-bill-panel { overflow-y: auto; overscroll-behavior-y: auto; -webkit-overflow-scrolling: touch; }
+  .pos .current-bill-panel .bill-cart-wrap { flex: 0 0 auto; min-height: 90px; max-height: none; overflow: visible; }
+  .pos .current-bill-panel .bill-foot { flex: 0 0 auto; max-height: none !important; overflow: visible !important; }
+  .purchase-pos-bill { min-height: 0; overflow-y: auto; overscroll-behavior-y: auto; -webkit-overflow-scrolling: touch; }
+  .purchase-pos-bill .purchase-pos-lines { flex: 0 0 auto; min-height: 90px; max-height: none; overflow: visible; }
+}
