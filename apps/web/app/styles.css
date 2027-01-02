@@ -1125,7 +1125,6 @@ main .workspace .metrics > .metric:nth-child(4n+4) { border-color: #e3d6fa; back
   .pilot-mobile-nav > a svg, .pilot-mobile-nav > button svg { width: 18px; height: 18px; }
   .pilot-mobile-nav > a span, .pilot-mobile-nav > button span { font-size: 11px !important; line-height: 1.15; }
   .app-frame:not(.public-frame) > .app-main { padding-bottom: calc(66px + env(safe-area-inset-bottom,0px)); }
-  .pilot-sidebar-nav .pilot-nav-children .pilot-nav-link[href="/sales"] { display: none !important; }
   .items-table-scroll { display: none !important; }
   .items-mobile-list { display: grid !important; }
   .items-workspace .item-catalog > .panel-title { position: static; }
